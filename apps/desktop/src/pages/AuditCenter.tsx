@@ -24,7 +24,7 @@ const severityTone: Record<Severity, "danger" | "warning" | "accent" | "neutral"
   info: "accent",
 };
 /** Evidence keys that hold a 0–1 ratio and read as a percentage. */
-const RATIO_KEYS = new Set(["ctr", "best_ctr", "ctr_7d", "ctr_before", "visible_share"]);
+const RATIO_KEYS = new Set(["ctr", "best_ctr", "ctr_7d", "ctr_before", "visible_share", "share", "impression_share", "budget_lost", "rank_lost"]);
 
 export type StateFilter = "open" | FindingStatus | "all";
 
@@ -252,7 +252,7 @@ function FindingRow({ f, currency, busy, onDecide }: { f: AuditFinding; currency
       </div>
       <div className="text-fg-muted">
         <span className="text-fg-faint">{t(`audit.entity.${f.entity_type}`, { defaultValue: f.entity_type })}: </span>
-        <span className="text-fg">{f.entity_label}</span>
+        <span className="text-fg">{f.entity_type === "device" ? t(`audit.device.${f.entity_label}`, { defaultValue: f.entity_label }) : f.entity_label}</span>
       </div>
       <div>{t(`${key}.body`, { ...values, interpolation: { escapeValue: false } })}</div>
       <div className="text-fg-muted">

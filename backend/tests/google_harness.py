@@ -38,7 +38,9 @@ from webyuz_backend.integrations.google_ads.gateway import (
     CustomerInfo,
     KeywordDayRow,
     KeywordRow,
+    LocationDayRow,
     SearchTermDayRow,
+    SegmentDayRow,
 )
 from webyuz_backend.integrations.google_auth.oauth import ADWORDS_SCOPE, OAuthEndpoints
 from webyuz_backend.integrations.google_auth.pkce import challenge_s256
@@ -205,6 +207,20 @@ class FakeGateway:
             customer_id, []
         )
         return rows
+
+    def segment_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[SegmentDayRow]:
+        self._ops += 1
+        rows: list[SegmentDayRow] = self.tree.get("segment_days", {}).get(customer_id, [])
+        return [r for r in rows if date_from <= r.date <= date_to]
+
+    def location_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[LocationDayRow]:
+        self._ops += 2
+        rows: list[LocationDayRow] = self.tree.get("location_days", {}).get(customer_id, [])
+        return [r for r in rows if date_from <= r.date <= date_to]
 
     def campaign_daily_metrics(
         self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date

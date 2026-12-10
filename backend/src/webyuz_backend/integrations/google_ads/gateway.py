@@ -48,6 +48,13 @@ class CampaignRow:
     budget_amount_micros: int | None
     start_date_time: str | None
     end_date_time: str | None
+    # Network and location option settings (None = not reported).
+    target_google_search: bool | None = None
+    target_search_network: bool | None = None
+    target_content_network: bool | None = None
+    positive_geo_target_type: str | None = None
+    # customer.auto_tagging_enabled, read through the campaign query (attributed resource).
+    auto_tagging_enabled: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +67,10 @@ class CampaignDayRow:
     conversions: float
     conversions_value: float  # account currency units, as the API returns it
     all_conversions: float
+    # Search campaigns only; IS is floored at 0.0999 ("< 10 %"), lost IS capped at 0.9001.
+    search_impression_share: float | None = None
+    search_budget_lost_impression_share: float | None = None
+    search_rank_lost_impression_share: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,6 +164,28 @@ class ConversionActionRow:
     view_through_lookback_days: int | None
 
 
+@dataclass(frozen=True, slots=True)
+class SegmentDayRow:
+    """Account metrics per day, hour of day (account time zone) and device."""
+
+    date: date
+    hour: int
+    device: str
+    metrics: MetricValues
+
+
+@dataclass(frozen=True, slots=True)
+class LocationDayRow:
+    """Country-level metrics. ``view`` is ``user_location`` (dimension = targeted /
+    not_targeted) or ``geographic`` (dimension = LOCATION_OF_PRESENCE / AREA_OF_INTEREST)."""
+
+    view: str
+    date: date
+    country_criterion_id: str
+    dimension: str
+    metrics: MetricValues
+
+
 class AdsError(Exception):
     """Classified Google Ads / transport failure. ``code`` is safe to store and show."""
 
@@ -206,6 +239,16 @@ class AdsGateway(Protocol):
     def list_conversion_actions(
         self, customer_id: str, login_customer_id: str | None
     ) -> list[ConversionActionRow]: ...
+
+    def segment_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[SegmentDayRow]: ...
+
+    def location_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[LocationDayRow]:
+        """Two operations: user_location_view and geographic_view."""
+        ...
 
 
 def normalize_customer_id(value: str) -> str:

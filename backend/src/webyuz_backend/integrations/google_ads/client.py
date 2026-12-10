@@ -24,8 +24,10 @@ from webyuz_backend.integrations.google_ads.gateway import (
     CustomerInfo,
     KeywordDayRow,
     KeywordRow,
+    LocationDayRow,
     MetricValues,
     SearchTermDayRow,
+    SegmentDayRow,
     normalize_customer_id,
 )
 
@@ -46,7 +48,12 @@ CUSTOMER_CLIENT_QUERY = (
 CAMPAIGNS_QUERY = (
     "SELECT campaign.id, campaign.name, campaign.status, campaign.primary_status, "
     "campaign.advertising_channel_type, campaign.bidding_strategy_type, "
-    "campaign.start_date_time, campaign.end_date_time, campaign_budget.amount_micros "
+    "campaign.start_date_time, campaign.end_date_time, campaign_budget.amount_micros, "
+    "campaign.network_settings.target_google_search, "
+    "campaign.network_settings.target_search_network, "
+    "campaign.network_settings.target_content_network, "
+    "campaign.geo_target_type_setting.positive_geo_target_type, "
+    "customer.auto_tagging_enabled "
     "FROM campaign"
 )
 
@@ -54,7 +61,28 @@ CAMPAIGNS_QUERY = (
 CAMPAIGN_METRICS_SELECT = (
     "SELECT campaign.id, segments.date, metrics.impressions, metrics.clicks, "
     "metrics.cost_micros, metrics.conversions, metrics.conversions_value, "
-    "metrics.all_conversions FROM campaign"
+    "metrics.all_conversions, metrics.search_impression_share, "
+    "metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share "
+    "FROM campaign"
+)
+# Summed to account level by the sync; FROM campaign because hour/device are
+# documented segments of the campaign resource.
+SEGMENT_METRICS_SELECT = (
+    "SELECT segments.date, segments.hour, segments.device, "
+    "metrics.impressions, metrics.clicks, metrics.cost_micros, "
+    "metrics.conversions, metrics.conversions_value FROM campaign"
+)
+USER_LOCATION_SELECT = (
+    "SELECT user_location_view.country_criterion_id, user_location_view.targeting_location, "
+    "segments.date, "
+    "metrics.impressions, metrics.clicks, metrics.cost_micros, "
+    "metrics.conversions, metrics.conversions_value FROM user_location_view"
+)
+GEOGRAPHIC_SELECT = (
+    "SELECT geographic_view.country_criterion_id, geographic_view.location_type, "
+    "segments.date, "
+    "metrics.impressions, metrics.clicks, metrics.cost_micros, "
+    "metrics.conversions, metrics.conversions_value FROM geographic_view"
 )
 
 
@@ -226,6 +254,13 @@ class GoogleAdsGateway:
                     budget_amount_micros=int(budget) if budget else None,
                     start_date_time=c.start_date_time or None,
                     end_date_time=c.end_date_time or None,
+                    target_google_search=_opt(c.network_settings, "target_google_search"),
+                    target_search_network=_opt(c.network_settings, "target_search_network"),
+                    target_content_network=_opt(c.network_settings, "target_content_network"),
+                    positive_geo_target_type=_enum_name(
+                        c.geo_target_type_setting.positive_geo_target_type
+                    ),
+                    auto_tagging_enabled=_opt(row.customer, "auto_tagging_enabled"),
                 )
             )
         return out
@@ -246,6 +281,13 @@ class GoogleAdsGateway:
                 conversions=float(row.metrics.conversions),
                 conversions_value=float(row.metrics.conversions_value),
                 all_conversions=float(row.metrics.all_conversions),
+                search_impression_share=_opt(row.metrics, "search_impression_share"),
+                search_budget_lost_impression_share=_opt(
+                    row.metrics, "search_budget_lost_impression_share"
+                ),
+                search_rank_lost_impression_share=_opt(
+                    row.metrics, "search_rank_lost_impression_share"
+                ),
             )
             for row in rows
         ]
@@ -371,6 +413,52 @@ class GoogleAdsGateway:
                     always_use_default_value=_opt(vs, "always_use_default_value"),
                     click_through_lookback_days=_opt(ca, "click_through_lookback_window_days"),
                     view_through_lookback_days=_opt(ca, "view_through_lookback_window_days"),
+                )
+            )
+        return out
+
+    def segment_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[SegmentDayRow]:
+        query = SEGMENT_METRICS_SELECT + _between(date_from, date_to)
+        return [
+            SegmentDayRow(
+                date=date.fromisoformat(row.segments.date),
+                hour=int(row.segments.hour),
+                device=_enum_name(row.segments.device) or "UNKNOWN",
+                metrics=_metric_values(row.metrics),
+            )
+            for row in self._search(customer_id, query, login_customer_id)
+        ]
+
+    def location_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[LocationDayRow]:
+        window = _between(date_from, date_to)
+        out: list[LocationDayRow] = []
+        for row in self._search(customer_id, USER_LOCATION_SELECT + window, login_customer_id):
+            v = row.user_location_view
+            targeted = _opt(v, "targeting_location")
+            out.append(
+                LocationDayRow(
+                    view="user_location",
+                    date=date.fromisoformat(row.segments.date),
+                    country_criterion_id=str(_opt(v, "country_criterion_id") or 0),
+                    dimension="unknown"
+                    if targeted is None
+                    else ("targeted" if targeted else "not_targeted"),
+                    metrics=_metric_values(row.metrics),
+                )
+            )
+        for row in self._search(customer_id, GEOGRAPHIC_SELECT + window, login_customer_id):
+            g = row.geographic_view
+            out.append(
+                LocationDayRow(
+                    view="geographic",
+                    date=date.fromisoformat(row.segments.date),
+                    country_criterion_id=str(_opt(g, "country_criterion_id") or 0),
+                    dimension=_enum_name(g.location_type) or "UNKNOWN",
+                    metrics=_metric_values(row.metrics),
                 )
             )
         return out

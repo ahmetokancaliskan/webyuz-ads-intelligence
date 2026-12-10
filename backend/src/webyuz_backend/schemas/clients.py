@@ -46,6 +46,9 @@ TagName = Annotated[ShortText, Field(max_length=64)]
 
 
 class ClientProfileFields(ApiModel):
+    # Links the client to one Google Ads account (target CPA, budget, hours and areas
+    # are then used by the audit). One account belongs to at most one client.
+    ads_account_id: Annotated[str, Field(min_length=1, max_length=36)] | None = None
     ga4_property_id: Ga4PropertyId | None = None
     gtm_container_id: GtmContainerId | None = None
     gbp_location_name: Annotated[str, Field(max_length=255)] | None = None

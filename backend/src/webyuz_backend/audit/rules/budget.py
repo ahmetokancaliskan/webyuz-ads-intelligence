@@ -124,11 +124,16 @@ def daily_spend_anomaly(ctx: AuditContext) -> Iterator[Finding]:
 
 
 def _recent_vs_before(ctx: AuditContext, offset: int = 0) -> tuple[Totals, Totals, int] | None:
+    """Last 7 days vs the 28 (or 14) before; the int is the comparison span in days
+    (days without any metric row still count: they were synced and had no traffic)."""
     recent = _span(ctx, offset, 7)
-    before = _span(ctx, offset + 7, 28) or _span(ctx, offset + 7, 14)
-    if recent is None or before is None:
+    if recent is None:
         return None
-    return _sum(recent), _sum(before), len(before)
+    for days in (28, 14):
+        before = _span(ctx, offset + 7, days)
+        if before is not None:
+            return _sum(recent), _sum(before), days
+    return None
 
 
 @rule("BUD-004", category="BUD", requires=["campaign_daily"])

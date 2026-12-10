@@ -1,7 +1,7 @@
 # Denetim kuralları
 
-Durum: **Phase 3 — uygulanıyor.** Katalogda 95 kural tanımlıdır; motor (`backend/src/webyuz_backend/audit/`) ve ilk **35 kural** çalışıyor.
-Kalan kurallar, henüz senkronize edilmeyen veri gerektirdiği için (gösterim payı, ağ/konum/cihaz ayarları, GA4, web sitesi) uygulanmadı ve
+Durum: **Phase 3 — uygulanıyor.** Katalogda 95 kural tanımlıdır; motor (`backend/src/webyuz_backend/audit/`) ve **46 kural** çalışıyor.
+Kalan kurallar, henüz senkronize edilmeyen veri (öğeler, şehir/ilçe, ağ segmenti, negatif listeler, GA4, web sitesi) gerektirdiği için uygulanmadı ve
 motor tarafından çalıştırılmaz; arayüzde bulgu ya da sıfır puan olarak görünmez.
 
 ## Uygulanan kurallar (Phase 3, ilk set)
@@ -9,10 +9,13 @@ motor tarafından çalıştırılmaz; arayüzde bulgu ya da sıfır puan olarak 
 |---|---|
 | KW | KW-001, KW-002, KW-004, KW-008, KW-009, KW-014 |
 | ST | ST-001, ST-002, ST-003, ST-006, ST-007, ST-009, ST-010 |
-| CMP | CMP-007, CMP-008 |
+| CMP | CMP-001, CMP-002, CMP-004, CMP-005, CMP-007, CMP-008 |
 | AD | AD-001, AD-002, AD-003, AD-004, AD-005, AD-006, AD-015, AD-016 |
 | CNV | CNV-001, CNV-002, CNV-003, CNV-004, CNV-005 |
 | BUD | BUD-001 … BUD-007 |
+| DT (puanı BUD'a sayılır) | DT-001, DT-002, DT-003, DT-006 |
+| LOC | LOC-001, LOC-005 |
+| TEC | TEC-001 |
 
 Uygulama notları:
 - Kurallar `audit/rules/<kategori>.py` içinde `@rule(id, category=, requires=, version=)` ile kaydedilir (dosya başına kategori; katalogdaki
@@ -23,6 +26,8 @@ Uygulama notları:
 - Bulgu yalnızca **kanıt** (sayılar, eşleşen ifade, para birimi) saklar; açıklama metni arayüzde i18n ile üretilir.
 - Dönüşüm getiren arama terimleri negatif önerisinden korunur (ST-009); zaten hariç tutulan terimler atlanır.
 - Hedef CPA ve aylık bütçe müşteri profilinden gelir; profil para birimi hesap para biriminden farklıysa bu eşikler kullanılmaz (dönüştürme yok).
+- CMP-005, müşteri profilinde hedef şehir/bölge varsa yüksek, yoksa orta şiddettedir. DT-006 yalnızca profilde çalışma saatleri girilmişse çalışır.
+- Gösterim payı ve konum/cihaz/saat kuralları, bu akışları okuyan (veri sürümü 2) bir senkronizasyon tüm pencereyi kapsayana kadar "veri yok" olarak atlanır (ADR-019).
 - Bulgu kararları (kabul / ret / erteleme) `rule_id|varlık türü|varlık kimliği` parmak iziyle saklanır ve sonraki denetimlerde korunur;
   reddedilen bulgular puana katılmaz, süresi dolan erteleme kendiliğinden kalkar.
 

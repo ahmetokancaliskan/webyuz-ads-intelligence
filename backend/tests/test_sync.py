@@ -11,7 +11,14 @@ import pytest
 
 from tests.google_harness import TREE, Harness, configure, connect
 from webyuz_backend.db.base import utcnow
-from webyuz_backend.db.models import CampaignDailyMetric, SyncJob
+from webyuz_backend.db.models import (
+    Campaign,
+    CampaignDailyMetric,
+    GoogleAdsAccount,
+    LocationDailyMetric,
+    SegmentDailyMetric,
+    SyncJob,
+)
 from webyuz_backend.integrations.google_ads.gateway import (
     AdDayRow,
     AdGroupRow,
@@ -24,8 +31,10 @@ from webyuz_backend.integrations.google_ads.gateway import (
     CustomerInfo,
     KeywordDayRow,
     KeywordRow,
+    LocationDayRow,
     MetricValues,
     SearchTermDayRow,
+    SegmentDayRow,
 )
 from webyuz_backend.services.sync import SyncWorker
 
@@ -117,6 +126,18 @@ def sync_tree() -> dict[str, Any]:
                 conv("7", "Telefon tıklaması", primary=False, counting="ONE_PER_CLICK"),
                 conv("8", "Randevu formu", primary=True, counting="ONE_PER_CLICK", value=500.0),
                 conv("9", "Sayfa görüntüleme", primary=True, counting="MANY_PER_CLICK"),
+            ]
+        },
+        "segment_days": {
+            "2222222222": [  # two campaigns, same hour and device: summed to one row
+                SegmentDayRow(d0, 21, "MOBILE", mv(600, 30, 150.0, 3, 3000.0)),
+                SegmentDayRow(d0, 21, "MOBILE", mv(100, 5, 25.0, 0, 0.0)),
+            ]
+        },
+        "location_days": {
+            "2222222222": [
+                LocationDayRow("user_location", d0, "2792", "targeted", mv(900, 45, 225.0, 5, 0.0)),
+                LocationDayRow("geographic", d0, "2792", "AREA_OF_INTEREST", mv(100, 5, 25, 0, 0)),
             ]
         },
         "fail_queue": {},
@@ -213,10 +234,10 @@ def test_sync_all_uses_right_login_and_window(h: Harness) -> None:
     j = by_account[ids["2222222222"]]
     assert j["date_to"] == TODAY.isoformat()
     assert j["date_from"] == (TODAY - timedelta(days=29)).isoformat()
-    assert j["operations_used"] == 9
+    assert j["operations_used"] == 12
     # 2 campaigns + 2 campaign days + 2 ad groups + 2 keywords + 2 keyword days + 3 term rows
-    # + 2 ads + 2 ad days + 3 conversion actions
-    assert j["rows_written"] == 20
+    # + 2 ads + 2 ad days + 3 conversion actions + 2 hour/device rows + 2 location rows
+    assert j["rows_written"] == 24
 
     calls = [c for gw in h.gateways for c in gw.calls if c[0] == "campaigns"]
     logins = {c[1]: c[2] for c in calls}
@@ -279,6 +300,70 @@ def test_resync_is_idempotent_and_rereads_conversion_lag(h: Harness) -> None:
         assert s.query(CampaignDailyMetric).filter_by(ads_account_id=acc).count() == 2
 
 
+def test_audit_streams_are_stored_and_summed(h: Harness) -> None:
+    ids = ready(h)
+    tree = sync_tree()
+    tree["campaigns"]["2222222222"][0] = CampaignRow(
+        "11",
+        "Diş Implant Arama",
+        "ENABLED",
+        "ELIGIBLE",
+        "SEARCH",
+        "MAXIMIZE_CONVERSIONS",
+        500_000_000,
+        None,
+        None,
+        True,
+        True,
+        True,
+        "PRESENCE_OR_INTEREST",
+        False,
+    )
+    tree["metrics"]["2222222222"][0] = CampaignDayRow(
+        "11", TODAY, 1000, 50, 250_000_000, 5, 5000.0, 5, 0.0999, 0.35, 0.2
+    )
+    h.tree = tree
+    h.client.post("/api/v1/sync", json={"account_ids": [ids["2222222222"]]})
+    acc = ids["2222222222"]
+    with session(h) as s:
+        c = s.query(Campaign).filter_by(ads_account_id=acc, campaign_id="11").one()
+        assert (c.target_content_network, c.positive_geo_target_type) == (
+            True,
+            "PRESENCE_OR_INTEREST",
+        )
+        assert s.get(GoogleAdsAccount, acc).auto_tagging_enabled is False
+        d = s.get(CampaignDailyMetric, (acc, "11", TODAY))
+        assert (d.search_impression_share, d.search_budget_lost_is) == (0.0999, 0.35)
+        seg = s.query(SegmentDailyMetric).filter_by(ads_account_id=acc).one()
+        assert (seg.hour, seg.device, seg.clicks, seg.cost_micros) == (21, "MOBILE", 35, 175e6)
+        views = {r.view: r.dimension for r in s.query(LocationDailyMetric).all()}
+        assert views == {"user_location": "targeted", "geographic": "AREA_OF_INTEREST"}
+        assert s.query(SyncJob).filter_by(ads_account_id=acc).one().data_version == 2
+
+
+def test_sync_after_upgrade_backfills_new_streams(h: Harness) -> None:
+    ids = ready(h)
+    acc = ids["2222222222"]
+    with session(h) as s:  # a sync from before the new streams existed
+        s.add(
+            SyncJob(
+                kind="account_sync",
+                status="succeeded",
+                ads_account_id=acc,
+                finished_at=utcnow(),
+                date_from=TODAY - timedelta(days=29),
+                date_to=TODAY,
+                data_version=1,
+            )
+        )
+        s.commit()
+    h.client.post("/api/v1/sync", json={"account_ids": [acc]})
+    newest = jobs(h)[0]
+    assert newest["date_from"] == (TODAY - timedelta(days=29)).isoformat()  # full window again
+    h.client.post("/api/v1/sync", json={"account_ids": [acc]})
+    assert jobs(h)[0]["date_from"] == (TODAY - timedelta(days=3)).isoformat()
+
+
 def test_operation_budget_is_enforced(h: Harness) -> None:
     ids = ready(h)
     h.client.patch("/api/v1/settings", json={"ads_daily_operation_budget": 50})
@@ -308,7 +393,7 @@ def test_retryable_errors_are_retried(h: Harness) -> None:
     job = jobs(h)[0]
     assert job["status"] == "succeeded"
     assert job["attempts"] == 2
-    assert job["operations_used"] == 10  # the failed request counts too
+    assert job["operations_used"] == 13  # the failed request counts too
 
 
 def test_permission_error_fails_without_retry(h: Harness) -> None:

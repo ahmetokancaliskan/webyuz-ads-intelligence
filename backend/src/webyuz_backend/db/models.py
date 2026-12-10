@@ -106,6 +106,8 @@ class GoogleAdsAccount(TimestampMixin, Base):
     is_test_account: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str | None] = mapped_column(String(32))
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # customer.auto_tagging_enabled from the last sync (None = unknown / no campaigns).
+    auto_tagging_enabled: Mapped[bool | None] = mapped_column(Boolean)
 
     access: Mapped[list[AccountAccess]] = relationship(back_populates="account")
 
@@ -246,6 +248,8 @@ class SyncJob(Base):
     attempts: Mapped[int] = mapped_column(default=0)
     operations_used: Mapped[int] = mapped_column(default=0)
     rows_written: Mapped[int] = mapped_column(default=0)
+    # Which set of streams the sync read (services/sync.py SYNC_DATA_VERSION).
+    data_version: Mapped[int] = mapped_column(default=1, server_default="1")
     error_code: Mapped[str | None] = mapped_column(String(120))
 
 
@@ -269,6 +273,10 @@ class Campaign(Base):
     # "yyyy-MM-dd HH:mm:ss" in the account's time zone, as the API returns it.
     start_date_time: Mapped[str | None] = mapped_column(String(19))
     end_date_time: Mapped[str | None] = mapped_column(String(19))
+    target_google_search: Mapped[bool | None] = mapped_column(Boolean)
+    target_search_network: Mapped[bool | None] = mapped_column(Boolean)
+    target_content_network: Mapped[bool | None] = mapped_column(Boolean)
+    positive_geo_target_type: Mapped[str | None] = mapped_column(String(32))
     synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -288,6 +296,48 @@ class CampaignDailyMetric(Base):
     conversions: Mapped[float] = mapped_column(Float, default=0.0)
     conversions_value_micros: Mapped[int] = mapped_column(BigInteger, default=0)
     all_conversions: Mapped[float] = mapped_column(Float, default=0.0)
+    # Search campaigns only, as Google reports them (IS floor 0.0999, lost IS cap 0.9001).
+    search_impression_share: Mapped[float | None] = mapped_column(Float)
+    search_budget_lost_is: Mapped[float | None] = mapped_column(Float)
+    search_rank_lost_is: Mapped[float | None] = mapped_column(Float)
+
+
+class SegmentDailyMetric(Base):
+    """Account metrics per day, hour (account time zone) and device."""
+
+    __tablename__ = "segment_daily_metrics"
+
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    hour: Mapped[int] = mapped_column(primary_key=True)
+    device: Mapped[str] = mapped_column(String(16), primary_key=True)
+    impressions: Mapped[int] = mapped_column(BigInteger, default=0)
+    clicks: Mapped[int] = mapped_column(BigInteger, default=0)
+    cost_micros: Mapped[int] = mapped_column(BigInteger, default=0)
+    conversions: Mapped[float] = mapped_column(Float, default=0.0)
+    conversions_value_micros: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class LocationDailyMetric(Base):
+    """Country-level metrics: user_location_view (targeted / not_targeted) and
+    geographic_view (LOCATION_OF_PRESENCE / AREA_OF_INTEREST)."""
+
+    __tablename__ = "location_daily_metrics"
+
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    view: Mapped[str] = mapped_column(String(16), primary_key=True)
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    country_criterion_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    dimension: Mapped[str] = mapped_column(String(32), primary_key=True)
+    impressions: Mapped[int] = mapped_column(BigInteger, default=0)
+    clicks: Mapped[int] = mapped_column(BigInteger, default=0)
+    cost_micros: Mapped[int] = mapped_column(BigInteger, default=0)
+    conversions: Mapped[float] = mapped_column(Float, default=0.0)
+    conversions_value_micros: Mapped[int] = mapped_column(BigInteger, default=0)
 
 
 class AdGroup(Base):

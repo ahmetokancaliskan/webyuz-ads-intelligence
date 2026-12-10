@@ -11,9 +11,20 @@ if TYPE_CHECKING:
 
 Severity = Literal["critical", "high", "medium", "low", "info"]
 Category = Literal["CNV", "KW", "ST", "CMP", "BUD", "AD", "LOC", "TEC"]
-DataStream = Literal["campaign_daily", "keywords", "search_terms", "ads", "conversion_actions"]
+DataStream = Literal[
+    "campaign_daily",
+    "keywords",
+    "search_terms",
+    "ads",
+    "conversion_actions",
+    # sync data version 2
+    "campaign_settings",
+    "impression_share",
+    "segments",
+    "locations",
+]
 
-# Health score weights (AUDIT_RULES.md). LOC/TEC have no rules yet and are not scored.
+# Health score weights (AUDIT_RULES.md). Device/time (DT) rules score under BUD.
 CATEGORY_WEIGHTS: dict[str, int] = {
     "CNV": 20,
     "KW": 15,

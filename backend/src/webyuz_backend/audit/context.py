@@ -24,7 +24,9 @@ from webyuz_backend.db.models import (
     GoogleAdsAccount,
     Keyword,
     KeywordDailyMetric,
+    LocationDailyMetric,
     SearchTermDailyMetric,
+    SegmentDailyMetric,
     SyncJob,
 )
 from webyuz_backend.services.reports import Totals
@@ -65,6 +67,54 @@ class AdStat:
 
 
 @dataclass(slots=True)
+class ImpressionShare:
+    """Search impression share over the window, weighted by estimated eligible
+    impressions (impressions / IS per day). Google floors IS at 0.0999 and caps lost
+    IS at 0.9001, so values near those bounds are approximate."""
+
+    impression_share: float
+    budget_lost: float | None
+    rank_lost: float | None
+    impressions: int
+
+
+def _impression_share(
+    rows: list[tuple[int, float | None, float | None, float | None]],
+) -> ImpressionShare | None:
+    eligible = impressions = 0.0
+    budget = rank = 0.0
+    budget_w = rank_w = 0.0
+    for impr, share, b_lost, r_lost in rows:
+        if share is None or share <= 0 or impr <= 0:
+            continue
+        e = impr / share
+        eligible += e
+        impressions += impr
+        if b_lost is not None:
+            budget += b_lost * e
+            budget_w += e
+        if r_lost is not None:
+            rank += r_lost * e
+            rank_w += e
+    if eligible == 0:
+        return None
+    return ImpressionShare(
+        impression_share=impressions / eligible,
+        budget_lost=budget / budget_w if budget_w else None,
+        rank_lost=rank / rank_w if rank_w else None,
+        impressions=int(impressions),
+    )
+
+
+@dataclass(slots=True)
+class SegmentStat:
+    date: date
+    hour: int
+    device: str
+    totals: Totals
+
+
+@dataclass(slots=True)
 class AuditContext:
     account: GoogleAdsAccount
     date_from: date
@@ -84,6 +134,11 @@ class AuditContext:
     profile: ClientProfile | None
     sector_code: str | None
     account_totals: Totals = field(default_factory=Totals)
+    # Streams added with sync data version 2 (see services/sync.py).
+    impression_share: dict[str, ImpressionShare] = field(default_factory=dict)
+    segments: list[SegmentStat] = field(default_factory=list)
+    # (view, dimension) -> totals over the window; see LocationDailyMetric.
+    locations: dict[tuple[str, str], Totals] = field(default_factory=dict)
 
     @property
     def currency(self) -> str | None:
@@ -158,6 +213,20 @@ def load_context(session: Session, account: GoogleAdsAccount, date_to: date) -> 
     if synced_to is not None:
         # One account sync reads every stream together.
         available = {"campaign_daily", "keywords", "search_terms", "ads", "conversion_actions"}
+    v2_from, v2_to = session.execute(
+        select(func.min(SyncJob.date_from), func.max(SyncJob.date_to)).where(
+            SyncJob.ads_account_id == aid,
+            SyncJob.kind == "account_sync",
+            SyncJob.status == "succeeded",
+            SyncJob.data_version >= 2,
+        )
+    ).one()
+    if v2_to is not None:
+        available.add("campaign_settings")
+        # Windowed streams only count when synced for the whole window; a sync from
+        # before the upgrade has none of them.
+        if v2_from is not None and v2_from <= date_from and v2_to >= date_to:
+            available |= {"impression_share", "segments", "locations"}
 
     campaigns = {
         c.campaign_id: c
@@ -206,6 +275,55 @@ def load_context(session: Session, account: GoogleAdsAccount, date_to: date) -> 
         account_totals.cost_micros += t.cost_micros
         account_totals.conversions += t.conversions
         account_totals.conversions_value_micros += t.conversions_value_micros
+
+    is_rows: dict[str, list[tuple[int, float | None, float | None, float | None]]] = defaultdict(
+        list
+    )
+    for cid, impr, share, b_lost, r_lost in session.execute(
+        select(
+            m.campaign_id,
+            m.impressions,
+            m.search_impression_share,
+            m.search_budget_lost_is,
+            m.search_rank_lost_is,
+        ).where(m.ads_account_id == aid, m.date >= date_from, m.date <= date_to)
+    ).all():
+        is_rows[cid].append((int(impr), share, b_lost, r_lost))
+    impression_share = {
+        cid: share_
+        for cid, rows in is_rows.items()
+        if (share_ := _impression_share(rows)) is not None
+    }
+
+    sg = SegmentDailyMetric
+    segments = [
+        SegmentStat(
+            r.date,
+            r.hour,
+            r.device,
+            _t(r.impressions, r.clicks, r.cost_micros, r.conversions, r.conversions_value_micros),
+        )
+        for r in session.scalars(
+            select(sg).where(sg.ads_account_id == aid, sg.date >= date_from, sg.date <= date_to)
+        )
+    ]
+    lc = LocationDailyMetric
+    locations = {
+        (view, dim): _t(i, c, cost, cv, v)
+        for view, dim, i, c, cost, cv, v in session.execute(
+            select(
+                lc.view,
+                lc.dimension,
+                func.sum(lc.impressions),
+                func.sum(lc.clicks),
+                func.sum(lc.cost_micros),
+                func.sum(lc.conversions),
+                func.sum(lc.conversions_value_micros),
+            )
+            .where(lc.ads_account_id == aid, lc.date >= date_from, lc.date <= date_to)
+            .group_by(lc.view, lc.dimension)
+        ).all()
+    }
 
     k = KeywordDailyMetric
     kw_sums = {
@@ -311,6 +429,9 @@ def load_context(session: Session, account: GoogleAdsAccount, date_to: date) -> 
         profile=profile,
         sector_code=sector_code,
         account_totals=account_totals,
+        impression_share=impression_share,
+        segments=segments,
+        locations=locations,
     )
 
 

@@ -6,10 +6,31 @@ import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label, Select, Textarea } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { toast } from "@/components/ui/toast";
-import { useSectors } from "@/hooks/queries";
+import { useAdsAccounts, useSectors } from "@/hooks/queries";
 import { api, ApiError } from "@/lib/api";
 import { clientFormSchema, type Client, type ClientFormValues } from "@/lib/schemas";
-import { microsToInput, parseAmountToMicros, splitList } from "@/lib/utils";
+import { formatCustomerId, microsToInput, parseAmountToMicros, splitList } from "@/lib/utils";
+
+const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri"] as const;
+type Hours = Record<string, { open: string; close: string }[]>;
+
+function rangeText(h: Hours | undefined, day: string): string {
+  const r = h?.[day]?.[0];
+  return r ? `${r.open}-${r.close}` : "";
+}
+
+/** Weekday / Saturday / Sunday inputs ("09:00-18:00", empty = closed) to the API shape. */
+export function toBusinessHours(weekdays: string, saturday: string, sunday: string): Hours {
+  const out: Hours = {};
+  const put = (day: string, v: string) => {
+    const [open, close] = v.replace(/\s/g, "").split("-");
+    if (open && close) out[day] = [{ open, close }];
+  };
+  for (const d of WEEKDAYS) put(d, weekdays);
+  put("sat", saturday);
+  put("sun", sunday);
+  return out;
+}
 
 function toValues(c: Client | null): ClientFormValues {
   const p = c?.profile;
@@ -28,6 +49,10 @@ function toValues(c: Client | null): ClientFormValues {
     budget_currency: p?.budget_currency ?? "TRY",
     ga4_property_id: p?.ga4_property_id ?? "",
     gtm_container_id: p?.gtm_container_id ?? "",
+    ads_account_id: p?.ads_account_id ?? "",
+    hours_weekdays: rangeText(p?.business_hours, "mon"),
+    hours_saturday: rangeText(p?.business_hours, "sat"),
+    hours_sunday: rangeText(p?.business_hours, "sun"),
     notes: c?.notes ?? "",
   };
 }
@@ -44,6 +69,7 @@ export function toPayload(v: ClientFormValues, existing: Client | null) {
     notes: empty(v.notes),
     tags: splitList(v.tags),
     profile: {
+      ads_account_id: empty(v.ads_account_id),
       ga4_property_id: empty(v.ga4_property_id),
       gtm_container_id: empty(v.gtm_container_id.toUpperCase()),
       gbp_location_name: p?.gbp_location_name ?? null,
@@ -55,7 +81,7 @@ export function toPayload(v: ClientFormValues, existing: Client | null) {
       target_cpa_micros: parseAmountToMicros(v.target_cpa),
       budget_currency: v.budget_currency,
       conversion_types: p?.conversion_types ?? [],
-      business_hours: p?.business_hours ?? {},
+      business_hours: toBusinessHours(v.hours_weekdays, v.hours_saturday, v.hours_sunday),
       services: splitList(v.services),
     },
   };
@@ -72,6 +98,7 @@ export function ClientFormDialog({ open, onOpenChange, client }: { open: boolean
 function ClientFormBody({ client, onDone }: { client: Client | null; onDone: () => void }) {
   const { t, i18n } = useTranslation();
   const sectors = useSectors();
+  const accounts = useAdsAccounts();
   const qc = useQueryClient();
   const [values, setValues] = useState<ClientFormValues>(() => toValues(client));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -168,6 +195,14 @@ function ClientFormBody({ client, onDone }: { client: Client | null; onDone: () 
           {f("services", t("clients.form.services"), {}, t("clients.form.listHint"))}
         </div>
 
+        <h3 className={section}>{t("clients.form.sectionHours")}</h3>
+        <div className="grid grid-cols-3 gap-3">
+          {f("hours_weekdays", t("clients.form.weekdays"), { placeholder: "09:00-18:00", className: "tabular" })}
+          {f("hours_saturday", t("clients.form.saturday"), { placeholder: "10:00-14:00", className: "tabular" })}
+          {f("hours_sunday", t("clients.form.sunday"), { className: "tabular" })}
+        </div>
+        <p className="mt-1 text-2xs text-fg-faint">{t("clients.form.hoursHint")}</p>
+
         <h3 className={section}>{t("clients.form.sectionBudget")}</h3>
         <div className="grid grid-cols-[1fr_1fr_110px] gap-3">
           {f("monthly_budget", t("clients.form.budget"), { inputMode: "decimal", className: "tabular" })}
@@ -187,7 +222,21 @@ function ClientFormBody({ client, onDone }: { client: Client | null; onDone: () 
           {f("ga4_property_id", t("clients.form.ga4"), { inputMode: "numeric", placeholder: "123456789", className: "font-mono" })}
           {f("gtm_container_id", t("clients.form.gtm"), { placeholder: "GTM-XXXXXXX", className: "font-mono" })}
         </div>
-        <p className="mt-2 text-2xs text-fg-faint">{t("clients.form.adsLinkNote")}</p>
+        <div className="mt-3">
+          <Label htmlFor="cf-ads">{t("clients.form.adsAccount")}</Label>
+          <Select id="cf-ads" value={values.ads_account_id} onChange={set("ads_account_id")}>
+            <option value="">{t("clients.form.noAdsAccount")}</option>
+            {(accounts.data ?? [])
+              .filter((a) => !a.is_manager)
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {(a.descriptive_name ?? "—") + " · " + formatCustomerId(a.customer_id)}
+                </option>
+              ))}
+          </Select>
+          <FieldError message={err("ads_account_id")} />
+          <p className="mt-1 text-2xs text-fg-faint">{t("clients.form.adsLinkNote")}</p>
+        </div>
 
         <div className="mt-4">
           <Label htmlFor="cf-notes">{t("clients.form.notes")}</Label>

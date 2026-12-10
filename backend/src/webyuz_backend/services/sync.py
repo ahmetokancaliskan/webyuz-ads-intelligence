@@ -35,7 +35,9 @@ from webyuz_backend.db.models import (
     GoogleConnection,
     Keyword,
     KeywordDailyMetric,
+    LocationDailyMetric,
     SearchTermDailyMetric,
+    SegmentDailyMetric,
     SyncJob,
 )
 from webyuz_backend.integrations.google_ads.gateway import (
@@ -48,7 +50,10 @@ from webyuz_backend.integrations.google_ads.gateway import (
     ConversionActionRow,
     KeywordDayRow,
     KeywordRow,
+    LocationDayRow,
+    MetricValues,
     SearchTermDayRow,
+    SegmentDayRow,
 )
 from webyuz_backend.integrations.google_auth.runtime import GoogleRuntime
 from webyuz_backend.logging_setup import get_logger
@@ -64,8 +69,11 @@ log = get_logger("webyuz.sync")
 
 CONVERSION_LAG_DAYS = 3
 # campaigns, campaign metrics, ad groups, keywords, keyword metrics, search terms,
-# ads, ad metrics, conversion actions
-OPS_PER_ACCOUNT_SYNC = 9
+# ads, ad metrics, conversion actions, hour/device metrics, user location, geographic
+OPS_PER_ACCOUNT_SYNC = 12
+# Bumped when a sync starts reading new streams; the first sync after an upgrade
+# then backfills the whole window so the new streams are complete too.
+SYNC_DATA_VERSION = 2
 MAX_ATTEMPTS = 3
 OPEN_STATUSES = ("queued", "running")
 
@@ -107,6 +115,7 @@ def plan_window(session: Session, account: GoogleAdsAccount, now: datetime) -> t
             SyncJob.ads_account_id == account.id,
             SyncJob.kind == "account_sync",
             SyncJob.status == "succeeded",
+            SyncJob.data_version >= SYNC_DATA_VERSION,
         )
     )
     start = (
@@ -322,6 +331,8 @@ class SyncWorker:
                 ads = gateway.list_ads(cust, login)
                 ad_days = gateway.ad_daily_metrics(cust, login, d1, d2)
                 conversion_actions = gateway.list_conversion_actions(cust, login)
+                segment_days = gateway.segment_daily_metrics(cust, login, d1, d2)
+                location_days = gateway.location_daily_metrics(cust, login, d1, d2)
                 error = None
                 break
             except AdsError as exc:
@@ -354,7 +365,14 @@ class SyncWorker:
             c.budget_amount_micros = row.budget_amount_micros
             c.start_date_time = row.start_date_time
             c.end_date_time = row.end_date_time
+            c.target_google_search = row.target_google_search
+            c.target_search_network = row.target_search_network
+            c.target_content_network = row.target_content_network
+            c.positive_geo_target_type = row.positive_geo_target_type
             c.synced_at = now
+        account.auto_tagging_enabled = next(
+            (r.auto_tagging_enabled for r in campaigns if r.auto_tagging_enabled is not None), None
+        )
         session.execute(
             delete(CampaignDailyMetric).where(
                 CampaignDailyMetric.ads_account_id == account.id,
@@ -374,6 +392,9 @@ class SyncWorker:
                     conversions=d.conversions,
                     conversions_value_micros=_micros(d.conversions_value),
                     all_conversions=d.all_conversions,
+                    search_impression_share=d.search_impression_share,
+                    search_budget_lost_is=d.search_budget_lost_impression_share,
+                    search_rank_lost_is=d.search_rank_lost_impression_share,
                 )
             )
         _replace_entities(session, account.id, ad_groups, keywords, now)
@@ -381,7 +402,11 @@ class SyncWorker:
         _replace_window(
             session, account.id, job.date_from, job.date_to, keyword_days, term_days, ad_days
         )
+        _replace_segments(
+            session, account.id, job.date_from, job.date_to, segment_days, location_days
+        )
         account.last_synced_at = utcnow()
+        job.data_version = SYNC_DATA_VERSION
         job.status, job.finished_at = "succeeded", utcnow()
         job.rows_written = (
             len(campaigns)
@@ -393,6 +418,8 @@ class SyncWorker:
             + len(ads)
             + len(ad_days)
             + len(conversion_actions)
+            + len(segment_days)
+            + len(location_days)
         )
         session.commit()
         log.info(
@@ -577,6 +604,67 @@ def _replace_window(
             row.conversions += m.conversions
             row.conversions_value_micros += _micros(m.conversions_value)
     session.add_all(merged.values())
+
+
+def _add_metrics(row: SegmentDailyMetric | LocationDailyMetric, m: MetricValues) -> None:
+    row.impressions += m.impressions
+    row.clicks += m.clicks
+    row.cost_micros += m.cost_micros
+    row.conversions += m.conversions
+    row.conversions_value_micros += _micros(m.conversions_value)
+
+
+def _replace_segments(
+    session: Session,
+    account_id: str,
+    d1: date,
+    d2: date,
+    segment_days: list[SegmentDayRow],
+    location_days: list[LocationDayRow],
+) -> None:
+    """Hour/device rows come per campaign and are summed to the account; location
+    rows are summed in case the API splits a key across rows."""
+    for model in (SegmentDailyMetric, LocationDailyMetric):
+        session.execute(
+            delete(model).where(
+                model.ads_account_id == account_id, model.date >= d1, model.date <= d2
+            )
+        )
+    segs: dict[tuple[date, int, str], SegmentDailyMetric] = {}
+    for sd in segment_days:
+        key = (sd.date, sd.hour, sd.device)
+        if key not in segs:
+            segs[key] = SegmentDailyMetric(
+                ads_account_id=account_id,
+                date=sd.date,
+                hour=sd.hour,
+                device=sd.device,
+                impressions=0,
+                clicks=0,
+                cost_micros=0,
+                conversions=0.0,
+                conversions_value_micros=0,
+            )
+        _add_metrics(segs[key], sd.metrics)
+    locs: dict[tuple[str, date, str, str], LocationDailyMetric] = {}
+    for ld in location_days:
+        lkey = (ld.view, ld.date, ld.country_criterion_id, ld.dimension)
+        if lkey not in locs:
+            locs[lkey] = LocationDailyMetric(
+                ads_account_id=account_id,
+                view=ld.view,
+                date=ld.date,
+                country_criterion_id=ld.country_criterion_id,
+                dimension=ld.dimension,
+                impressions=0,
+                clicks=0,
+                cost_micros=0,
+                conversions=0.0,
+                conversions_value_micros=0,
+            )
+        _add_metrics(locs[lkey], ld.metrics)
+    session.add_all(segs.values())
+    session.add_all(locs.values())
 
 
 def record_discovery_job(

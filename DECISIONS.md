@@ -67,7 +67,7 @@ Phase 3 başında paket boyutu ve Windows performansı ölçülerek kesinleşece
 ## ADR-016 — Otomatik senkronizasyon: varsayılan kapalı, bütçe içinde (Kabul)
 **Bağlam:** Gerçek reklam hesaplarına arka planda erişim kullanıcı onayı gerektirir; Explorer seviyesinde günlük işlem sınırı düşüktür.
 **Karar:** `auto_sync_enabled` varsayılan **kapalı**; kullanıcı Ayarlar'dan açar. Zamanlayıcı yalnızca uygulama çalışırken, 5 dakikada bir bakar; son `auto_sync_interval_hours` (varsayılan 24) içinde işi kuyruğa alınmış (başarılı ya da başarısız) hesapları atlar, yani başarısız hesap her turda yeniden denenmez. Kuyruğa en fazla kalan 24 saatlik bütçenin karşılayabileceği kadar hesap alır (önce hiç senkronize edilmemiş, sonra en eskiler). Yalnızca okuma yapar; mutasyon yoktur.
-**Sonuç:** Bütçe aşımından doğan hatalı iş kayıtları oluşmaz; 30 hesap × 9 işlem ≈ 270 işlem/gün.
+**Sonuç:** Bütçe aşımından doğan hatalı iş kayıtları oluşmaz; 30 hesap × 9 işlem ≈ 270 işlem/gün (Phase 3 ile 12 işlem ≈ 360).
 
 ## ADR-017 — Bildirimler durumdan türetilir (Kabul)
 **Karar:** Bildirim satırı üretilmez; uyarılar her istekte güncel durumdan hesaplanır (bağlantı `needs_reauth`/`error`, hesabın en son senkronizasyonu başarısız, 24 saatlik işlem bütçesi ≥ %90). Her uyarının kararlı bir anahtarı vardır (`sync_failed:<hesap>:<iş>`); yalnızca okundu bilgisi `notification_states`'te tutulur. Neden giderilince uyarı kendiliğinden kalkar; yeni bir hata yeni anahtar alır ve tekrar okunmamış görünür. Tekrar/spam önleme ADR-016'daki aralık kuralından gelir.
@@ -80,6 +80,13 @@ kabul/ret/erteleme kararı bu izle `finding_states`'te tutulur. Puan: kategori a
 kapsama < %60'ta puan yok. Örneklem eşiğinin altında bulgu üretilmez; güven örneklem büyüklüğünden hesaplanır.
 **Sonuç:** Denetim çevrimdışı çalışır ve ücretsizdir; kural mantığı değişince `version` artar. "Kabul" yalnızca not düşer, hesapta değişiklik yapmaz
 (mutasyon Phase 5'te onay akışıyla).
+
+## ADR-019 — Denetim için ek veri akışları ve veri sürümü (Kabul)
+**Bağlam:** Gösterim payı, ağ/konum ayarları, otomatik etiketleme, cihaz/saat ve kullanıcı konumu kuralları yeni alanlar gerektirir; eski senkronizasyonlar bu alanları içermez.
+**Karar:** Kampanya ayarları ve gösterim payı mevcut iki sorguya eklendi (ek işlem yok); saat/cihaz (`FROM campaign`, hesap düzeyine toplanır) ve konum (`user_location_view`, `geographic_view`) için 3 işlem eklendi: hesap başına **12 işlem**. `sync_jobs.data_version` (şu an 2) hangi akışların okunduğunu kaydeder. Yükseltmeden sonraki ilk senkronizasyon tam pencereyi yeniden okur. Denetim, yeni akışları ancak 2. sürüm senkronizasyon tüm 30 günü kapsıyorsa kullanılabilir sayar; aksi halde ilgili kurallar "veri yok" olarak atlanır.
+Cihaz/saat (DT) kuralları sağlık puanında Bütçe (BUD) kategorisine sayılır; DT için ayrı ağırlık yoktur.
+Müşteri profili bir reklam hesabına bağlanabilir (bir hesap tek müşteriye); hedef CPA, bütçe, bölge ve çalışma saatleri yalnızca bu bağla denetimde kullanılır.
+**Sonuç:** 30 hesap ≈ 360 işlem/gün (Explorer sınırı 2.880). Yeni alanlar canlı test hesabıyla doğrulanana kadar API_CAPABILITY_MATRIX'te 🔎 kalır.
 
 ## ADR-011 — Arayüz yazı tipi: işletim sistemi yazı tipi (Kabul)
 **Karar:** Harici font indirme yok (CSP `font-src 'self'`); Windows'ta Segoe UI Variable. Ağ bağımlılığı ve gizlilik riski yok.

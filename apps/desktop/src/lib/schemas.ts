@@ -121,6 +121,17 @@ export const apiErrorSchema = z.object({
 
 /* ---------- client form (mirrors backend validation for instant feedback) ---------- */
 
+const HOURS_RE = /^(([01]\d|2[0-3]):[0-5]\d)-(([01]\d|2[0-3]):[0-5]\d|24:00)$/;
+/** "09:00-18:00", or empty for closed. */
+const hoursField = z
+  .string()
+  .trim()
+  .refine((v) => {
+    if (v === "") return true;
+    const m = HOURS_RE.exec(v.replace(/\s/g, ""));
+    return m != null && (m[1] ?? "") < (m[3] ?? "");
+  }, "invalid_hours");
+
 export const clientFormSchema = z.object({
   name: z.string().trim().min(1, "required").max(200),
   sector_code: z.string().optional(),
@@ -144,6 +155,10 @@ export const clientFormSchema = z.object({
   budget_currency: z.string().regex(/^[A-Z]{3}$/),
   ga4_property_id: z.string().trim().refine((v) => v === "" || /^\d{6,12}$/.test(v), "invalid_ga4"),
   gtm_container_id: z.string().trim().refine((v) => v === "" || /^GTM-[A-Z0-9]{4,10}$/.test(v), "invalid_gtm"),
+  ads_account_id: z.string(),
+  hours_weekdays: hoursField,
+  hours_saturday: hoursField,
+  hours_sunday: hoursField,
   notes: z.string().max(10000),
 });
 export type ClientFormValues = z.infer<typeof clientFormSchema>;
