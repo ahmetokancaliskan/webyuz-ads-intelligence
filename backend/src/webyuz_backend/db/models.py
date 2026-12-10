@@ -1,0 +1,224 @@
+"""ORM models — Phase 1 subset of the schema in DATABASE_SCHEMA.md.
+
+Conventions
+* Primary keys are UUID strings (portable, safe to expose, merge-friendly for SaaS).
+* Money is stored as integer micros (same unit as the Google Ads API) together
+  with an ISO-4217 currency code. Amounts in different currencies are never summed.
+* Timestamps are timezone-aware UTC.
+* Google Ads customer IDs are stored as 10-digit strings without dashes.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from webyuz_backend.db.base import Base, new_id, utcnow
+
+
+class TimestampMixin:
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class ApplicationSetting(Base):
+    __tablename__ = "application_settings"
+
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    value: Mapped[Any] = mapped_column(JSON, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class SecretRef(TimestampMixin, Base):
+    """Pointer to a secret held in the OS credential vault. Holds no secret material."""
+
+    __tablename__ = "secret_refs"
+    __table_args__ = (UniqueConstraint("kind", "scope"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    kind: Mapped[str] = mapped_column(String(64))
+    scope: Mapped[str] = mapped_column(String(64), default="global")
+    vault_service: Mapped[str] = mapped_column(String(128))
+    vault_username: Mapped[str] = mapped_column(String(256))
+
+
+class GoogleConnection(TimestampMixin, Base):
+    """One independently authorised Google account (OAuth grant)."""
+
+    __tablename__ = "google_connections"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('active','needs_reauth','revoked','error')", name="status_valid"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    google_subject: Mapped[str] = mapped_column(String(255), unique=True)
+    email: Mapped[str] = mapped_column(String(320))
+    display_name: Mapped[str | None] = mapped_column(String(255))
+    granted_scopes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(20), default="active")
+    refresh_token_ref_id: Mapped[str | None] = mapped_column(
+        ForeignKey("secret_refs.id", ondelete="SET NULL")
+    )
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error_code: Mapped[str | None] = mapped_column(String(100))
+
+    access: Mapped[list[AccountAccess]] = relationship(
+        back_populates="connection", cascade="all, delete-orphan"
+    )
+
+
+class GoogleAdsAccount(TimestampMixin, Base):
+    """A Google Ads customer, deduplicated by customer_id across all connections."""
+
+    __tablename__ = "google_ads_accounts"
+    __table_args__ = (CheckConstraint("length(customer_id) = 10", name="customer_id_len"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    customer_id: Mapped[str] = mapped_column(String(10), unique=True)
+    resource_name: Mapped[str] = mapped_column(String(64))
+    descriptive_name: Mapped[str | None] = mapped_column(String(255))
+    currency_code: Mapped[str | None] = mapped_column(String(3))
+    time_zone: Mapped[str | None] = mapped_column(String(64))
+    is_manager: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_test_account: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str | None] = mapped_column(String(32))
+
+    access: Mapped[list[AccountAccess]] = relationship(back_populates="account")
+
+
+class AccountAccess(Base):
+    """How a connection reaches an Ads account (directly or through a manager)."""
+
+    __tablename__ = "account_access"
+    __table_args__ = (
+        UniqueConstraint("connection_id", "ads_account_id", "login_customer_id"),
+        Index("ix_account_access_account", "ads_account_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    connection_id: Mapped[str] = mapped_column(
+        ForeignKey("google_connections.id", ondelete="CASCADE")
+    )
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE")
+    )
+    # login-customer-id header value needed for this path; NULL = direct access.
+    login_customer_id: Mapped[str | None] = mapped_column(String(10))
+    access_role: Mapped[str | None] = mapped_column(String(32))
+    discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    connection: Mapped[GoogleConnection] = relationship(back_populates="access")
+    account: Mapped[GoogleAdsAccount] = relationship(back_populates="access")
+
+
+class SectorProfile(TimestampMixin, Base):
+    __tablename__ = "sector_profiles"
+
+    code: Mapped[str] = mapped_column(String(48), primary_key=True)
+    name_tr: Mapped[str] = mapped_column(String(100))
+    name_en: Mapped[str] = mapped_column(String(100))
+    version: Mapped[int] = mapped_column(default=1)
+    is_builtin: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Filled in Phase 3/4 (intent lexicon, negative templates, KPI priorities).
+    definition: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+
+
+class Client(TimestampMixin, Base):
+    __tablename__ = "clients"
+    __table_args__ = (Index("ix_clients_search_key", "search_key"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(200))
+    # Turkish-folded copy of name for case/accent-insensitive search (see text.search_key).
+    search_key: Mapped[str] = mapped_column(String(200))
+    sector_code: Mapped[str | None] = mapped_column(
+        ForeignKey("sector_profiles.code", ondelete="SET NULL")
+    )
+    phone: Mapped[str | None] = mapped_column(String(32))
+    website: Mapped[str | None] = mapped_column(String(2048))
+    notes: Mapped[str | None] = mapped_column(Text)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    profile: Mapped[ClientProfile] = relationship(
+        back_populates="client", cascade="all, delete-orphan", uselist=False, lazy="joined"
+    )
+    tags: Mapped[list[Tag]] = relationship(secondary="client_tags", lazy="selectin")
+
+
+class ClientProfile(TimestampMixin, Base):
+    __tablename__ = "client_profiles"
+
+    client_id: Mapped[str] = mapped_column(
+        ForeignKey("clients.id", ondelete="CASCADE"), primary_key=True
+    )
+    ads_account_id: Mapped[str | None] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="SET NULL"), unique=True
+    )
+    ga4_property_id: Mapped[str | None] = mapped_column(String(32))
+    gtm_container_id: Mapped[str | None] = mapped_column(String(32))
+    gbp_location_name: Mapped[str | None] = mapped_column(String(255))
+    target_city: Mapped[str | None] = mapped_column(String(100))
+    target_districts: Mapped[list[str]] = mapped_column(JSON, default=list)
+    service_areas: Mapped[list[str]] = mapped_column(JSON, default=list)
+    excluded_areas: Mapped[list[str]] = mapped_column(JSON, default=list)
+    monthly_budget_micros: Mapped[int | None] = mapped_column(BigInteger)
+    target_cpa_micros: Mapped[int | None] = mapped_column(BigInteger)
+    budget_currency: Mapped[str | None] = mapped_column(String(3))
+    conversion_types: Mapped[list[str]] = mapped_column(JSON, default=list)
+    business_hours: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    services: Mapped[list[str]] = mapped_column(JSON, default=list)
+
+    client: Mapped[Client] = relationship(back_populates="profile")
+
+
+class Tag(Base):
+    __tablename__ = "tags"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(64), unique=True)
+    color: Mapped[str | None] = mapped_column(String(16))
+
+
+class ClientTag(Base):
+    __tablename__ = "client_tags"
+
+    client_id: Mapped[str] = mapped_column(
+        ForeignKey("clients.id", ondelete="CASCADE"), primary_key=True
+    )
+    tag_id: Mapped[str] = mapped_column(ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True)
+
+
+class AuditLogEntry(Base):
+    """Application-level audit trail (local actions). Ads mutations use change_history (Phase 5)."""
+
+    __tablename__ = "audit_log"
+    __table_args__ = (Index("ix_audit_log_occurred_at", "occurred_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    actor: Mapped[str] = mapped_column(String(64), default="local_user")
+    action: Mapped[str] = mapped_column(String(64))
+    entity_type: Mapped[str | None] = mapped_column(String(64))
+    entity_id: Mapped[str | None] = mapped_column(String(64))
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)

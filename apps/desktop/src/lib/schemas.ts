@@ -1,0 +1,145 @@
+import { z } from "zod";
+
+/** Runtime validation of every backend response (defence against drift and bugs). */
+
+export const systemInfoSchema = z.object({
+  version: z.string(),
+  environment: z.string(),
+  python: z.string(),
+  platform: z.string(),
+  schema_revision: z.string().nullable(),
+  schema_head: z.string().nullable(),
+  secure_store_available: z.boolean(),
+  secure_store_backend: z.string().nullable(),
+  secure_store_error: z.string().nullable(),
+  data_dir: z.string(),
+});
+export type SystemInfo = z.infer<typeof systemInfoSchema>;
+
+export const operatingModes = ["audit", "assistant", "autopilot"] as const;
+export const appSettingsSchema = z.object({
+  language: z.enum(["tr", "en"]),
+  theme: z.enum(["system", "light", "dark"]),
+  operating_mode: z.enum(operatingModes),
+  table_density: z.enum(["compact", "comfortable"]),
+});
+export type AppSettings = z.infer<typeof appSettingsSchema>;
+
+export const credentialKinds = [
+  "google_ads_developer_token",
+  "google_oauth_client_id",
+  "google_oauth_client_secret",
+] as const;
+export type CredentialKind = (typeof credentialKinds)[number];
+
+export const credentialsOverviewSchema = z.object({
+  secure_store_available: z.boolean(),
+  backend: z.string().nullable(),
+  items: z.array(
+    z.object({
+      kind: z.enum(credentialKinds),
+      configured: z.boolean(),
+      updated_at: z.string().nullable(),
+    }),
+  ),
+});
+export type CredentialsOverview = z.infer<typeof credentialsOverviewSchema>;
+
+export const tagSchema = z.object({ id: z.string(), name: z.string(), color: z.string().nullable() });
+export type Tag = z.infer<typeof tagSchema>;
+
+const hoursSchema = z.record(z.string(), z.array(z.object({ open: z.string(), close: z.string() })));
+
+export const clientProfileSchema = z.object({
+  ads_account_id: z.string().nullable(),
+  ga4_property_id: z.string().nullable(),
+  gtm_container_id: z.string().nullable(),
+  gbp_location_name: z.string().nullable(),
+  target_city: z.string().nullable(),
+  target_districts: z.array(z.string()),
+  service_areas: z.array(z.string()),
+  excluded_areas: z.array(z.string()),
+  monthly_budget_micros: z.number().int().nullable(),
+  target_cpa_micros: z.number().int().nullable(),
+  budget_currency: z.string().nullable(),
+  conversion_types: z.array(z.string()),
+  business_hours: hoursSchema,
+  services: z.array(z.string()),
+});
+
+export const clientSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  sector_code: z.string().nullable(),
+  phone: z.string().nullable(),
+  website: z.string().nullable(),
+  notes: z.string().nullable(),
+  archived: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  tags: z.array(tagSchema),
+  profile: clientProfileSchema.nullable(),
+});
+export type Client = z.infer<typeof clientSchema>;
+
+export const clientListSchema = z.object({ items: z.array(clientSchema), total: z.number().int() });
+export type ClientList = z.infer<typeof clientListSchema>;
+
+export const sectorSchema = z.object({ code: z.string(), name_tr: z.string(), name_en: z.string() });
+export type Sector = z.infer<typeof sectorSchema>;
+
+export const backupSchema = z.object({ name: z.string(), size_bytes: z.number(), created_at: z.string() });
+export type Backup = z.infer<typeof backupSchema>;
+
+export const integritySchema = z.object({
+  ok: z.boolean(),
+  integrity: z.array(z.string()),
+  foreign_key_violations: z.number(),
+});
+
+export const auditEntrySchema = z.object({
+  id: z.string(),
+  occurred_at: z.string(),
+  actor: z.string(),
+  action: z.string(),
+  entity_type: z.string().nullable(),
+  entity_id: z.string().nullable(),
+});
+export type AuditEntry = z.infer<typeof auditEntrySchema>;
+
+export const apiErrorSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string().optional(),
+    details: z.array(z.object({ loc: z.array(z.union([z.string(), z.number()])), type: z.string().nullable().optional(), msg: z.string() })).optional(),
+  }),
+});
+
+/* ---------- client form (mirrors backend validation for instant feedback) ---------- */
+
+export const clientFormSchema = z.object({
+  name: z.string().trim().min(1, "required").max(200),
+  sector_code: z.string().optional(),
+  phone: z
+    .string()
+    .trim()
+    .max(32)
+    .refine((v) => v === "" || /^[+\d\s().-]{7,}$/.test(v), "invalid_phone"),
+  website: z
+    .string()
+    .trim()
+    .max(2048)
+    .refine((v) => v === "" || /^(https?:\/\/)?[^\s/$.?#][^\s]*\.[^\s]{2,}$/i.test(v), "invalid_url"),
+  tags: z.string(),
+  target_city: z.string().trim().max(100),
+  target_districts: z.string(),
+  excluded_areas: z.string(),
+  services: z.string(),
+  monthly_budget: z.string(),
+  target_cpa: z.string(),
+  budget_currency: z.string().regex(/^[A-Z]{3}$/),
+  ga4_property_id: z.string().trim().refine((v) => v === "" || /^\d{6,12}$/.test(v), "invalid_ga4"),
+  gtm_container_id: z.string().trim().refine((v) => v === "" || /^GTM-[A-Z0-9]{4,10}$/.test(v), "invalid_gtm"),
+  notes: z.string().max(10000),
+});
+export type ClientFormValues = z.infer<typeof clientFormSchema>;

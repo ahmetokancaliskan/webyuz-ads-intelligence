@@ -1,0 +1,98 @@
+import { expect, test } from "@playwright/test";
+
+test.describe.configure({ mode: "serial" });
+
+test("overview never shows fabricated metrics", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Genel Bakış" })).toBeVisible();
+  await expect(page.getByText("Henüz bağlı Google hesabı yok")).toBeVisible();
+  await expect(page.getByText("Google Ads bağlantısı bekleniyor")).toBeVisible();
+  await expect(page.getByText("Kullanılamıyor").or(page.getByText("Hazır"))).toBeVisible();
+  await page.screenshot({ path: "test-results/overview-light.png" });
+});
+
+test("create a client and find it with accent-insensitive search", async ({ page }) => {
+  await page.goto("/#/clients");
+  await expect(page.getByText("Henüz müşteri yok")).toBeVisible();
+  await page.getByRole("button", { name: "Yeni müşteri" }).first().click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel("İşletme adı").fill("Çiçekçi Şükrü");
+  await dlg.getByLabel("Sektör").selectOption("florist");
+  await dlg.getByLabel("Telefon").fill("0532 111 22 33");
+  await dlg.getByLabel("Hedef şehir").fill("Antalya");
+  await dlg.getByLabel("Aylık hedef bütçe").fill("15.000");
+  await dlg.getByRole("button", { name: "Oluştur" }).click();
+  await expect(page.getByRole("gridcell", { name: "Çiçekçi Şükrü" })).toBeVisible();
+  await expect(page.getByRole("gridcell", { name: /15\.000,00/ })).toBeVisible();
+
+  await page.getByLabel("Ara").fill("cicekci sukru");
+  await expect(page.getByRole("gridcell", { name: "Çiçekçi Şükrü" })).toBeVisible();
+  await page.getByLabel("Ara").fill("olmayan");
+  await expect(page.getByText("Filtrelere uyan müşteri yok.")).toBeVisible();
+  await page.getByLabel("Ara").fill("");
+  await expect(page.getByRole("gridcell", { name: "Çiçekçi Şükrü" })).toBeVisible();
+  await page.screenshot({ path: "test-results/clients-light.png" });
+});
+
+test("server-side validation errors are shown on the field", async ({ page }) => {
+  await page.goto("/#/clients");
+  await page.getByRole("button", { name: "Yeni müşteri" }).first().click();
+  await page.getByLabel("İşletme adı").fill("Hatalı");
+  await page.getByLabel("Tag Manager Container ID").fill("XYZ");
+  await page.getByRole("button", { name: "Oluştur" }).click();
+  await expect(page.getByText("GTM-XXXXXXX biçiminde olmalı")).toBeVisible();
+});
+
+test("command palette navigates and planned modules state their phase", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Genel Bakış" })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.getByPlaceholder("Bir sayfa veya komut arayın…").fill("Arama Terimleri");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Arama Terimleri henüz kullanılamıyor")).toBeVisible();
+  await expect(page.getByText(/Phase 2/).first()).toBeVisible();
+});
+
+test("settings: audit mode is enforced, credentials are write-only", async ({ page }) => {
+  await page.goto("/#/settings");
+  await expect(page.getByRole("radio", { name: /Denetim modu/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /Asistan modu/ })).toBeDisabled();
+
+  await page.getByRole("tab", { name: "Google API" }).click();
+  const field = page.getByLabel("OAuth istemci kimliği (Masaüstü uygulaması türü)");
+  await expect(field).toBeVisible();
+  const vaultMissing = page.getByText("Güvenli kimlik bilgisi deposu bulunamadı");
+  if (await vaultMissing.isVisible()) {
+    // No OS vault on this machine (e.g. headless Linux CI): fail-closed, nothing can be stored.
+    await expect(field).toBeDisabled();
+  } else {
+    await field.fill("geçersiz-değer");
+    await field.press("Enter");
+    await expect(page.getByText("Değer beklenen biçimde değil.")).toBeVisible();
+    await expect(field).toHaveValue("geçersiz-değer");
+  }
+
+  await page.getByRole("tab", { name: "Genel" }).click();
+  await page.getByRole("radio", { name: "Koyu", exact: true }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.goto("/#/clients");
+  await expect(page.getByRole("gridcell", { name: "Çiçekçi Şükrü" })).toBeVisible();
+  await page.mouse.move(700, 600);
+  await page.screenshot({ path: "test-results/clients-dark.png" });
+  await page.getByRole("gridcell", { name: "Çiçekçi Şükrü" }).dblclick();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.screenshot({ path: "test-results/client-form-dark.png" });
+  await page.keyboard.press("Escape");
+  await page.goto("/#/settings?tab=general");
+  await expect(page.getByRole("radio", { name: /Denetim modu/ })).toBeVisible();
+  await page.screenshot({ path: "test-results/settings-dark.png" });
+  await page.getByRole("radio", { name: "Açık", exact: true }).click();
+});
+
+test("backup and integrity check work from the UI", async ({ page }) => {
+  await page.goto("/#/settings?tab=data");
+  await page.getByRole("button", { name: "Şimdi yedekle" }).click();
+  await expect(page.getByText(/webyuz-\d{8}T\d{6}Z\.db/)).toBeVisible();
+  await page.getByRole("button", { name: "Kontrol et" }).click();
+  await expect(page.getByText("Veritabanı bütünlüğü sağlam.")).toBeVisible();
+});

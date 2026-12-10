@@ -1,0 +1,111 @@
+"""Sidecar entry point.
+
+Protocol with the desktop shell (see ARCHITECTURE.md §IPC):
+
+1. Shell starts:  webyuz-backend --data-dir <dir> [--env production]
+2. Shell writes the session token + "\\n" to stdin.
+3. Backend binds 127.0.0.1 on an ephemeral port and prints one JSON line on
+   stdout: {"event": "ready", "port": <int>, "version": "..."}
+4. When stdin reaches EOF (shell exited or crashed) the backend shuts down.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import socket
+import sys
+import threading
+from pathlib import Path
+
+import uvicorn
+
+from webyuz_backend import __version__
+from webyuz_backend.config import Environment, Settings, default_data_dir
+from webyuz_backend.logging_setup import configure_logging, get_logger
+from webyuz_backend.security.auth import MIN_TOKEN_LENGTH
+
+
+def _parse(argv: list[str] | None) -> argparse.Namespace:
+    p = argparse.ArgumentParser(prog="webyuz-backend")
+    p.add_argument("--data-dir", type=Path, default=None)
+    p.add_argument("--env", choices=[e.value for e in Environment], default="production")
+    p.add_argument("--port", type=int, default=0, help="0 = ephemeral (default)")
+    p.add_argument(
+        "--dev-token-env",
+        action="store_true",
+        help="development only: read token from WEBYUZ_DEV_TOKEN instead of stdin",
+    )
+    p.add_argument("--version", action="version", version=__version__)
+    return p.parse_args(argv)
+
+
+def _read_token(args: argparse.Namespace, env: Environment) -> str:
+    if args.dev_token_env:
+        if env is Environment.PRODUCTION:
+            raise SystemExit("--dev-token-env is not allowed in production")
+        token = os.environ.get("WEBYUZ_DEV_TOKEN", "")
+    else:
+        token = sys.stdin.readline().strip()
+    if len(token) < MIN_TOKEN_LENGTH:
+        raise SystemExit("missing or too short session token")
+    return token
+
+
+def _watch_parent(server: uvicorn.Server) -> None:
+    """Exit when the shell closes our stdin (normal quit or crash)."""
+    try:
+        while sys.stdin.readline():
+            pass
+    except (OSError, ValueError):
+        pass
+    server.should_exit = True
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = _parse(argv)
+    env = Environment(args.env)
+    settings = Settings(data_dir=(args.data_dir or default_data_dir()).resolve(), environment=env)
+    settings.ensure_dirs()
+    configure_logging(settings.log_dir)
+    logging.getLogger("alembic").setLevel(logging.WARNING)
+    log = get_logger("webyuz.main")
+
+    token = _read_token(args, env)
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if sys.platform == "win32":
+        # Prevent another process from binding the same port (port hijack).
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)  # type: ignore[attr-defined]
+    else:
+        # POSIX: allow rebinding over TIME_WAIT after a restart (not sharing a live port).
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(("127.0.0.1", args.port))
+    port = sock.getsockname()[1]
+
+    from webyuz_backend.app import create_app
+
+    app = create_app(settings, token=token, port=port)
+    config = uvicorn.Config(
+        app,
+        log_config=None,
+        access_log=False,
+        server_header=False,
+        date_header=False,
+        timeout_graceful_shutdown=5,
+    )
+    server = uvicorn.Server(config)
+
+    if not args.dev_token_env:
+        threading.Thread(target=_watch_parent, args=(server,), daemon=True).start()
+
+    print(json.dumps({"event": "ready", "port": port, "version": __version__}), flush=True)
+    log.info("backend.started", port=port, env=env.value, version=__version__)
+    server.run(sockets=[sock])
+    log.info("backend.stopped")
+
+
+if __name__ == "__main__":
+    main()

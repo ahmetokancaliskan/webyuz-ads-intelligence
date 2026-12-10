@@ -1,0 +1,127 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * WebYüz design tokens. Neutral, high-contrast surfaces; one accent; semantic
+ * status colours. Values are OKLCH so light/dark stay perceptually balanced.
+ */
+:root {
+  --bg: oklch(0.985 0.002 250);
+  --bg-subtle: oklch(0.965 0.003 250);
+  --surface: oklch(1 0 0);
+  --surface-raised: oklch(1 0 0);
+  --border: oklch(0.915 0.004 250);
+  --border-strong: oklch(0.84 0.006 250);
+  --fg: oklch(0.21 0.01 260);
+  --fg-muted: oklch(0.46 0.012 260);
+  --fg-faint: oklch(0.62 0.01 260);
+  --accent: oklch(0.52 0.17 258);
+  --accent-fg: oklch(0.99 0 0);
+  --accent-soft: oklch(0.95 0.03 258);
+  --danger: oklch(0.56 0.19 25);
+  --danger-soft: oklch(0.96 0.03 25);
+  --warning: oklch(0.68 0.15 70);
+  --warning-soft: oklch(0.97 0.04 85);
+  --success: oklch(0.56 0.12 155);
+  --success-soft: oklch(0.96 0.03 155);
+  --ring: oklch(0.52 0.17 258 / 0.45);
+  --shadow-pop: 0 8px 24px -6px oklch(0.2 0.02 260 / 0.18), 0 0 0 1px var(--border);
+}
+
+.dark {
+  --bg: oklch(0.165 0.006 260);
+  --bg-subtle: oklch(0.19 0.007 260);
+  --surface: oklch(0.205 0.007 260);
+  --surface-raised: oklch(0.235 0.008 260);
+  --border: oklch(0.28 0.008 260);
+  --border-strong: oklch(0.36 0.01 260);
+  --fg: oklch(0.94 0.004 260);
+  --fg-muted: oklch(0.72 0.01 260);
+  --fg-faint: oklch(0.56 0.01 260);
+  --accent: oklch(0.66 0.15 258);
+  --accent-fg: oklch(0.16 0.01 260);
+  --accent-soft: oklch(0.3 0.06 258);
+  --danger: oklch(0.68 0.17 25);
+  --danger-soft: oklch(0.3 0.07 25);
+  --warning: oklch(0.78 0.14 75);
+  --warning-soft: oklch(0.3 0.05 75);
+  --success: oklch(0.7 0.12 155);
+  --success-soft: oklch(0.28 0.04 155);
+  --ring: oklch(0.66 0.15 258 / 0.5);
+  --shadow-pop: 0 10px 30px -8px oklch(0 0 0 / 0.6), 0 0 0 1px var(--border);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-faint: var(--fg-faint);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Inter", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "JetBrains Mono", "SF Mono", Consolas, monospace;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --shadow-pop: var(--shadow-pop);
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-bg text-fg font-sans text-sm antialiased;
+    font-feature-settings: "cv11", "ss01";
+    user-select: none;
+    overflow: hidden;
+  }
+  input,
+  textarea,
+  [data-selectable] {
+    user-select: text;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  ::selection {
+    background: var(--accent-soft);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

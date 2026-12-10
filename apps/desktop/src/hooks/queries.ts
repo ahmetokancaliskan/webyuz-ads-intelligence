@@ -1,0 +1,37 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { api, type ClientQuery } from "@/lib/api";
+import type { AppSettings } from "@/lib/schemas";
+
+export const qk = {
+  system: ["system"] as const,
+  settings: ["settings"] as const,
+  credentials: ["credentials"] as const,
+  clients: (q: ClientQuery) => ["clients", q] as const,
+  sectors: ["sectors"] as const,
+  backups: ["backups"] as const,
+  auditLog: ["auditLog"] as const,
+};
+
+export const useSystemInfo = () => useQuery({ queryKey: qk.system, queryFn: api.systemInfo, staleTime: 60_000 });
+export const useSettings = () => useQuery({ queryKey: qk.settings, queryFn: api.getSettings, staleTime: Infinity });
+export const useSectors = () => useQuery({ queryKey: qk.sectors, queryFn: api.sectors, staleTime: Infinity });
+export const useCredentials = () => useQuery({ queryKey: qk.credentials, queryFn: api.credentials });
+export const useBackups = () => useQuery({ queryKey: qk.backups, queryFn: api.backups });
+export const useClients = (q: ClientQuery) =>
+  useQuery({ queryKey: qk.clients(q), queryFn: () => api.listClients(q), placeholderData: (prev) => prev });
+
+export function usePatchSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: Partial<AppSettings>) => api.patchSettings(patch),
+    onMutate: async (patch) => {
+      await qc.cancelQueries({ queryKey: qk.settings });
+      const prev = qc.getQueryData<AppSettings>(qk.settings);
+      if (prev) qc.setQueryData(qk.settings, { ...prev, ...patch });
+      return { prev };
+    },
+    onError: (_e, _p, ctx) => ctx?.prev && qc.setQueryData(qk.settings, ctx.prev),
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.settings }),
+  });
+}

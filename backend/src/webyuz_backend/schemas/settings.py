@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Literal
+
+from pydantic import field_validator
+
+from webyuz_backend.schemas.common import ApiModel
+
+
+class OperatingMode(StrEnum):
+    AUDIT = "audit"  # read-only (default)
+    ASSISTANT = "assistant"  # Phase 5
+    AUTOPILOT = "autopilot"  # Phase 8+
+
+
+AVAILABLE_MODES = frozenset({OperatingMode.AUDIT})
+
+
+class AppSettings(ApiModel):
+    language: Literal["tr", "en"] = "tr"
+    theme: Literal["system", "light", "dark"] = "system"
+    operating_mode: OperatingMode = OperatingMode.AUDIT
+    table_density: Literal["compact", "comfortable"] = "compact"
+
+
+class AppSettingsPatch(ApiModel):
+    language: Literal["tr", "en"] | None = None
+    theme: Literal["system", "light", "dark"] | None = None
+    operating_mode: OperatingMode | None = None
+    table_density: Literal["compact", "comfortable"] | None = None
+
+    @field_validator("operating_mode")
+    @classmethod
+    def _mode_available(cls, v: OperatingMode | None) -> OperatingMode | None:
+        if v is not None and v not in AVAILABLE_MODES:
+            raise ValueError(
+                "Bu çalışma modu henüz kullanılamıyor. Asistan modu Phase 5 ile gelecek."
+            )
+        return v

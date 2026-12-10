@@ -1,0 +1,59 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createHashRouter, RouterProvider } from "react-router";
+
+import { AppShell } from "@/components/layout/AppShell";
+import { BackendGate } from "@/components/layout/BackendGate";
+import { TooltipProvider } from "@/components/ui/overlay";
+import { ApiError } from "@/lib/api";
+import { MODULES } from "@/lib/modules";
+import { ClientsPage } from "@/pages/Clients";
+import { GoogleAccountsPage } from "@/pages/GoogleAccounts";
+import { OverviewPage } from "@/pages/Overview";
+import { PlannedPage } from "@/pages/Planned";
+import { SettingsPage } from "@/pages/Settings";
+
+const AVAILABLE: Record<string, React.ComponentType> = {
+  overview: OverviewPage,
+  clients: ClientsPage,
+  googleAccounts: GoogleAccountsPage,
+  settings: SettingsPage,
+};
+
+export function createQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2,
+        refetchOnWindowFocus: false,
+        staleTime: 15_000,
+      },
+    },
+  });
+}
+
+const router = createHashRouter([
+  {
+    path: "/",
+    element: <AppShell />,
+    children: MODULES.map((m) => {
+      const Page = AVAILABLE[m.id];
+      return m.path === "/"
+        ? { index: true, element: Page ? <Page /> : <PlannedPage module={m} /> }
+        : { path: m.path.slice(1), element: Page ? <Page /> : <PlannedPage module={m} /> };
+    }),
+  },
+]);
+
+const queryClient = createQueryClient();
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <BackendGate>
+          <RouterProvider router={router} />
+        </BackendGate>
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+}

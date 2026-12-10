@@ -1,0 +1,80 @@
+# API yetenek matrisi
+
+Son doğrulama: 2026-12-10. **Durum** sütunu: ✅ bu oturumda resmi kaynaktan doğrulandı · 🔎 resmi dokümanda mevcut, Phase'i başlarken
+canlı test hesabıyla yeniden doğrulanacak · ⚠️ kısıt/şüphe · ❌ API ile mümkün değil.
+
+## Google Ads API
+
+| Konu | Bilgi | Durum | Kaynak |
+|---|---|---|---|
+| Güncel sürüm | v26 (2026-10-14), en yeni minor v26.3 (2026-12-09). v25 2026-07-22, v24 2026-04-22 | ✅ | [Release notes](https://developers.google.com/google-ads/api/docs/release-notes) |
+| Python istemcisi | `google-ads` 35.2.0; paket içinde v23–v26 modülleri; Python 3.10–3.14 | ✅ (wheel incelendi) | PyPI |
+| Developer token erişim seviyeleri | Test (yalnız test hesapları, 15.000 op/gün) · **Explorer** (üretim 2.880 op/gün, test 15.000; hesap oluşturma/bağlama, kullanıcı yönetimi, planlama, faturalama ve multi-party approval kısıtlı) · Basic (15.000/gün) · Standard (sınırsız) | ✅ | [Access levels](https://developers.google.com/google-ads/api/docs/api-policy/access-levels) |
+| OAuth kapsamı | `https://www.googleapis.com/auth/adwords` | 🔎 | OAuth overview |
+| Hesap keşfi | `CustomerService.ListAccessibleCustomers` (doğrudan erişilen hesaplar, login-customer-id gerekmez) | 🔎 | |
+| MCC alt ağacı | GAQL `FROM customer_client` (level, manager, status, currency, time_zone) + `login-customer-id` başlığı | 🔎 | |
+| Raporlama | `GoogleAdsService.Search` / `SearchStream`, GAQL | 🔎 | |
+| Kampanya metrikleri | impressions, clicks, cost_micros, ctr, average_cpc, conversions, conversions_value, cost_per_conversion, all_conversions | 🔎 | |
+| Gösterim payı | `metrics.search_impression_share`, `search_budget_lost_impression_share`, `search_rank_lost_impression_share` (Search kampanyaları) | 🔎 | |
+| Kalite puanı | `ad_group_criterion.quality_info.quality_score`, `creative_quality_score`, `post_click_quality_score`, `search_predicted_ctr` (keyword_view / ad_group_criterion) | 🔎 | |
+| Arama terimleri | `search_term_view` (Search/Shopping); gizlilik eşiği altındaki terimler raporlanmaz — eksik veri "paylaşılmadı" olarak gösterilir | 🔎 ⚠️ | |
+| PMax arama terimleri | `campaign_search_term_insight` (kategori düzeyi, terim düzeyi değil) | 🔎 ⚠️ | |
+| Lokasyon | `geographic_view` (fiziksel/ilgi bazlı `location_type`), `user_location_view`; çözünürlük şehir/bölge düzeyinde, ilçe her zaman mevcut değil | 🔎 ⚠️ | |
+| Cihaz / saat | `segments.device`, `segments.hour`, `segments.day_of_week`, `ad_schedule_view` | 🔎 | |
+| Reklamlar & politika | `ad_group_ad.policy_summary` (approval_status, review_status, policy_topic_entries), RSA başlık/açıklama varlıkları | 🔎 | |
+| Öğeler (asset) | `asset`, `campaign_asset`, `customer_asset` (sitelink, callout, call, location, structured snippet) | 🔎 | |
+| Dönüşüm işlemleri | `conversion_action` (category, primary_for_goal, counting_type, status, value_settings) | 🔎 | |
+| Geçersiz tıklama | `metrics.invalid_clicks`, `metrics.invalid_click_rate` (hesap/kampanya düzeyi). **Tıklayan kişinin IP adresi API'de yoktur.** | 🔎 ❌(IP) | |
+| IP hariç tutma | `CampaignCriterion` + `IpBlockInfo` (negatif kriter); desteklenen kampanya türleri ve kampanya başına üst sınır Phase 8'de referanstan doğrulanacak | 🔎 ⚠️ | [IpBlockInfo v26](https://developers.google.com/google-ads/api/reference/rpc/v26/IpBlockInfo) |
+| Değişiklik geçmişi | `change_event` / `change_status` (sınırlı geçmiş penceresi ve satır limiti) | 🔎 ⚠️ | |
+| Ön doğrulama | Mutate isteklerinde `validate_only` | 🔎 | |
+| Kısmi hata | `partial_failure` | 🔎 | |
+| Multi-party approval | v26.2'de yeni hata kodları; Explorer seviyesinde kısıtlı | ✅ | Release notes |
+| Optimizasyon puanı | `customer.optimization_score` — bizim sağlık puanımızdan ayrı gösterilir | 🔎 | |
+
+## OAuth 2.0 (masaüstü)
+
+| Konu | Bilgi | Durum |
+|---|---|---|
+| Yönlendirme | Loopback IP `http://127.0.0.1:port` önerilen; özel URI şeması **artık desteklenmiyor**; OOB/kopyala-yapıştır **desteklenmiyor** | ✅ [native-app](https://developers.google.com/identity/protocols/oauth2/native-app) |
+| PKCE | Her zaman kullanılmalı, S256 | ✅ |
+| Client secret | Masaüstü uygulamalar public client; secret gizli sayılmaz, token değişiminde isteğe bağlı | ✅ |
+| İptal | `https://oauth2.googleapis.com/revoke` (access veya refresh token) | ✅ |
+| Refresh token geçersizleşmesi | Kullanıcı iptali, süre sınırlı erişim, istemci/kullanıcı başına token limiti aşımı → `invalid_grant` | ✅ (sayısal limitler sayfada yok) |
+| "Testing" durumundaki uygulamada 7 günlük refresh token ömrü | Google'ın OAuth consent dokümanında; Phase 2'de doğrulanacak | 🔎 |
+
+## Google Analytics (GA4)
+
+| Konu | Bilgi | Durum |
+|---|---|---|
+| Data API | `runReport`, `batchRunReports`, `runRealtimeReport` (v1beta); kapsam `analytics.readonly` | 🔎 |
+| Admin API | property, data stream, key events (dönüşümler), Google Ads bağlantıları (`googleAdsLinks`) | 🔎 |
+| Ads ↔ GA4 karşılaştırma | Kaynak/ortam/kampanya boyutlarında oturum ve key event; atıf modeli farkı nedeniyle birebir eşleşme beklenmez | ⚠️ |
+
+## Google Tag Manager
+
+| Konu | Bilgi | Durum |
+|---|---|---|
+| Tag Manager API v2 | accounts/containers/workspaces/versions/tags/triggers/variables okuma; kapsam `tagmanager.readonly` | 🔎 |
+| Ayrım | **GTM yapılandırmasını okumak ≠ etiketin tarayıcıda çalıştığını doğrulamak.** İkincisi yalnızca izinli web teknik testi (Phase 6) ile | ⚠️ |
+
+## PageSpeed Insights
+
+| Konu | Bilgi | Durum |
+|---|---|---|
+| API v5 | `runPagespeed` (mobile/desktop), Lighthouse kategorileri + CrUX alan verisi (yeterli trafik varsa); API anahtarı önerilir | 🔎 |
+
+## Google Business Profile
+
+| Konu | Bilgi | Durum |
+|---|---|---|
+| Erişim ön şartı | Google Cloud projesi, en az 60 gündür doğrulanmış ve aktif profil + web sitesi, "Application for Basic API Access" formu. Kota 0 QPM = onaysız, 300 QPM = onaylı | ✅ [prereqs](https://developers.google.com/my-business/content/prereqs) |
+| Business Information API v1 | konum bilgisi, telefon, web sitesi, çalışma saatleri, kategoriler | 🔎 |
+| Performance API v1 | günlük metrikler (`fetchMultiDailyMetricsTimeSeries`) | 🔎 |
+| Uygulamadaki durum | Erişim onayı doğrulanana kadar modül "kullanılamıyor" olarak gösterilir | — |
+
+## Yapılamayacaklar (tasarım kısıtları)
+- Google Ads arayüzünü scraping / tarayıcı otomasyonu ile taklit etmek (yasak, kullanılmaz).
+- Tıklayan kullanıcıların IP adreslerini Google Ads API'den almak (API sağlamaz).
+- Google'ın paylaşmadığı arama terimlerini analiz etmek.
+- GTM okuma ile etiketin gerçekten çalıştığını kanıtlamak.

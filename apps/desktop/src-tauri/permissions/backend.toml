@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-backend-status"
+description = "Lets the main window read the local backend's port and session token."
+commands.allow = ["backend_status"]

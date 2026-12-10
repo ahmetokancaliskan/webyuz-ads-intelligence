@@ -1,0 +1,177 @@
+"""FastAPI application factory."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Awaitable, Callable
+
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import Engine
+
+from webyuz_backend import __version__
+from webyuz_backend.api.deps import AppState
+from webyuz_backend.api.routes import clients, credentials, maintenance, system
+from webyuz_backend.api.routes import settings as settings_routes
+from webyuz_backend.config import Environment, Settings
+from webyuz_backend.db import maintenance as db_maintenance
+from webyuz_backend.db import migrate
+from webyuz_backend.db.engine import create_db_engine, make_session_factory, sqlite_url
+from webyuz_backend.logging_setup import get_logger
+from webyuz_backend.security.auth import LocalAuthMiddleware, allowed_hosts_for
+from webyuz_backend.security.redaction import redact_text
+from webyuz_backend.services.errors import ServiceError
+from webyuz_backend.vault.store import KeyringSecretStore, SecretStore, SecretStoreError
+
+log = get_logger("webyuz.app")
+
+API_PREFIX = "/api/v1"
+
+
+def bootstrap_database(settings: Settings) -> Engine:
+    """Create dirs, apply a staged restore, back up before schema changes, migrate."""
+    settings.ensure_dirs()
+    if db_maintenance.apply_pending_restore(settings.db_path, settings.backup_dir):
+        log.info("db.restore_applied")
+    existed = settings.db_path.exists()
+    engine = create_db_engine(sqlite_url(settings.db_path))
+    current = migrate.current_revision(engine)
+    head = migrate.head_revision(engine)
+    if existed and current is not None and current != head:
+        info = db_maintenance.create_backup(
+            settings.db_path, settings.backup_dir, label="pre_migration"
+        )
+        log.info("db.pre_migration_backup", backup=info.name, revision=current)
+    migrate.upgrade(engine)
+    log.info("db.ready", revision=migrate.current_revision(engine))
+    return engine
+
+
+def open_secret_store(settings: Settings) -> tuple[SecretStore | None, str | None]:
+    try:
+        return KeyringSecretStore(), None
+    except SecretStoreError as exc:
+        log.warning("vault.unavailable", reason=str(exc))
+        return None, str(exc)
+
+
+def create_app(
+    settings: Settings,
+    *,
+    token: str,
+    port: int,
+    engine: Engine | None = None,
+    secret_store: SecretStore | None = None,
+) -> FastAPI:
+    if engine is None:
+        engine = bootstrap_database(settings)
+    store_error: str | None = None
+    if secret_store is None:
+        if settings.environment is Environment.TEST:
+            store_error = "no store injected"
+        else:
+            secret_store, store_error = open_secret_store(settings)
+
+    app = FastAPI(
+        title="WebYüz Ads Intelligence — local API",
+        version=__version__,
+        docs_url="/docs" if settings.is_dev else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if settings.is_dev else None,
+    )
+    app.state.webyuz = AppState(
+        settings=settings,
+        engine=engine,
+        session_factory=make_session_factory(engine),
+        secret_store=secret_store,
+        secret_store_error=store_error,
+    )
+
+    for r in (
+        system.router,
+        settings_routes.router,
+        credentials.router,
+        clients.router,
+        maintenance.router,
+    ):
+        app.include_router(r, prefix=API_PREFIX)
+
+    origins = list(settings.allowed_origins)
+    if settings.is_dev:
+        origins += ["http://localhost:1420", "http://127.0.0.1:1420"]
+
+    @app.middleware("http")
+    async def _log_and_harden(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        start = time.perf_counter()
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        log.info(
+            "http.request",
+            method=request.method,
+            path=request.url.path,  # never the query string
+            status=response.status_code,
+            ms=round((time.perf_counter() - start) * 1000, 1),
+        )
+        return response
+
+    # Order matters: the last added middleware runs first. CORS must answer
+    # preflights before the auth check; auth must run before routing.
+    app.add_middleware(
+        LocalAuthMiddleware,
+        token=token,
+        allowed_hosts=allowed_hosts_for(port)
+        + (["testserver"] if settings.environment is Environment.TEST else []),
+        allowed_origins=origins,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+        allow_credentials=False,
+        max_age=600,
+    )
+
+    @app.exception_handler(ServiceError)
+    async def _service_error(_: Request, exc: ServiceError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"error": {"code": exc.code, "message": exc.message}},
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # Never echo submitted input back: it may contain secrets.
+        details = [
+            {
+                "loc": list(e.get("loc", ())),
+                "type": e.get("type"),
+                "msg": redact_text(str(e.get("msg", ""))),
+            }
+            for e in exc.errors()
+        ]
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": {
+                    "code": "validation_error",
+                    "message": "Geçersiz veri.",
+                    "details": details,
+                }
+            },
+        )
+
+    @app.exception_handler(Exception)
+    async def _unhandled(_: Request, exc: Exception) -> JSONResponse:
+        log.error("http.unhandled", error_type=type(exc).__name__, error=redact_text(str(exc)))
+        return JSONResponse(
+            status_code=500,
+            content={"error": {"code": "internal_error", "message": "Beklenmeyen hata."}},
+        )
+
+    return app

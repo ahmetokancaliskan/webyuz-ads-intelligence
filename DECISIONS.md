@@ -1,0 +1,53 @@
+# Mimari kararlar (ADR)
+
+Biçim: Bağlam → Karar → Sonuçlar. Durum: Kabul / Önerildi / Değiştirildi.
+
+## ADR-001 — Tauri 2 + React + Python sidecar (Kabul, 2026-12-10)
+**Bağlam:** Windows masaüstü, son kullanıcı Python/Node kurmamalı; Google Ads'in olgun istemcisi Python'da (`google-ads` 35.2, API v26 desteği doğrulandı).
+**Karar:** Tauri 2 (stabil 2.x; 3.0 alpha bilinçli olarak kullanılmıyor) + React 19 + TS; backend PyInstaller ile tek dosyalık sidecar.
+**Alternatifler:** Electron (≈150 MB+ bellek, daha geniş saldırı yüzeyi); tamamen Rust (Google Ads için resmi Rust istemcisi yok).
+**Sonuçlar:** İki dilli kod tabanı; PyInstaller hedef işletim sisteminde çalışmalı (çapraz derleme yok) → Windows build Windows'ta/CI'da.
+Onefile sidecar ilk açılışta kendini açar; Linux'ta ölçülen hazır olma süresi 1,64 sn (Windows ölçümü bekleniyor).
+
+## ADR-002 — Yerel IPC: loopback HTTP + oturum token'ı (Kabul)
+**Karar:** Backend yalnızca `127.0.0.1`, rastgele port; token stdin ile; Bearer + Host + Origin kontrolü; CORS yalnızca Tauri origin'leri.
+**Alternatif:** Named pipe / stdio JSON-RPC — daha az saldırı yüzeyi ama TanStack Query/HTTP araç zinciri ve SaaS'a geçiş kolaylığı kaybolur.
+**Sonuçlar:** Aynı kullanıcı oturumundaki kötü amaçlı bir süreç belleği okuyabiliyorsa token'ı da alabilir; bu tehdit modelin dışında (SECURITY.md T-03).
+
+## ADR-003 — Sidecar'ı frontend değil Rust başlatır (Kabul)
+**Karar:** `tauri-plugin-shell` yalnızca Rust'ta; webview capability'sinde shell izni yok. Frontend'e açık tek komut `backend_status`.
+**Sonuçlar:** XSS olsa bile süreç başlatılamaz; IPC yüzeyi minimum.
+
+## ADR-004 — BYO Google Cloud projesi (kullanıcının kendi OAuth istemcisi) (Kabul — kullanıcı onayı bekliyor)
+**Bağlam:** Google masaüstü uygulamaları public client sayar; gömülü client secret gizli kalamaz. Developer token kişiye/MCC'ye bağlıdır.
+**Karar:** Uygulamaya hiçbir Google sırrı gömülmez. Kullanıcı kendi Cloud projesinin "Desktop app" OAuth istemcisini ve developer token'ını
+kurulum sihirbazından girer; değerler Credential Manager'da saklanır. Akış: sistem tarayıcısı + loopback + PKCE.
+**Sonuçlar:** İlk kurulumda birkaç adım fazla (rehber: GOOGLE_ADS_API_SETUP.md). SaaS sürümünde merkezi, doğrulanmış OAuth uygulaması ve
+sunucu tarafı token saklama gerekecek.
+
+## ADR-005 — SQLite (WAL) + taşınabilir repository katmanı (Kabul)
+**Karar:** Phase 1–7 SQLite; tüm sorgular SQLAlchemy Core/ORM ile, SQLite'a özgü kod yalnızca `db/engine.py` ve `db/maintenance.py`.
+UUID PK, micros BIGINT, JSON sütunlar SQLAlchemy `JSON` tipi (PostgreSQL'de JSONB'ye eşlenecek).
+**Sonuçlar:** Arama Türkçe katlanmış `search_key` sütunuyla yapılır (SQLite `lower()` Türkçe İ/ı'yı bilmez); PostgreSQL'de aynı sütun korunur.
+
+## ADR-006 — Sırlar yalnızca OS kasasında, fail-closed (Kabul)
+**Karar:** `keyring` → Windows Credential Manager (WinVaultKeyring). Güvenli backend yoksa (ör. `keyring.backends.fail`, `keyrings.alt`)
+kaydetme reddedilir; düz metin yedek yoktur. Tek sır en fazla 2048 bayt (Credential Manager blob sınırı 2560).
+**Sonuçlar:** Linux CI'da kasa yok → kasa gerektiren testler in-memory store ile çalışır; üretim kodu bu store'u yalnızca TEST ortamında kabul eder.
+
+## ADR-007 — Pydantic v2 + Zod 4 çift doğrulama (Kabul)
+**Karar:** Backend tüm girdileri Pydantic ile (extra=forbid), frontend tüm yanıtları Zod ile doğrular. Doğrulama hataları girdiyi geri yansıtmaz.
+
+## ADR-008 — TypeScript 6.0 (Kabul)
+**Bağlam:** npm `latest` TypeScript 7.0.2; `typescript-eslint` 8.75 en fazla `<6.1` destekliyor.
+**Karar:** TS ~6.0.3. typescript-eslint TS 7 desteği gelince yükseltilecek.
+
+## ADR-009 — Polars (Phase 3) (Önerildi)
+**Karar:** Analizde Pandas yerine Polars 2.x: daha düşük bellek, tembel değerlendirme, PyInstaller paketinde NumPy bağımlılığı gerektirmez.
+Phase 3 başında paket boyutu ve Windows performansı ölçülerek kesinleşecek.
+
+## ADR-010 — Varsayılan çalışma modu Denetim; Asistan modu sunucu tarafında kilitli (Kabul)
+**Karar:** `operating_mode` yalnızca `audit` kabul eder; `assistant`/`autopilot` Phase 5'e kadar API tarafından reddedilir (UI'da da kilitli).
+
+## ADR-011 — Arayüz yazı tipi: işletim sistemi yazı tipi (Kabul)
+**Karar:** Harici font indirme yok (CSP `font-src 'self'`); Windows'ta Segoe UI Variable. Ağ bağımlılığı ve gizlilik riski yok.

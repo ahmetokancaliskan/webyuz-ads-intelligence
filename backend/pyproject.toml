@@ -1,0 +1,78 @@
+[project]
+name = "webyuz-backend"
+version = "0.1.0"
+description = "WebYüz Ads Intelligence local backend (loopback-only FastAPI sidecar)"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "fastapi>=0.166,<0.167",
+  "uvicorn>=0.38",
+  "sqlalchemy>=2.1,<2.2",
+  "alembic>=1.20,<1.21",
+  "pydantic>=2.14,<3",
+  "keyring>=25.7,<26",
+  "structlog>=25.0",
+]
+
+[project.optional-dependencies]
+# Phase 2 — kept out of the Phase 1 sidecar so the bundle stays small.
+google = ["google-ads>=35.2,<36"]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.4",
+  "pytest-cov>=6.0",
+  "httpx>=0.28",
+  "ruff>=0.14",
+  "mypy>=1.18",
+  "bandit>=1.8",
+  "pip-audit>=2.9",
+  "pyinstaller>=6.22",
+]
+
+[project.scripts]
+webyuz-backend = "webyuz_backend.__main__:main"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/webyuz_backend"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "N", "C4", "PT", "TID", "ASYNC"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # Turkish characters in strings/comments are intentional
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+"src/webyuz_backend/db/migrations/**" = ["E501"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+mypy_path = "src"
+packages = ["webyuz_backend"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["keyring.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+  "integration: starts the real backend process",
+]
+
+[tool.coverage.run]
+source = ["webyuz_backend"]
+omit = ["*/migrations/*"]
+
+[tool.bandit]
+exclude_dirs = ["tests"]

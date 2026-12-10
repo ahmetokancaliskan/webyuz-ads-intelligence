@@ -1,0 +1,32 @@
+# secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+client_secret*.json
+google-ads.yaml
+
+# python
+__pycache__/
+*.pyc
+.venv/
+backend/build/
+backend/dist/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# node
+node_modules/
+apps/desktop/dist/
+apps/desktop/playwright-report/
+apps/desktop/test-results/
+
+# local data
+*.db
+*.db-wal
+*.db-shm

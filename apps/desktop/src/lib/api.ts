@@ -1,0 +1,89 @@
+import type { z } from "zod";
+
+import { resolveBackend } from "./backend";
+import {
+  apiErrorSchema,
+  appSettingsSchema,
+  auditEntrySchema,
+  backupSchema,
+  clientListSchema,
+  clientSchema,
+  credentialsOverviewSchema,
+  integritySchema,
+  sectorSchema,
+  systemInfoSchema,
+  tagSchema,
+  type AppSettings,
+  type CredentialKind,
+} from "./schemas";
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly details: { loc: (string | number)[]; msg: string }[] = [],
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(method: string, path: string, schema: z.ZodType<T> | null, body?: unknown): Promise<T> {
+  const { baseUrl, token } = await resolveBackend();
+  const res = await fetch(`${baseUrl}/api/v1${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    cache: "no-store",
+    credentials: "omit",
+  });
+  if (!res.ok) {
+    let parsed: z.infer<typeof apiErrorSchema> | null = null;
+    try {
+      parsed = apiErrorSchema.parse(await res.json());
+    } catch {
+      /* non-JSON error */
+    }
+    throw new ApiError(
+      res.status,
+      parsed?.error.code ?? "http_error",
+      parsed?.error.message ?? `HTTP ${res.status}`,
+      parsed?.error.details ?? [],
+    );
+  }
+  if (schema === null || res.status === 204 || res.status === 202) return undefined as T;
+  return schema.parse(await res.json());
+}
+
+export type ClientQuery = { q?: string; sector?: string; tag?: string; include_archived?: boolean };
+
+function qs(params: Record<string, string | number | boolean | undefined>): string {
+  const u = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") u.set(k, String(v));
+  const s = u.toString();
+  return s ? `?${s}` : "";
+}
+
+export const api = {
+  systemInfo: () => request("GET", "/system/info", systemInfoSchema),
+  getSettings: () => request("GET", "/settings", appSettingsSchema),
+  patchSettings: (patch: Partial<AppSettings>) => request("PATCH", "/settings", appSettingsSchema, patch),
+  credentials: () => request("GET", "/credentials", credentialsOverviewSchema),
+  setCredential: (kind: CredentialKind, value: string) => request("PUT", `/credentials/${kind}`, null, { value }),
+  deleteCredential: (kind: CredentialKind) => request("DELETE", `/credentials/${kind}`, null),
+  listClients: (q: ClientQuery) => request("GET", `/clients${qs({ ...q, limit: 500 })}`, clientListSchema),
+  getClient: (id: string) => request("GET", `/clients/${encodeURIComponent(id)}`, clientSchema),
+  createClient: (body: unknown) => request("POST", "/clients", clientSchema, body),
+  updateClient: (id: string, body: unknown) => request("PATCH", `/clients/${encodeURIComponent(id)}`, clientSchema, body),
+  deleteClient: (id: string) => request("DELETE", `/clients/${encodeURIComponent(id)}`, null),
+  sectors: () => request("GET", "/sectors", sectorSchema.array()),
+  tags: () => request("GET", "/tags", tagSchema.array()),
+  backups: () => request("GET", "/maintenance/backups", backupSchema.array()),
+  createBackup: () => request("POST", "/maintenance/backups", backupSchema),
+  stageRestore: (name: string) => request("POST", `/maintenance/backups/${encodeURIComponent(name)}/restore`, null),
+  integrity: () => request("GET", "/maintenance/integrity", integritySchema),
+  auditLog: () => request("GET", "/maintenance/audit-log?limit=200", auditEntrySchema.array()),
+};

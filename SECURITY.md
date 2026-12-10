@@ -1,0 +1,61 @@
+# Güvenlik ve tehdit modeli
+
+Yaklaşım: security-first, en az yetki, fail-closed. Bu belge her güvenlik etkili değişiklikte güncellenir (CLAUDE.md).
+
+## Varlıklar
+| Varlık | Hassasiyet | Konum |
+|---|---|---|
+| Google OAuth refresh token'ları (her Google hesabı için) | Kritik — reklam hesaplarına tam erişim | Windows Credential Manager |
+| Google Ads developer token | Yüksek | Credential Manager |
+| OAuth client secret (masaüstü, gizli sayılmaz) | Orta | Credential Manager |
+| AI sağlayıcı anahtarları (Phase 4) | Yüksek (maliyet) | Credential Manager |
+| Müşteri verisi (profil, performans, arama terimleri) | Orta–yüksek (KVKK) | SQLite `%APPDATA%\com.webyuz.adsintelligence` |
+| Oturum token'ı (yerel IPC) | Orta, süreç ömrü kadar | Rust + webview belleği |
+
+## Güven sınırları
+1. Webview ↔ Rust (Tauri IPC) — 2. Webview ↔ yerel backend (loopback HTTP) — 3. Backend ↔ Google API'leri (TLS) —
+4. Backend ↔ AI sağlayıcıları (Phase 4) — 5. Uygulama ↔ aynı makinedeki diğer süreçler/web sayfaları — 6. Güvenilmeyen içerik (arama terimleri, web sayfaları, reklam metinleri).
+
+## Tehditler ve kontroller
+
+| # | Tehdit | Kontrol | Durum |
+|---|---|---|---|
+| T-01 | Tarayıcıdaki kötü amaçlı sayfa `127.0.0.1:<port>`'a istek atar (CSRF) | Bearer token zorunlu; Origin izin listesi; CORS yalnızca Tauri origin'leri; `credentials: omit` | ✅ test edildi |
+| T-02 | DNS rebinding ile yerel API'ye erişim | `Host` başlığı yalnızca `127.0.0.1:<port>` / `localhost:<port>` | ✅ test edildi |
+| T-03 | Aynı kullanıcıdaki yerel süreç API'yi çağırır | Rastgele port + 256-bit token (stdin ile, süreç listesinde yok). Aynı kullanıcı yetkisindeki ve belleği okuyabilen kötü amaçlı yazılım kapsam dışı (OS sınırı) | ✅ / kabul edilen risk |
+| T-04 | Port ele geçirme (başka süreç aynı portu dinler) | Port 0 (rastgele), Windows'ta `SO_EXCLUSIVEADDRUSE`; kabuk yalnızca kendi başlattığı sürecin stdout'undaki portu kullanır | ✅ |
+| T-05 | Öksüz backend süreci | stdin EOF → kapanış; uygulama çıkışında `kill`; 45 sn başlangıç zaman aşımı | ✅ test edildi (Linux) |
+| T-06 | XSS → sistem komutu | React metin olarak işler; `dangerouslySetInnerHTML` ESLint ile yasak; CSP `script-src 'self'`; webview'da shell/fs izni yok, tek komut `backend_status`; `freezePrototype` | ✅ |
+| T-07 | Sırların loglara/yanıtlara sızması | Sırlar API'den asla dönmez; doğrulama hataları girdiyi yansıtmaz; structlog redaction (ya29., 1//, GOCSPX-, AIza, sk-, Bearer, JWT, hassas anahtar adları); istek logunda query string yok | ✅ test edildi |
+| T-08 | Sırların diskte düz metin kalması | Yalnızca OS kasası; kasa yoksa fail-closed; DB'de yalnızca işaretçi (test: DB dosyası baytlarında token aranır) | ✅ test edildi |
+| T-09 | SQL injection | Yalnızca SQLAlchemy parametreli sorgular; LIKE joker karakterleri kaçışlı | ✅ test edildi |
+| T-10 | Path traversal (yedek geri yükleme) | Ad deseni + `resolve()` ile klasör kontrolü | ✅ test edildi |
+| T-11 | Bozuk yedekten geri yükleme | `integrity_check` + `foreign_key_check`; geri yüklemeden önce mevcut veri yedeklenir | ✅ test edildi |
+| T-12 | OAuth kodunun ele geçirilmesi (Phase 2) | Loopback + PKCE S256 + `state`; tek kullanımlık dinleyici, 127.0.0.1, zaman aşımı | Tasarlandı |
+| T-13 | Gömülü OAuth sırrının çıkarılması | Uygulamada Google sırrı yok; kullanıcının kendi istemcisi (ADR-004) | ✅ |
+| T-14 | AI prompt injection (arama terimi/web içeriği) (Phase 4) | Güvenilmeyen veri ayrı ve etiketli blokta; şema doğrulamalı çıktı; AI'ın araç/mutasyon yetkisi yok; öneriler insan onayından geçer | Tasarlandı |
+| T-15 | Gereksiz kişisel verinin AI sağlayıcısına gitmesi (KVKK) | Veri minimizasyonu: telefon, ad, e-posta gönderilmez; müşteri takma kimlik; sağlayıcı isteğe bağlı | Tasarlandı |
+| T-16 | Yetkisiz/hatalı reklam değişikliği (Phase 5) | Varsayılan Denetim modu (API'de kilitli); onay; `validate_only`; anlık durum kontrolü; idempotency; snapshot + geri alma; bütçe artırma/kampanya silme/teklif stratejisi/hedefleme asla otomatik değil | Kısmen (mod kilidi ✅) |
+| T-17 | SSRF (web denetimi, Phase 6) | Yalnızca http/https, özel/loopback/link-local IP'ler engelli (DNS çözümü sonrası), yönlendirme limiti, boyut/süre limiti, form gönderimi yok | Tasarlandı |
+| T-18 | Bağımlılık açıkları | pip-audit, pnpm audit, CI'da her push; Rust için cargo-audit (Phase 7) | ✅ (Python, JS) |
+| T-19 | Kötü amaçlı güncelleme | Tauri updater imzalı paket + HTTPS (Phase 7); kod imzalama sertifikası | Planlandı |
+| T-20 | Yedek dosyalarının paylaşılması | Yedekler sır içermez; müşteri verisi içerir → kullanıcı profili altında; şifreli dışa aktarma Phase 7 | Kısmen |
+
+## Tauri yapılandırması
+- CSP: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`.
+  `style-src 'unsafe-inline'`: Radix bileşenleri konumlandırma için inline `style` kullanır; script çalıştırma riski taşımaz.
+- Capability `main-window`: `core:default` + `allow-backend-status`. Shell eklentisi yalnızca Rust tarafında.
+- Tek örnek kilidi: iki uygulama aynı veritabanına iki backend açamaz.
+
+## Gizlilik / KVKK
+- Veriler yerel makinede kalır; uygulama telemetri göndermez.
+- Click Fraud SDK (Phase 8): yalnızca müşteri onayı ve web sitesinde açık bilgilendirme ile; IP adresleri kısaltılarak/hash'lenerek, saklama süresi sınırlı.
+- Aynı IP'den gelen trafik tek başına sahtekârlık kanıtı sayılmaz.
+
+## Bilinen sınırlamalar (Phase 1)
+- Linux'ta kasa testi in-memory store ile; gerçek Windows Credential Manager testi `tests/test_windows_vault.py` Windows CI'da çalışır (henüz çalıştırılmadı).
+- Kod imzalama yok → Windows SmartScreen uyarısı gösterir (bkz. GOOGLE_ADS_API_SETUP.md §Kod imzalama).
+- `cargo audit` henüz otomasyonda değil.
+
+## Açık bildirme
+Güvenlik sorunlarını herkese açık kanaldan değil, doğrudan WebYüz Dijital'e bildirin.
