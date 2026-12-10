@@ -13,7 +13,10 @@ from webyuz_backend.vault.store import (
 
 
 class DictKeyring(KeyringBackend):
-    priority = 1  # type: ignore[assignment]
+    # keyring auto-registers every KeyringBackend subclass. A negative priority
+    # keeps this test double out of keyring.get_keyring() and its chainer
+    # (which is how it once ended up "selected" on Windows CI).
+    priority = -1  # type: ignore[assignment]
 
     def __init__(self) -> None:
         super().__init__()

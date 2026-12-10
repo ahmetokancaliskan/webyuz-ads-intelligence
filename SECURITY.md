@@ -27,7 +27,7 @@ Yaklaşım: security-first, en az yetki, fail-closed. Bu belge her güvenlik etk
 | T-05 | Öksüz backend süreci | stdin EOF → kapanış; uygulama çıkışında `kill`; 45 sn başlangıç zaman aşımı | ✅ test edildi (Linux) |
 | T-06 | XSS → sistem komutu | React metin olarak işler; `dangerouslySetInnerHTML` ESLint ile yasak; CSP `script-src 'self'`; webview'da shell/fs izni yok, tek komut `backend_status`; `freezePrototype` | ✅ |
 | T-07 | Sırların loglara/yanıtlara sızması | Sırlar API'den asla dönmez; doğrulama hataları girdiyi yansıtmaz; structlog redaction (ya29., 1//, GOCSPX-, AIza, sk-, Bearer, JWT, hassas anahtar adları); istek logunda query string yok | ✅ test edildi |
-| T-08 | Sırların diskte düz metin kalması | Yalnızca OS kasası; kasa yoksa fail-closed; keyring zincir (Chainer) arka ucu verirse zincir kullanılmaz, en yüksek öncelikli güvenli üye seçilir (Windows CI'da bulundu); DB'de yalnızca işaretçi (test: DB dosyası baytlarında token aranır) | ✅ test edildi |
+| T-08 | Sırların diskte düz metin kalması | Yalnızca OS kasası; kasa yoksa fail-closed; keyring zincir (Chainer) arka ucu verirse zincir kullanılmaz, en yüksek öncelikli güvenli üye seçilir; DB'de yalnızca işaretçi (test: DB dosyası baytlarında token aranır) | ✅ test edildi |
 | T-09 | SQL injection | Yalnızca SQLAlchemy parametreli sorgular; LIKE joker karakterleri kaçışlı | ✅ test edildi |
 | T-10 | Path traversal (yedek geri yükleme) | Ad deseni + `resolve()` ile klasör kontrolü | ✅ test edildi |
 | T-11 | Bozuk yedekten geri yükleme | `integrity_check` + `foreign_key_check`; geri yüklemeden önce mevcut veri yedeklenir | ✅ test edildi |
