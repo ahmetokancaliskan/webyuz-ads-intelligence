@@ -63,6 +63,7 @@ def _chain(*members: KeyringBackend) -> KeyringBackend:
 
     class FakeChain(ChainerBackend):
         backends = list(members)  # type: ignore[assignment]  # noqa: RUF012
+        priority = -1  # type: ignore[assignment]  # never auto-selected (see DictKeyring)
 
     return FakeChain()
 
@@ -78,3 +79,17 @@ def test_chainer_resolves_to_first_secure_member() -> None:
 def test_chainer_with_only_insecure_members_fails_closed() -> None:
     with pytest.raises(SecretStoreUnavailableError):
         KeyringSecretStore(_chain(FailKeyring()))
+
+
+def test_test_doubles_are_never_auto_selected() -> None:
+    """keyring registers every subclass; ours must not win default detection."""
+    from keyring import backend
+    from keyring.core import _detect_backend
+
+    _chain(FailKeyring(), DictKeyring())  # make sure the classes exist
+    chosen = _detect_backend()
+    assert not type(chosen).__module__.startswith("tests.")
+    assert all(
+        not type(b).__module__.startswith("tests.") or b.priority < 0
+        for b in backend.get_all_keyring()
+    )
