@@ -32,6 +32,18 @@ HIDDEN_IMPORTS = [
     "sqlalchemy.dialects.sqlite",
 ]
 
+# google-ads imports enums and services by name at runtime (importlib), so
+# PyInstaller cannot see them. Only the API version and services we call are
+# collected, to keep the bundle small. Extend when new services are used.
+ADS_VERSION = "v26"
+COLLECT_SUBMODULES = [
+    f"google.ads.googleads.{ADS_VERSION}.enums",
+    f"google.ads.googleads.{ADS_VERSION}.services.services.customer_service",
+    f"google.ads.googleads.{ADS_VERSION}.services.services.google_ads_service",
+    "google.ads.googleads.interceptors",
+]
+COPY_METADATA = ["google-ads", "google-api-core", "grpcio"]
+
 
 def rust_triple() -> str:
     out = subprocess.run(  # noqa: S603
@@ -56,6 +68,13 @@ def main() -> None:
     ]
     for h in HIDDEN_IMPORTS:
         args += ["--hidden-import", h]
+    for m in COLLECT_SUBMODULES:
+        args += ["--collect-submodules", m]
+    for d in COPY_METADATA:
+        args += ["--copy-metadata", d]
+    # Older API versions shipped in the google-ads wheel are never loaded.
+    for old in ("v23", "v24", "v25"):
+        args += ["--exclude-module", f"google.ads.googleads.{old}"]
     subprocess.run(args, check=True)  # noqa: S603
     exe = ".exe" if sys.platform == "win32" else ""
     built = work / "dist" / f"webyuz-backend{exe}"
@@ -63,6 +82,13 @@ def main() -> None:
     target = BIN_DIR / f"webyuz-backend-{triple}{exe}"
     shutil.copy2(built, target)
     print(f"sidecar -> {target} ({target.stat().st_size / 1e6:.1f} MB)")
+    check = subprocess.run(  # noqa: S603
+        [str(target), "--self-check"], capture_output=True, text=True, timeout=120
+    )
+    if check.returncode != 0 or '"self_check": "ok"' not in check.stdout:
+        sys.stderr.write(check.stdout + check.stderr)
+        raise SystemExit("sidecar self-check failed")
+    print("sidecar self-check ok")
 
 
 if __name__ == "__main__":

@@ -49,5 +49,16 @@ Phase 3 başında paket boyutu ve Windows performansı ölçülerek kesinleşece
 ## ADR-010 — Varsayılan çalışma modu Denetim; Asistan modu sunucu tarafında kilitli (Kabul)
 **Karar:** `operating_mode` yalnızca `audit` kabul eder; `assistant`/`autopilot` Phase 5'e kadar API tarafından reddedilir (UI'da da kilitli).
 
+## ADR-012 — OAuth tarayıcısını backend açar (Kabul)
+**Bağlam:** Google girişinin sistem tarayıcısında açılması gerekir (gömülü webview Google tarafından engellenir). Tauri'de bunun için webview'a `shell:allow-open` izni vermek gerekirdi.
+**Karar:** Yetkilendirme URL'sini Python backend `webbrowser.open` ile açar; webview'ın IPC yüzeyi değişmez (tek komut `backend_status`). Açılamazsa arayüz bağlantıyı kopyalama seçeneği sunar.
+
+## ADR-013 — Yeniden yetkilendirmede eski refresh token iptal edilmez (Kabul)
+**Bağlam:** Google'da bir token'ın iptali, o istemci + hesap için verilmiş **tüm** yetkiyi (yeni token dahil) iptal eder.
+**Karar:** Aynı Google hesabı yeniden bağlandığında kasadaki token üzerine yazılır, eskisi iptal edilmez. İptal yalnızca bağlantı kaldırılırken veya Google Ads izni verilmediğinde yapılır.
+
+## ADR-014 — Hesap keşfinde kısmi hatada budama yok (Kabul)
+**Karar:** Erişilebilir hesaplardan biri bile okunamazsa, bu bağlantının artık görülmeyen erişim yolları silinmez; bağlantı `partial_discovery` ile işaretlenir. Geçici bir hata yüzünden hesap erişimi "kaybolmaz".
+
 ## ADR-011 — Arayüz yazı tipi: işletim sistemi yazı tipi (Kabul)
 **Karar:** Harici font indirme yok (CSP `font-src 'self'`); Windows'ta Segoe UI Variable. Ağ bağımlılığı ve gizlilik riski yok.

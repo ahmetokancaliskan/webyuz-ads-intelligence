@@ -16,11 +16,11 @@ Kritik hata varken sonraki faza geçilmez.
 | 8 — Gelecek | Click Fraud SDK, WebYüz Protect AI, Meta Ads, SaaS, lisanslama, multi-tenant | 7 | — |
 
 ## Phase 2 görev kırılımı (sıralı)
-1. `integrations/google_auth`: loopback sunucu (tek kullanımlık, 127.0.0.1, rastgele port, 5 dk zaman aşımı), PKCE, `state`, token değişimi,
+1. ✅ `integrations/google_auth`: loopback sunucu (tek kullanımlık, 127.0.0.1, rastgele port, 5 dk zaman aşımı), PKCE, `state`, token değişimi,
    `openid email` + `adwords` kapsamı, `sub` ile tekillik, refresh token → kasa.
-2. Bağlantı sağlığı: token yenileme, `invalid_grant` → `needs_reauth`, iptal tespiti, bildirim.
-3. `integrations/google_ads/client.py`: google-ads 35.x, API v26 sabitlenmiş, login-customer-id yönetimi, hata sınıflandırması.
-4. Keşif: `ListAccessibleCustomers` + `customer_client` (MCC alt ağacı), `account_access` yolları, mükerrer engelleme.
+2. ✅ Bağlantı sağlığı: token yenileme, `invalid_grant` → `needs_reauth`, iptal tespiti (bildirim merkezi ile entegrasyon sonraki adım).
+3. ✅ `integrations/google_ads/client.py`: google-ads 35.x, API v26 sabitlenmiş, login-customer-id yönetimi, hata sınıflandırması.
+4. ✅ Keşif: `ListAccessibleCustomers` + `customer_client` (MCC alt ağacı), `account_access` yolları, mükerrer engelleme.
 5. Sync motoru: `sync_jobs`, `sync_checkpoints`, hesap bazlı kuyruk, bounded concurrency, backoff, operasyon bütçesi.
 6. Raporlama tabloları + GAQL sorguları (kampanya, reklam grubu, anahtar kelime, arama terimi, reklam, dönüşüm işlemleri, günlük metrikler).
 7. Dashboard: para birimi ayrımı, tarih aralıkları, önceki dönem karşılaştırması.

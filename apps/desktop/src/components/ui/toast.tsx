@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 interface Toast {
   id: number;
-  tone: "success" | "danger" | "neutral";
+  tone: "success" | "warning" | "danger" | "neutral";
   text: string;
 }
 const useToasts = create<{ items: Toast[] }>(() => ({ items: [] }));
@@ -26,6 +26,7 @@ export function ToastHost() {
           className={cn(
             "pointer-events-auto rounded-md bg-surface-raised px-3 py-2 text-xs shadow-pop",
             t.tone === "success" && "border-l-2 border-success",
+            t.tone === "warning" && "border-l-2 border-warning",
             t.tone === "danger" && "border-l-2 border-danger",
           )}
         >

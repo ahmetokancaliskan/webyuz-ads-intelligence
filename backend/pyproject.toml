@@ -11,11 +11,10 @@ dependencies = [
   "pydantic>=2.14,<3",
   "keyring>=25.7,<26",
   "structlog>=25.0",
+  "httpx>=0.28,<1",
+  "google-ads>=35.2,<36",
 ]
 
-[project.optional-dependencies]
-# Phase 2 — kept out of the Phase 1 sidecar so the bundle stays small.
-google = ["google-ads>=35.2,<36"]
 
 [dependency-groups]
 dev = [
@@ -60,7 +59,7 @@ packages = ["webyuz_backend"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["keyring.*"]
+module = ["keyring.*", "google.ads.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

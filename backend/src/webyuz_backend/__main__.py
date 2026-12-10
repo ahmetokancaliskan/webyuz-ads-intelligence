@@ -39,6 +39,11 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
         help="development only: read token from WEBYUZ_DEV_TOKEN instead of stdin",
     )
     p.add_argument("--version", action="version", version=__version__)
+    p.add_argument(
+        "--self-check",
+        action="store_true",
+        help="verify bundled dependencies (Google Ads client) load, then exit",
+    )
     return p.parse_args(argv)
 
 
@@ -64,8 +69,23 @@ def _watch_parent(server: uvicorn.Server) -> None:
     server.should_exit = True
 
 
+def _self_check() -> None:
+    """Offline packaging check: build the Ads client and load the services we use."""
+    from webyuz_backend.integrations.google_ads.client import GoogleAdsGateway
+    from webyuz_backend.integrations.google_ads.gateway import AdsCredentials
+
+    gw = GoogleAdsGateway(AdsCredentials("x" * 22, "id", "secret", "refresh"))
+    client = gw._client(None)
+    for name in ("CustomerService", "GoogleAdsService"):
+        client.get_service(name)
+    print(json.dumps({"self_check": "ok", "ads_api": client.version}), flush=True)
+
+
 def main(argv: list[str] | None = None) -> None:
     args = _parse(argv)
+    if args.self_check:
+        _self_check()
+        return
     env = Environment(args.env)
     settings = Settings(data_dir=(args.data_dir or default_data_dir()).resolve(), environment=env)
     settings.ensure_dirs()

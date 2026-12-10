@@ -1,0 +1,149 @@
+"""google-ads backed implementation of :class:`AdsGateway` (read-only).
+
+Only ``CustomerService.ListAccessibleCustomers`` and ``GoogleAdsService.Search``
+are called. Every call counts as one operation toward the daily budget.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import Any
+
+from webyuz_backend.integrations.google_ads import API_VERSION
+from webyuz_backend.integrations.google_ads.gateway import (
+    AdsCredentials,
+    AdsError,
+    ClientNode,
+    CustomerInfo,
+    normalize_customer_id,
+)
+
+TOKEN_URI = "https://oauth2.googleapis.com/token"  # noqa: S105  # nosec B105 (URL)
+
+CUSTOMER_QUERY = (
+    "SELECT customer.id, customer.descriptive_name, customer.currency_code, "
+    "customer.time_zone, customer.manager, customer.test_account, customer.status "
+    "FROM customer LIMIT 1"
+)
+CUSTOMER_CLIENT_QUERY = (
+    "SELECT customer_client.id, customer_client.descriptive_name, "
+    "customer_client.currency_code, customer_client.time_zone, customer_client.manager, "
+    "customer_client.test_account, customer_client.status, customer_client.level, "
+    "customer_client.hidden FROM customer_client"
+)
+
+_RETRYABLE = {
+    "quota_error:RESOURCE_EXHAUSTED",
+    "quota_error:RESOURCE_TEMPORARILY_EXHAUSTED",
+    "internal_error:INTERNAL_ERROR",
+    "internal_error:TRANSIENT_ERROR",
+    "internal_error:DEADLINE_EXCEEDED",
+}
+
+
+def classify_google_ads_exception(exc: Any) -> AdsError:
+    """Map GoogleAdsException to a code like ``authorization_error:USER_PERMISSION_DENIED``."""
+    code = "google_ads_error"
+    try:
+        error = exc.failure.errors[0]
+        field = type(error.error_code).pb(error.error_code).WhichOneof("error_code")
+        value = getattr(error.error_code, field)
+        code = f"{field}:{getattr(value, 'name', value)}"
+    except (AttributeError, IndexError, TypeError):
+        pass
+    needs_reauth = code.startswith("authentication_error:")
+    return AdsError(code, retryable=code in _RETRYABLE, needs_reauth=needs_reauth)
+
+
+class GoogleAdsGateway:
+    def __init__(self, creds: AdsCredentials) -> None:
+        self._creds = creds
+        self._ops = 0
+        self._clients: dict[str | None, Any] = {}
+
+    @property
+    def operations_used(self) -> int:
+        return self._ops
+
+    def _client(self, login_customer_id: str | None) -> Any:
+        if login_customer_id not in self._clients:
+            from google.ads.googleads.client import GoogleAdsClient
+            from google.oauth2.credentials import Credentials
+
+            credentials = Credentials(  # type: ignore[no-untyped-call]
+                token=None,
+                refresh_token=self._creds.refresh_token,
+                client_id=self._creds.client_id,
+                client_secret=self._creds.client_secret,
+                token_uri=TOKEN_URI,
+            )
+            self._clients[login_customer_id] = GoogleAdsClient(
+                credentials=credentials,
+                developer_token=self._creds.developer_token,
+                login_customer_id=login_customer_id,
+                use_proto_plus=True,
+                version=API_VERSION,
+            )
+        return self._clients[login_customer_id]
+
+    def _call(self, fn: Any, *args: Any, **kwargs: Any) -> Any:
+        from google.ads.googleads.errors import GoogleAdsException
+        from google.auth.exceptions import RefreshError, TransportError
+
+        self._ops += 1
+        try:
+            return fn(*args, **kwargs)
+        except GoogleAdsException as exc:
+            raise classify_google_ads_exception(exc) from None
+        except RefreshError:
+            raise AdsError("oauth_refresh_failed", needs_reauth=True) from None
+        except TransportError:
+            raise AdsError("network_error", retryable=True) from None
+        except Exception as exc:  # grpc errors without a GoogleAdsFailure
+            raise AdsError(f"transport:{type(exc).__name__}", retryable=True) from None
+
+    def _search(self, customer_id: str, query: str, login: str | None) -> Iterable[Any]:
+        service = self._client(login).get_service("GoogleAdsService")
+        return list(self._call(service.search, customer_id=customer_id, query=query))
+
+    def list_accessible_customers(self) -> list[str]:
+        service = self._client(None).get_service("CustomerService")
+        resp = self._call(service.list_accessible_customers)
+        return [normalize_customer_id(rn) for rn in resp.resource_names]
+
+    def get_customer(self, customer_id: str) -> CustomerInfo:
+        rows = self._search(customer_id, CUSTOMER_QUERY, None)
+        for row in rows:
+            c = row.customer
+            return CustomerInfo(
+                customer_id=normalize_customer_id(str(c.id)),
+                descriptive_name=c.descriptive_name or None,
+                currency_code=c.currency_code or None,
+                time_zone=c.time_zone or None,
+                is_manager=bool(c.manager),
+                is_test_account=bool(c.test_account),
+                status=c.status.name,
+            )
+        raise AdsError("customer_not_found")
+
+    def list_customer_clients(self, manager_id: str) -> list[ClientNode]:
+        rows = self._search(manager_id, CUSTOMER_CLIENT_QUERY, manager_id)
+        nodes: list[ClientNode] = []
+        for row in rows:
+            cc = row.customer_client
+            nodes.append(
+                ClientNode(
+                    customer=CustomerInfo(
+                        customer_id=normalize_customer_id(str(cc.id)),
+                        descriptive_name=cc.descriptive_name or None,
+                        currency_code=cc.currency_code or None,
+                        time_zone=cc.time_zone or None,
+                        is_manager=bool(cc.manager),
+                        is_test_account=bool(cc.test_account),
+                        status=cc.status.name,
+                    ),
+                    level=int(cc.level),
+                    hidden=bool(cc.hidden),
+                )
+            )
+        return nodes

@@ -1,14 +1,19 @@
-import type { z } from "zod";
+import { z } from "zod";
 
 import { resolveBackend } from "./backend";
 import {
+  adsAccountSchema,
   apiErrorSchema,
+  authFlowSchema,
+  authStartSchema,
   appSettingsSchema,
   auditEntrySchema,
   backupSchema,
   clientListSchema,
   clientSchema,
   credentialsOverviewSchema,
+  discoverySchema,
+  googleConnectionSchema,
   integritySchema,
   sectorSchema,
   systemInfoSchema,
@@ -86,4 +91,17 @@ export const api = {
   stageRestore: (name: string) => request("POST", `/maintenance/backups/${encodeURIComponent(name)}/restore`, null),
   integrity: () => request("GET", "/maintenance/integrity", integritySchema),
   auditLog: () => request("GET", "/maintenance/audit-log?limit=200", auditEntrySchema.array()),
+  googleConnections: () => request("GET", "/google/connections", googleConnectionSchema.array()),
+  startGoogleAuth: () => request("POST", "/google/connections/authorize", authStartSchema),
+  googleAuthFlow: (flowId: string) =>
+    request("GET", `/google/connections/authorize/${encodeURIComponent(flowId)}`, authFlowSchema),
+  cancelGoogleAuth: (flowId: string) =>
+    request("DELETE", `/google/connections/authorize/${encodeURIComponent(flowId)}`, null),
+  checkConnection: (id: string) =>
+    request("POST", `/google/connections/${encodeURIComponent(id)}/check`, googleConnectionSchema),
+  discoverAccounts: (id: string) =>
+    request("POST", `/google/connections/${encodeURIComponent(id)}/discover`, discoverySchema),
+  removeConnection: (id: string) =>
+    request("DELETE", `/google/connections/${encodeURIComponent(id)}`, z.object({ revoked: z.boolean() })),
+  adsAccounts: () => request("GET", "/google/ads-accounts", adsAccountSchema.array()),
 };

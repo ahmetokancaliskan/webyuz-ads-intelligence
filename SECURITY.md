@@ -31,7 +31,7 @@ Yaklaşım: security-first, en az yetki, fail-closed. Bu belge her güvenlik etk
 | T-09 | SQL injection | Yalnızca SQLAlchemy parametreli sorgular; LIKE joker karakterleri kaçışlı | ✅ test edildi |
 | T-10 | Path traversal (yedek geri yükleme) | Ad deseni + `resolve()` ile klasör kontrolü | ✅ test edildi |
 | T-11 | Bozuk yedekten geri yükleme | `integrity_check` + `foreign_key_check`; geri yüklemeden önce mevcut veri yedeklenir | ✅ test edildi |
-| T-12 | OAuth kodunun ele geçirilmesi (Phase 2) | Loopback + PKCE S256 + `state`; tek kullanımlık dinleyici, 127.0.0.1, zaman aşımı | Tasarlandı |
+| T-12 | OAuth kodunun ele geçirilmesi | Loopback + PKCE S256 + `state` (sabit zamanlı karşılaştırma); tek kullanımlık dinleyici, yalnızca 127.0.0.1 ve tek yol, 5 dk zaman aşımı; dinleyici istek satırını loglamaz (kod içerir); yanıt sayfası statik, girdi yansıtmaz, CSP `default-src 'none'`; yeni akış eskisini iptal eder | ✅ test edildi |
 | T-13 | Gömülü OAuth sırrının çıkarılması | Uygulamada Google sırrı yok; kullanıcının kendi istemcisi (ADR-004) | ✅ |
 | T-14 | AI prompt injection (arama terimi/web içeriği) (Phase 4) | Güvenilmeyen veri ayrı ve etiketli blokta; şema doğrulamalı çıktı; AI'ın araç/mutasyon yetkisi yok; öneriler insan onayından geçer | Tasarlandı |
 | T-15 | Gereksiz kişisel verinin AI sağlayıcısına gitmesi (KVKK) | Veri minimizasyonu: telefon, ad, e-posta gönderilmez; müşteri takma kimlik; sağlayıcı isteğe bağlı | Tasarlandı |
@@ -39,6 +39,8 @@ Yaklaşım: security-first, en az yetki, fail-closed. Bu belge her güvenlik etk
 | T-17 | SSRF (web denetimi, Phase 6) | Yalnızca http/https, özel/loopback/link-local IP'ler engelli (DNS çözümü sonrası), yönlendirme limiti, boyut/süre limiti, form gönderimi yok | Tasarlandı |
 | T-18 | Bağımlılık açıkları | pip-audit, pnpm audit, CI'da her push; Rust için cargo-audit (Phase 7) | ✅ (Python, JS) |
 | T-19 | Kötü amaçlı güncelleme | Tauri updater imzalı paket + HTTPS (Phase 7); kod imzalama sertifikası | Planlandı |
+| T-21 | Refresh token sızıntısı | Yalnızca OS kasası; API yanıtı, DB dosyası ve loglarda token aranır (test); `TokenResponse`/`AdsCredentials` repr'ı maskeli; OAuth hata mesajlarında yanıt gövdesi yok, yalnızca Google'ın `error` kodu | ✅ test edildi |
+| T-22 | Google Ads hesabında istenmeyen değişiklik | Phase 2 istemcisi yalnızca `ListAccessibleCustomers` ve `GoogleAdsService.Search` çağırır; mutasyon kodu yok | ✅ |
 | T-20 | Yedek dosyalarının paylaşılması | Yedekler sır içermez; müşteri verisi içerir → kullanıcı profili altında; şifreli dışa aktarma Phase 7 | Kısmen |
 
 ## Tauri yapılandırması
@@ -53,7 +55,8 @@ Yaklaşım: security-first, en az yetki, fail-closed. Bu belge her güvenlik etk
 - Aynı IP'den gelen trafik tek başına sahtekârlık kanıtı sayılmaz.
 
 ## Bilinen sınırlamalar (Phase 1)
-- Linux'ta kasa testi in-memory store ile; gerçek Windows Credential Manager testi `tests/test_windows_vault.py` Windows CI'da çalışır (henüz çalıştırılmadı).
+- Linux'ta kasa testi in-memory store ile; gerçek Windows Credential Manager testi `tests/test_windows_vault.py` Windows CI'da çalışır.
+- OAuth akışı sahte Google sunucusuyla uçtan uca test edildi; gerçek Google hesabıyla canlı test, kullanıcı API bilgilerini girdiğinde yapılacak.
 - Kod imzalama yok → Windows SmartScreen uyarısı gösterir (bkz. GOOGLE_ADS_API_SETUP.md §Kod imzalama).
 - `cargo audit` henüz otomasyonda değil.
 

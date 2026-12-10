@@ -143,3 +143,64 @@ export const clientFormSchema = z.object({
   notes: z.string().max(10000),
 });
 export type ClientFormValues = z.infer<typeof clientFormSchema>;
+
+/* ---------------- Google (Phase 2) ---------------- */
+export const connectionStatuses = ["active", "needs_reauth", "revoked", "error"] as const;
+export const googleConnectionSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  status: z.enum(connectionStatuses),
+  granted_scopes: z.array(z.string()),
+  last_checked_at: z.string().nullable(),
+  last_discovered_at: z.string().nullable(),
+  last_error_code: z.string().nullable(),
+  created_at: z.string(),
+  account_count: z.number().int(),
+});
+export type GoogleConnection = z.infer<typeof googleConnectionSchema>;
+
+export const authStartSchema = z.object({
+  flow_id: z.string(),
+  authorization_url: z.string().url(),
+  browser_opened: z.boolean(),
+});
+export type AuthStart = z.infer<typeof authStartSchema>;
+
+export const authFlowSchema = z.object({
+  flow_id: z.string(),
+  status: z.enum(["pending", "completed", "failed", "cancelled"]),
+  error_code: z.string().nullable(),
+  connection_id: z.string().nullable(),
+});
+export type AuthFlow = z.infer<typeof authFlowSchema>;
+
+export const discoverySchema = z.object({
+  accessible: z.number().int(),
+  accounts_total: z.number().int(),
+  new_accounts: z.number().int(),
+  removed_paths: z.number().int(),
+  failed: z.array(z.object({ customer_id: z.string(), error_code: z.string() })),
+  operations_used: z.number().int(),
+});
+export type Discovery = z.infer<typeof discoverySchema>;
+
+export const adsAccountSchema = z.object({
+  id: z.string(),
+  customer_id: z.string(),
+  descriptive_name: z.string().nullable(),
+  currency_code: z.string().nullable(),
+  time_zone: z.string().nullable(),
+  is_manager: z.boolean(),
+  is_test_account: z.boolean(),
+  status: z.string().nullable(),
+  access: z.array(
+    z.object({
+      connection_id: z.string(),
+      connection_email: z.string(),
+      login_customer_id: z.string().nullable(),
+      hidden: z.boolean(),
+      last_verified_at: z.string().nullable(),
+    }),
+  ),
+});
+export type AdsAccount = z.infer<typeof adsAccountSchema>;

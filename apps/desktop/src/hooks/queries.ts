@@ -11,6 +11,8 @@ export const qk = {
   sectors: ["sectors"] as const,
   backups: ["backups"] as const,
   auditLog: ["auditLog"] as const,
+  googleConnections: ["google", "connections"] as const,
+  adsAccounts: ["google", "adsAccounts"] as const,
 };
 
 export const useSystemInfo = () => useQuery({ queryKey: qk.system, queryFn: api.systemInfo, staleTime: 60_000 });
@@ -35,3 +37,6 @@ export function usePatchSettings() {
     onSettled: () => qc.invalidateQueries({ queryKey: qk.settings }),
   });
 }
+
+export const useGoogleConnections = () => useQuery({ queryKey: qk.googleConnections, queryFn: api.googleConnections });
+export const useAdsAccounts = () => useQuery({ queryKey: qk.adsAccounts, queryFn: api.adsAccounts });

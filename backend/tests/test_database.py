@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from sqlalchemy import text
 
 from webyuz_backend.app import bootstrap_database
@@ -59,4 +61,16 @@ def test_customer_id_constraint(settings: Settings) -> None:
                 " ('a', '123', 'customers/123', 0, 0, '2026-01-01', '2026-01-01')"
             )
         )
+    engine.dispose()
+
+
+def test_migrations_with_percent_in_path(tmp_path: Path) -> None:
+    """Windows paths are URL-encoded (C: -> C%3A); configparser must not choke on '%'."""
+    from webyuz_backend.db.engine import create_db_engine, sqlite_url
+
+    db = tmp_path / "C:drive" / "webyuz.db"  # rendered as C%3Adrive in the URL
+    db.parent.mkdir()
+    engine = create_db_engine(sqlite_url(db))
+    migrate.upgrade(engine)
+    assert migrate.current_revision(engine) == migrate.head_revision(engine)
     engine.dispose()

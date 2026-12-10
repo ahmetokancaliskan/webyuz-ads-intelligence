@@ -13,12 +13,13 @@ from sqlalchemy import Engine
 
 from webyuz_backend import __version__
 from webyuz_backend.api.deps import AppState
-from webyuz_backend.api.routes import clients, credentials, maintenance, system
+from webyuz_backend.api.routes import clients, credentials, google, maintenance, system
 from webyuz_backend.api.routes import settings as settings_routes
 from webyuz_backend.config import Environment, Settings
 from webyuz_backend.db import maintenance as db_maintenance
 from webyuz_backend.db import migrate
 from webyuz_backend.db.engine import create_db_engine, make_session_factory, sqlite_url
+from webyuz_backend.integrations.google_auth.runtime import GoogleRuntime
 from webyuz_backend.logging_setup import get_logger
 from webyuz_backend.security.auth import LocalAuthMiddleware, allowed_hosts_for
 from webyuz_backend.security.redaction import redact_text
@@ -64,6 +65,7 @@ def create_app(
     port: int,
     engine: Engine | None = None,
     secret_store: SecretStore | None = None,
+    google_runtime: GoogleRuntime | None = None,
 ) -> FastAPI:
     if engine is None:
         engine = bootstrap_database(settings)
@@ -87,6 +89,7 @@ def create_app(
         session_factory=make_session_factory(engine),
         secret_store=secret_store,
         secret_store_error=store_error,
+        google=google_runtime or GoogleRuntime(),
     )
 
     for r in (
@@ -95,6 +98,7 @@ def create_app(
         credentials.router,
         clients.router,
         maintenance.router,
+        google.router,
     ):
         app.include_router(r, prefix=API_PREFIX)
 

@@ -96,3 +96,13 @@ test("backup and integrity check work from the UI", async ({ page }) => {
   await page.getByRole("button", { name: "Kontrol et" }).click();
   await expect(page.getByText("Veritabanı bütünlüğü sağlam.")).toBeVisible();
 });
+
+test("google accounts page is honest about missing setup", async ({ page }) => {
+  await page.goto("/#/google-accounts");
+  await expect(page.getByRole("heading", { name: "Google Hesapları", exact: true })).toBeVisible();
+  await expect(page.getByText("Bağlı Google hesabı yok.")).toBeVisible();
+  await expect(page.getByText("Henüz keşfedilmiş reklam hesabı yok.")).toBeVisible();
+  // No OAuth client in the vault (and no OS vault in CI): connecting must be impossible.
+  await expect(page.getByRole("button", { name: "Google hesabı bağla" })).toBeDisabled();
+  await page.screenshot({ path: "test-results/google-accounts.png" });
+});

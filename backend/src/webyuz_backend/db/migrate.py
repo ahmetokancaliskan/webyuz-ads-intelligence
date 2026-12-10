@@ -14,9 +14,12 @@ MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 
 
 def _config(engine: Engine) -> Config:
+    # Alembic options go through configparser, where "%" starts an
+    # interpolation. Windows paths become "C%3A/..." in a URL, so the URL is
+    # never put into the config: the connection is passed via attributes.
+    del engine
     cfg = Config()
-    cfg.set_main_option("script_location", str(MIGRATIONS_DIR))
-    cfg.set_main_option("sqlalchemy.url", engine.url.render_as_string(hide_password=False))
+    cfg.set_main_option("script_location", str(MIGRATIONS_DIR).replace("%", "%%"))
     return cfg
 
 

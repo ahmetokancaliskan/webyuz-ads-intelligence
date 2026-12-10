@@ -5,6 +5,8 @@
 |---|---|---|---|
 | Backend unit + API | pytest, FastAPI TestClient | `backend/tests` | Auth (token/Host/Origin/CORS), ayarlar, kasa (fail-closed, sızıntı yok), müşteri CRUD + Türkçe arama, doğrulama, yedek/geri yükleme, migration up/down, pragma'lar |
 | Backend süreç entegrasyonu | pytest (`-m integration`) | `test_integration_process.py` | Gerçek süreç: stdin token, ready satırı, kimlik doğrulama, production'da docs kapalı, logda token yok, stdin EOF'ta kapanma |
+| Google OAuth + keşif | pytest, sahte Google (httpx MockTransport) + gerçek loopback dinleyici | `test_google.py` | PKCE (RFC 7636 vektörü), tam akış, state sahteciliği, izin reddi, eksik Ads kapsamı (+revoke), refresh token yok, iptal/yenisiyle değiştirme, girdi yansıtmama, kasa yokken ret; token'ın DB/log/yanıtta olmaması; sağlık (invalid_grant, ağ hatası), kaldırma, MCC hiyerarşi keşfi, tekilleştirme, idempotency, kısmi hatada budamama |
+| Google Ads istemcisi | pytest, gerçek google-ads proto tipleri, RPC katmanı taklit | `test_google_ads_client.py` | Hata sınıflandırma, `login_customer_id` yönetimi, alan eşleme, v26 sabitlemesi |
 | Windows kasası | pytest (yalnız Windows) | `test_windows_vault.py` | Gerçek Windows Credential Manager okuma/yazma/silme |
 | Performans tabanı | pytest | `test_performance.py` | 1000 müşteride liste ve arama süresi (regresyon tavanı) |
 | Frontend unit | Vitest + Testing Library | `apps/desktop/src/**/*.test.ts(x)` | Tutar ayrıştırma (TR biçimleri), API istemcisi (token, Zod reddi, hata eşleme, URL kodlama), modül kaydı (18 menü), form payload, planlanan sayfa sayı göstermez |
@@ -24,19 +26,19 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 | Kontrol | Sonuç |
 |---|---|
 | ruff check + format | Temiz |
-| mypy --strict (44 dosya) | Temiz |
-| pytest | **62 geçti**, 0 hata; kapsam **%88** (migration'lar hariç) |
+| mypy --strict (58 dosya) | Temiz |
+| pytest | **94 geçti**, 0 hata; kapsam **%89** (migration'lar hariç) |
 | bandit | 0 bulgu (2 yanlış pozitif gerekçeyle `nosec`: kimlik bilgisi *slot adları*) |
 | pip-audit | Bilinen açık yok |
 | tsc (strict, noUncheckedIndexedAccess) | Temiz |
 | ESLint (typescript-eslint strict + react-hooks) | Temiz |
-| Vitest | **25 geçti** |
+| Vitest | **28 geçti** |
 | pnpm audit | Bilinen açık yok |
-| Playwright e2e | **6/6 geçti** |
+| Playwright e2e | **7/7 geçti** |
 | cargo test | **3 geçti** |
 | cargo clippy -D warnings | Temiz |
-| Vite production build | Başarılı (JS 816 KB / gzip 252 KB, CSS 31 KB) |
-| PyInstaller sidecar (Linux) | 35,9 MB; hazır olma süresi **1,64 sn**; stdin kapanınca 0,57 sn'de kapanış |
+| Vite production build | Başarılı (JS 834 KB / gzip 257 KB, CSS 33 KB) |
+| PyInstaller sidecar (Linux) | 49,0 MB (google-ads + gRPC dahil); `--self-check` geçti (v26 istemcisi ve servisleri paket içinden yüklendi) |
 | Gerçek Tauri uygulaması (Linux, Xvfb) | Sidecar başlatıldı, webview 5 API çağrısını token ile yaptı (hepsi 200), uygulama kapanınca backend süreci kalmadı |
 
 ### Ölçülen performans (gerçek ölçüm, regresyon tabanı — pazarlama iddiası değildir)

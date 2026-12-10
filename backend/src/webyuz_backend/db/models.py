@@ -81,6 +81,7 @@ class GoogleConnection(TimestampMixin, Base):
     )
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error_code: Mapped[str | None] = mapped_column(String(100))
+    last_discovered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     access: Mapped[list[AccountAccess]] = relationship(
         back_populates="connection", cascade="all, delete-orphan"
@@ -125,6 +126,8 @@ class AccountAccess(Base):
     # login-customer-id header value needed for this path; NULL = direct access.
     login_customer_id: Mapped[str | None] = mapped_column(String(10))
     access_role: Mapped[str | None] = mapped_column(String(32))
+    # Hidden in the manager's UI (customer_client.hidden); still reachable.
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

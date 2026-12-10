@@ -1510,16 +1510,13 @@ source = { editable = "." }
 dependencies = [
     { name = "alembic" },
     { name = "fastapi" },
+    { name = "google-ads" },
+    { name = "httpx" },
     { name = "keyring" },
     { name = "pydantic" },
     { name = "sqlalchemy" },
     { name = "structlog" },
     { name = "uvicorn" },
-]
-
-[package.optional-dependencies]
-google = [
-    { name = "google-ads" },
 ]
 
 [package.dev-dependencies]
@@ -1538,14 +1535,14 @@ dev = [
 requires-dist = [
     { name = "alembic", specifier = ">=1.20,<1.21" },
     { name = "fastapi", specifier = ">=0.166,<0.167" },
-    { name = "google-ads", marker = "extra == 'google'", specifier = ">=35.2,<36" },
+    { name = "google-ads", specifier = ">=35.2,<36" },
+    { name = "httpx", specifier = ">=0.28,<1" },
     { name = "keyring", specifier = ">=25.7,<26" },
     { name = "pydantic", specifier = ">=2.14,<3" },
     { name = "sqlalchemy", specifier = ">=2.1,<2.2" },
     { name = "structlog", specifier = ">=25.0" },
     { name = "uvicorn", specifier = ">=0.38" },
 ]
-provides-extras = ["google"]
 
 [package.metadata.requires-dev]
 dev = [

@@ -1,6 +1,6 @@
 # Proje durumu
 
-Son güncelleme: 2026-12-10 · Sürüm 0.1.0 · Aktif faz: **Phase 1 tamamlandı → Phase 2 hazır**
+Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 2 (1–4. adımlar tamam)**
 
 ## Tamamlanan
 ### Phase 0 — Keşif & Mimari
@@ -19,16 +19,24 @@ Son güncelleme: 2026-12-10 · Sürüm 0.1.0 · Aktif faz: **Phase 1 tamamlandı
 - Profesyonel arayüz iskeleti: 18 menü, komut paleti, kısayollar, light/dark, i18n.
 - Test ve kalite kapısı: tümü yeşil (bkz. TESTING.md).
 
+### Phase 2 — Google bağlantısı (adım 1–4)
+- OAuth masaüstü akışı (loopback + PKCE + state), çoklu bağımsız Google hesabı, refresh token yalnızca OS kasasında.
+- Bağlantı sağlığı, yeniden yetkilendirme, kaldırma (Google'da iptal).
+- Google Ads istemcisi (API v26, yalnızca okuma) ve hesap/MCC keşfi, erişim yolları.
+- Google Hesapları arayüzü; Genel Bakış gerçek sayılar.
+- Sahte Google sunucusuyla uçtan uca testler; gerçek hesapla canlı test kullanıcı bilgileri girince.
+- İlk Windows CI çalışması bir Windows'a özgü hata buldu (veritabanı yolu + Alembic), düzeltildi.
+
 ## Devam eden
-- Yok (Phase 2 başlangıcı kullanıcı kararlarına bağlı, aşağıya bakın).
+- Phase 2 adım 5–8: senkronizasyon motoru, raporlama tabloları + GAQL, hesap panelleri.
 
 ## Bekleyen (sıradaki)
-- Phase 2: OAuth, çoklu Google hesabı, hesap keşfi, salt okuma senkronizasyon, hesap panelleri (görev kırılımı: ROADMAP.md).
+- Phase 3: denetim kural motoru.
 
 ## Dış bağımlılıklar nedeniyle bloke / doğrulanmamış
 | Konu | Neden | Gereken |
 |---|---|---|
-| Windows installer (.exe/.msi) ve Windows'ta çalıştırma | Geliştirme ortamı Linux; PyInstaller çapraz derleme yapmaz | `scripts/build-windows.ps1` veya GitHub Actions `windows-build` işi |
+| Windows installer (.exe/.msi) ve Windows'ta çalıştırma | Geliştirme ortamı Linux; PyInstaller çapraz derleme yapmaz | GitHub Actions `windows-build` işi (özel depoda çalışıyor) |
 | Gerçek Windows Credential Manager testi | Aynı neden | Windows CI / yerel çalıştırma |
 | Phase 2 canlı testleri | API bilgileri yok | Developer token (≥ Explorer), Desktop OAuth istemcisi, test hesabı |
 | OAuth yayın durumu kararı | Kullanıcı kararı | Testing (7 gün) vs In production doğrulanmamış (önerilen) |

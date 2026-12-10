@@ -2,6 +2,20 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: SemVer.
 
+## [Unreleased] — Phase 2 (devam ediyor)
+### Eklendi
+- Google OAuth (masaüstü): tek kullanımlık loopback dinleyici (127.0.0.1, rastgele port, 5 dk), PKCE S256, `state` doğrulaması, `openid email adwords` kapsamı. Tarayıcıyı backend açar; webview'a yeni yetki verilmedi.
+- Çoklu bağımsız Google hesabı: OpenID `sub` ile tekillik; refresh token yalnızca OS kasasında (`connection:<id>:refresh_token`).
+- Bağlantı sağlığı: "Kontrol et" (token yenileme), `invalid_grant` → `needs_reauth`, ağ hatası → `error`; yeniden yetkilendirme aynı kaydı onarır.
+- Bağlantı kaldırma: Google'da iptal (revoke) + kasadan silme + erişim yollarının silinmesi; reklam hesabı kayıtları korunur.
+- Google Ads istemcisi (google-ads 35.2, API v26 sabit, yalnızca okuma): `ListAccessibleCustomers` + `customer` + `customer_client` (tüm MCC alt ağacı, gizli hesaplar dahil); hata sınıflandırma (`authorization_error:USER_PERMISSION_DENIED` gibi), işlem sayacı.
+- Hesap keşfi: hesap bazında tekilleştirme, erişim yolları (doğrudan / MCC üzerinden `login_customer_id`), idempotent; kısmi hatada erişim yolu silinmez.
+- Arayüz: Google Hesapları sayfası (bağlanma penceresi, durum rozetleri, kontrol/keşif/kaldırma, reklam hesapları tablosu), Genel Bakış'ta gerçek bağlantı/hesap sayıları.
+- Migration `0002_google_discovery` (`last_discovered_at`, `account_access.hidden`).
+- Sidecar `--self-check`: paketlenmiş Google Ads istemcisinin yüklenebildiğini çevrimdışı doğrular; derleme betiği her derlemede çalıştırır.
+### Düzeltildi
+- Windows: veritabanı yolu URL'de `C%3A` olarak kodlandığında Alembic'in configparser'ı çöküyordu (ilk Windows CI çalışmasında bulundu). URL artık yapılandırmaya yazılmıyor.
+
 ## [0.1.0] — 2026-12-10 — Phase 0 + Phase 1
 ### Eklendi
 - Phase 0 dokümanları: mimari, API yetenek matrisi (Google Ads v26, OAuth masaüstü, GA4, GTM, PSI, GBP), tehdit modeli, ERD, 95 kurallık denetim kataloğu, yol haritası, ADR'ler.
