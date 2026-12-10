@@ -19,7 +19,7 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: S
 - Kampanyalar sayfası (hesap ve aralık seçimi, özet + önceki dönem değişimi, kampanya tablosu, senkronizasyon durumu, API işlemi sayacı); Ayarlar'da işlem bütçesi ve geçmiş gün sayısı.
 - Migration `0003_sync_campaigns`.
 ### Düzeltildi
-- Kasa: keyring'in zincir arka ucu (ChainerBackend) güvensiz üyeleri de içerebilirken kabul ediliyordu. Artık zincirin güvenli üyesi (Windows'ta WinVaultKeyring) doğrudan kullanılıyor; güvenli üye yoksa fail-closed.
+- Kasa (sıkılaştırma): keyring'in zincir arka ucu (ChainerBackend) güvensiz üyeler içerebilirken kabul ediliyordu. Artık zincirin en yüksek öncelikli güvenli üyesi kullanılıyor; yoksa fail-closed. Windows CI'da zincirin seçilme nedeni bir test çiftiydi (keyring tüm alt sınıfları kaydeder); test çifti otomatik seçimden çıkarıldı.
 - Windows: veritabanı yolu URL'de `C%3A` olarak kodlandığında Alembic'in configparser'ı çöküyordu (ilk Windows CI çalışmasında bulundu). URL artık yapılandırmaya yazılmıyor.
 
 ## [0.1.0] — 2026-12-10 — Phase 0 + Phase 1
