@@ -25,9 +25,10 @@ canlı test hesabıyla yeniden doğrulanacak · ⚠️ kısıt/şüphe · ❌ AP
 | PMax arama terimleri | `campaign_search_term_insight` (kategori düzeyi, terim düzeyi değil) | 🔎 ⚠️ | |
 | Lokasyon | `geographic_view` (fiziksel/ilgi bazlı `location_type`), `user_location_view`; çözünürlük şehir/bölge düzeyinde, ilçe her zaman mevcut değil | 🔎 ⚠️ | |
 | Cihaz / saat | `segments.device`, `segments.hour`, `segments.day_of_week`, `ad_schedule_view` | 🔎 | |
-| Reklamlar & politika | `ad_group_ad.policy_summary` (approval_status, review_status, policy_topic_entries), RSA başlık/açıklama varlıkları | 🔎 | |
+| Reklamlar & politika | `FROM ad_group_ad`: `ad.id, ad.type, status, ad_strength, policy_summary.approval_status, review_status, policy_topic_entries` (yalnızca `topic` saklanır), `ad.final_urls`, `ad.responsive_search_ad.headlines/descriptions/path1/path2`; `status != 'REMOVED'`. Diğer reklam türlerinin metin alanları henüz okunmuyor | 🔎 v26 proto tanımı; canlı test bekliyor | `v26/resources/ad_group_ad`, `v26/common/ad_type_infos` |
+| Reklam metrikleri | `FROM ad_group_ad` + `segments.date` + standart metrikler; günlük, reklam başına | 🔎 v26 proto tanımı; canlı test bekliyor | `v26/resources/ad_group_ad` |
 | Öğeler (asset) | `asset`, `campaign_asset`, `customer_asset` (sitelink, callout, call, location, structured snippet) | 🔎 | |
-| Dönüşüm işlemleri | `conversion_action` (category, primary_for_goal, counting_type, status, value_settings) | 🔎 | |
+| Dönüşüm işlemleri | `FROM conversion_action`: `id, name, status, type, category, origin, primary_for_goal, include_in_conversions_metric, counting_type, value_settings.default_value/default_currency_code/always_use_default_value, click_through_lookback_window_days, view_through_lookback_window_days`; `status != 'REMOVED'`. İsteğe bağlı alanlar "ayarlanmamış" ile `false` ayrımı korunarak okunur. İşlem bazında dönüşüm sayıları (`segments.conversion_action`) henüz kullanılmıyor | 🔎 v26 proto tanımı; canlı test bekliyor | `v26/resources/conversion_action` |
 | Geçersiz tıklama | `metrics.invalid_clicks`, `metrics.invalid_click_rate` (hesap/kampanya düzeyi). **Tıklayan kişinin IP adresi API'de yoktur.** | 🔎 ❌(IP) | |
 | IP hariç tutma | `CampaignCriterion` + `IpBlockInfo` (negatif kriter); desteklenen kampanya türleri ve kampanya başına üst sınır Phase 8'de referanstan doğrulanacak | 🔎 ⚠️ | [IpBlockInfo v26](https://developers.google.com/google-ads/api/reference/rpc/v26/IpBlockInfo) |
 | Değişiklik geçmişi | `change_event` / `change_status` (sınırlı geçmiş penceresi ve satır limiti) | 🔎 ⚠️ | |

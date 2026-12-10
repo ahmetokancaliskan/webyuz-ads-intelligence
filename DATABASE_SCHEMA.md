@@ -58,14 +58,15 @@ erDiagram
 | keywords | P2 | (ads_account_id, ad_group_id, criterion_id) UNIQUE; text, match_type, status, quality_score | Yalnız pozitif, kaldırılmamış anahtar kelimeler; snapshot |
 | keyword_daily_metrics | P2 | PK (ads_account_id, ad_group_id, criterion_id, date) | Günlük metrikler; pencere atomik olarak değiştirilir. Kaldırılmış kelimenin geçmiş metrikleri korunur |
 | search_term_daily_metrics | P2 | PK (ads_account_id, campaign_id, ad_group_id, search_term(500), date); idx (ads_account_id, date) | Google'ın paylaşmadığı terimler satır olarak tutulmaz; `status` = ekleme durumu |
+| ads | P2 | (ads_account_id, ad_group_id, ad_id) UNIQUE; type, status, ad_strength, approval/review status, policy_topics JSON, final_urls JSON, headlines/descriptions JSON, path1/2 | Snapshot; RSA metinleri |
+| ad_daily_metrics | P2 | PK (ads_account_id, ad_group_id, ad_id, date) | Günlük reklam metrikleri; kaldırılan reklamın geçmişi korunur |
+| conversion_actions | P2 | (ads_account_id, conversion_action_id) UNIQUE; category, origin, primary_for_goal, include_in_conversions_metric, counting_type, default_value_micros + default_currency_code, lookback günleri | Snapshot; varsayılan değer kendi para biriminde |
 | account_access | P1 | (connection_id, ads_account_id, login_customer_id) UNIQUE, `hidden` (P2) | Erişim yolları; MCC üzerinden erişimde login_customer_id dolu. SQLite NULL'ları farklı saydığından doğrudan erişim (NULL) tekilliği servis katmanında sağlanır |
 | sector_profiles | P1 | code PK, name_tr, name_en, version, definition JSON | 19 sektör tohumlandı; tanım içerikleri Phase 3/4 |
 | clients | P1 | name, search_key (Türkçe katlanmış, indeksli), sector_code FK, archived | |
 | client_profiles | P1 | client_id PK/FK, ads_account_id UNIQUE FK, ga4/gtm/gbp kimlikleri, bölgeler JSON, bütçe micros, çalışma saatleri JSON | |
 | tags / client_tags | P1 | name UNIQUE / (client_id, tag_id) PK | |
 | audit_log | P1 | occurred_at idx, action, entity | Uygulama içi yerel işlem kaydı (redakte detay) |
-| ads | P2 | ad_group FK, ad_id, type, approval/policy durumu, final_urls JSON, assets JSON | |
-| conversion_actions | P2 | ads_account FK, conversion_action_id, category, primary_for_goal, counting_type, status | |
 | performance_metrics | P2 | (ads_account_id, level, entity_id, date, segment_key) UNIQUE; impressions, clicks, cost_micros, conversions, conversions_value… | Dar/uzun tablo, segment başına satır; tarih indeksli |
 | sync_checkpoints | P2 | (ads_account_id, stream) UNIQUE, last_complete_date, cursor | Incremental sync |
 | notifications | P2 | kind, severity, dedup_key, cooldown_until, read_at | Deduplication + cooldown |

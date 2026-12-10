@@ -6,8 +6,10 @@ import { BackendGate } from "@/components/layout/BackendGate";
 import { TooltipProvider } from "@/components/ui/overlay";
 import { ApiError } from "@/lib/api";
 import { MODULES } from "@/lib/modules";
+import { AdsPage } from "@/pages/Ads";
 import { CampaignsPage } from "@/pages/Campaigns";
 import { ClientsPage } from "@/pages/Clients";
+import { ConversionsPage } from "@/pages/Conversions";
 import { GoogleAccountsPage } from "@/pages/GoogleAccounts";
 import { KeywordsPage } from "@/pages/Keywords";
 import { OverviewPage } from "@/pages/Overview";
@@ -22,6 +24,8 @@ const AVAILABLE: Record<string, React.ComponentType> = {
   campaigns: CampaignsPage,
   keywords: KeywordsPage,
   searchTerms: SearchTermsPage,
+  ads: AdsPage,
+  conversions: ConversionsPage,
   settings: SettingsPage,
 };
 

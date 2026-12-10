@@ -328,3 +328,54 @@ export const searchTermReportSchema = z.object({
   ),
 });
 export type SearchTermReport = z.infer<typeof searchTermReportSchema>;
+
+export const adReportSchema = z.object({
+  ...coverageShape,
+  ads: z.array(
+    z.object({
+      ad_group_id: z.string(),
+      ad_id: z.string(),
+      type: z.string().nullable(),
+      status: z.string().nullable(),
+      ad_strength: z.string().nullable(),
+      approval_status: z.string().nullable(),
+      review_status: z.string().nullable(),
+      policy_topics: z.array(z.string()),
+      final_urls: z.array(z.string()),
+      headlines: z.array(z.string()),
+      descriptions: z.array(z.string()),
+      path1: z.string().nullable(),
+      path2: z.string().nullable(),
+      campaign_name: z.string().nullable(),
+      ad_group_name: z.string().nullable(),
+      metrics: metricsSchema,
+    }),
+  ),
+});
+export type AdReport = z.infer<typeof adReportSchema>;
+
+export const conversionActionsSchema = z.object({
+  account_id: z.string(),
+  customer_id: z.string(),
+  account_name: z.string().nullable(),
+  last_synced_at: z.string().nullable(),
+  conversion_actions: z.array(
+    z.object({
+      conversion_action_id: z.string(),
+      name: z.string(),
+      status: z.string(),
+      type: z.string().nullable(),
+      category: z.string().nullable(),
+      origin: z.string().nullable(),
+      primary_for_goal: z.boolean().nullable(),
+      include_in_conversions_metric: z.boolean().nullable(),
+      counting_type: z.string().nullable(),
+      default_value_micros: z.number().nullable(),
+      default_currency_code: z.string().nullable(),
+      always_use_default_value: z.boolean().nullable(),
+      click_through_lookback_days: z.number().int().nullable(),
+      view_through_lookback_days: z.number().int().nullable(),
+    }),
+  ),
+});
+export type ConversionActions = z.infer<typeof conversionActionsSchema>;

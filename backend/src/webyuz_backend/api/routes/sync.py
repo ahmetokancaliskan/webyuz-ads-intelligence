@@ -6,8 +6,12 @@ from fastapi import APIRouter, Query
 
 from webyuz_backend.api.deps import SessionDep, StateDep
 from webyuz_backend.schemas.sync import (
+    AdReportOut,
+    AdRowOut,
     CampaignReportOut,
     CampaignRowOut,
+    ConversionActionOut,
+    ConversionActionsOut,
     CoverageOut,
     KeywordReportOut,
     KeywordRowOut,
@@ -22,7 +26,9 @@ from webyuz_backend.schemas.sync import (
 from webyuz_backend.services.reports import (
     Coverage,
     Totals,
+    ad_report,
     campaign_report,
+    conversion_actions,
     keyword_report,
     search_term_report,
 )
@@ -180,4 +186,45 @@ def search_terms_report(
             )
             for r in rows
         ],
+    )
+
+
+@router.get("/reports/ads", response_model=AdReportOut)
+def ads_report(session: SessionDep, account_id: str, date_from: date, date_to: date) -> AdReportOut:
+    cov, rows = ad_report(session, account_id, date_from, date_to)
+    out: list[AdRowOut] = []
+    for r in rows:
+        a = r.ad
+        out.append(
+            AdRowOut(
+                ad_group_id=r.ad_group_id,
+                ad_id=r.ad_id,
+                type=a.type if a else None,
+                status=a.status if a else None,
+                ad_strength=a.ad_strength if a else None,
+                approval_status=a.approval_status if a else None,
+                review_status=a.review_status if a else None,
+                policy_topics=list(a.policy_topics) if a else [],
+                final_urls=list(a.final_urls) if a else [],
+                headlines=list(a.headlines) if a else [],
+                descriptions=list(a.descriptions) if a else [],
+                path1=a.path1 if a else None,
+                path2=a.path2 if a else None,
+                campaign_name=r.campaign_name,
+                ad_group_name=r.ad_group_name,
+                metrics=_metrics(r.totals),
+            )
+        )
+    return AdReportOut(**_coverage(cov), ads=out)
+
+
+@router.get("/reports/conversion-actions", response_model=ConversionActionsOut)
+def conversion_actions_report(session: SessionDep, account_id: str) -> ConversionActionsOut:
+    account, rows = conversion_actions(session, account_id)
+    return ConversionActionsOut(
+        account_id=account.id,
+        customer_id=account.customer_id,
+        account_name=account.descriptive_name,
+        last_synced_at=account.last_synced_at,
+        conversion_actions=[ConversionActionOut.model_validate(c) for c in rows],
     )

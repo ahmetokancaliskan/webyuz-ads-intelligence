@@ -22,7 +22,7 @@ Kritik hata varken sonraki faza geçilmez.
 3. ✅ `integrations/google_ads/client.py`: google-ads 35.x, API v26 sabitlenmiş, login-customer-id yönetimi, hata sınıflandırması.
 4. ✅ Keşif: `ListAccessibleCustomers` + `customer_client` (MCC alt ağacı), `account_access` yolları, mükerrer engelleme.
 5. ✅ Sync motoru: `sync_jobs`, `sync_checkpoints`, hesap bazlı kuyruk, bounded concurrency, backoff, operasyon bütçesi.
-6. ◐ Raporlama tabloları + GAQL sorguları (✅ kampanya, reklam grubu, anahtar kelime, arama terimi + günlük metrikler; sıradaki: reklamlar, dönüşüm işlemleri).
+6. ✅ Raporlama tabloları + GAQL sorguları: kampanya, reklam grubu, anahtar kelime, arama terimi, reklam + günlük metrikler; dönüşüm işlemi ayarları.
 7. Dashboard: para birimi ayrımı, tarih aralıkları, önceki dönem karşılaştırması.
 8. Test: GAQL sorgularının şema doğrulaması (google-ads `validate_only` olmayan okuma için test hesabı), sync idempotency testleri.
 

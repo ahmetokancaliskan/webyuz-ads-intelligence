@@ -362,6 +362,76 @@ class SearchTermDailyMetric(Base):
     conversions_value_micros: Mapped[int] = mapped_column(BigInteger, default=0)
 
 
+class Ad(Base):
+    """Last known state of an ad (snapshot, replaced on every sync)."""
+
+    __tablename__ = "ads"
+    __table_args__ = (UniqueConstraint("ads_account_id", "ad_group_id", "ad_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE")
+    )
+    ad_group_id: Mapped[str] = mapped_column(String(20))
+    ad_id: Mapped[str] = mapped_column(String(20))
+    campaign_id: Mapped[str] = mapped_column(String(20))
+    type: Mapped[str | None] = mapped_column(String(48))
+    status: Mapped[str] = mapped_column(String(20))
+    ad_strength: Mapped[str | None] = mapped_column(String(20))
+    approval_status: Mapped[str | None] = mapped_column(String(32))
+    review_status: Mapped[str | None] = mapped_column(String(32))
+    policy_topics: Mapped[list[str]] = mapped_column(JSON, default=list)
+    final_urls: Mapped[list[str]] = mapped_column(JSON, default=list)
+    headlines: Mapped[list[str]] = mapped_column(JSON, default=list)
+    descriptions: Mapped[list[str]] = mapped_column(JSON, default=list)
+    path1: Mapped[str | None] = mapped_column(String(32))
+    path2: Mapped[str | None] = mapped_column(String(32))
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AdDailyMetric(Base):
+    __tablename__ = "ad_daily_metrics"
+
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    ad_group_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    ad_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    impressions: Mapped[int] = mapped_column(BigInteger, default=0)
+    clicks: Mapped[int] = mapped_column(BigInteger, default=0)
+    cost_micros: Mapped[int] = mapped_column(BigInteger, default=0)
+    conversions: Mapped[float] = mapped_column(Float, default=0.0)
+    conversions_value_micros: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class ConversionAction(Base):
+    """Conversion action settings (snapshot). Default value is micros in its own currency."""
+
+    __tablename__ = "conversion_actions"
+    __table_args__ = (UniqueConstraint("ads_account_id", "conversion_action_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE")
+    )
+    conversion_action_id: Mapped[str] = mapped_column(String(20))
+    name: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(20))
+    type: Mapped[str | None] = mapped_column(String(64))
+    category: Mapped[str | None] = mapped_column(String(48))
+    origin: Mapped[str | None] = mapped_column(String(32))
+    primary_for_goal: Mapped[bool | None] = mapped_column(Boolean)
+    include_in_conversions_metric: Mapped[bool | None] = mapped_column(Boolean)
+    counting_type: Mapped[str | None] = mapped_column(String(32))
+    default_value_micros: Mapped[int | None] = mapped_column(BigInteger)
+    default_currency_code: Mapped[str | None] = mapped_column(String(3))
+    always_use_default_value: Mapped[bool | None] = mapped_column(Boolean)
+    click_through_lookback_days: Mapped[int | None] = mapped_column()
+    view_through_lookback_days: Mapped[int | None] = mapped_column()
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class AuditLogEntry(Base):
     """Application-level audit trail (local actions). Ads mutations use change_history (Phase 5)."""
 

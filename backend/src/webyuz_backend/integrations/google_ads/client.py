@@ -12,12 +12,15 @@ from typing import Any
 
 from webyuz_backend.integrations.google_ads import API_VERSION
 from webyuz_backend.integrations.google_ads.gateway import (
+    AdDayRow,
     AdGroupRow,
+    AdRow,
     AdsCredentials,
     AdsError,
     CampaignDayRow,
     CampaignRow,
     ClientNode,
+    ConversionActionRow,
     CustomerInfo,
     KeywordDayRow,
     KeywordRow,
@@ -78,6 +81,33 @@ SEARCH_TERM_METRICS_SELECT = (
     "metrics.conversions, metrics.conversions_value FROM search_term_view"
 )
 
+ADS_QUERY = (
+    "SELECT campaign.id, ad_group.id, ad_group_ad.ad.id, ad_group_ad.ad.type, "
+    "ad_group_ad.status, ad_group_ad.ad_strength, "
+    "ad_group_ad.policy_summary.approval_status, ad_group_ad.policy_summary.review_status, "
+    "ad_group_ad.policy_summary.policy_topic_entries, ad_group_ad.ad.final_urls, "
+    "ad_group_ad.ad.responsive_search_ad.headlines, "
+    "ad_group_ad.ad.responsive_search_ad.descriptions, "
+    "ad_group_ad.ad.responsive_search_ad.path1, ad_group_ad.ad.responsive_search_ad.path2 "
+    "FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED'"
+)
+AD_METRICS_SELECT = (
+    "SELECT ad_group.id, ad_group_ad.ad.id, segments.date, "
+    "metrics.impressions, metrics.clicks, metrics.cost_micros, "
+    "metrics.conversions, metrics.conversions_value FROM ad_group_ad"
+)
+CONVERSION_ACTIONS_QUERY = (
+    "SELECT conversion_action.id, conversion_action.name, conversion_action.status, "
+    "conversion_action.type, conversion_action.category, conversion_action.origin, "
+    "conversion_action.primary_for_goal, conversion_action.include_in_conversions_metric, "
+    "conversion_action.counting_type, conversion_action.value_settings.default_value, "
+    "conversion_action.value_settings.default_currency_code, "
+    "conversion_action.value_settings.always_use_default_value, "
+    "conversion_action.click_through_lookback_window_days, "
+    "conversion_action.view_through_lookback_window_days "
+    "FROM conversion_action WHERE conversion_action.status != 'REMOVED'"
+)
+
 
 def _between(date_from: date, date_to: date) -> str:
     # Dates come from date objects (isoformat), never from user text.
@@ -97,6 +127,11 @@ def _metric_values(m: Any) -> MetricValues:
 def campaign_metrics_query(date_from: date, date_to: date) -> str:
     # Dates come from date objects (isoformat), never from user text.
     return CAMPAIGN_METRICS_SELECT + _between(date_from, date_to)
+
+
+def _opt(message: Any, field: str) -> Any:
+    """Value of an optional proto field, or None when it was not set (proto-plus ``in``)."""
+    return getattr(message, field) if field in message else None
 
 
 def _enum_name(value: Any) -> str | None:
@@ -273,6 +308,72 @@ class GoogleAdsGateway:
             )
             for row in self._search(customer_id, query, login_customer_id)
         ]
+
+    def list_ads(self, customer_id: str, login_customer_id: str | None) -> list[AdRow]:
+        out: list[AdRow] = []
+        for row in self._search(customer_id, ADS_QUERY, login_customer_id):
+            aga = row.ad_group_ad
+            ad, ps, rsa = aga.ad, aga.policy_summary, aga.ad.responsive_search_ad
+            out.append(
+                AdRow(
+                    ad_group_id=str(row.ad_group.id),
+                    ad_id=str(ad.id),
+                    campaign_id=str(row.campaign.id),
+                    type=_enum_name(ad.type_),
+                    status=_enum_name(aga.status) or "UNKNOWN",
+                    ad_strength=_enum_name(aga.ad_strength),
+                    approval_status=_enum_name(ps.approval_status),
+                    review_status=_enum_name(ps.review_status),
+                    policy_topics=tuple(e.topic for e in ps.policy_topic_entries if e.topic),
+                    final_urls=tuple(ad.final_urls),
+                    headlines=tuple(h.text for h in rsa.headlines),
+                    descriptions=tuple(d.text for d in rsa.descriptions),
+                    path1=rsa.path1 or None,
+                    path2=rsa.path2 or None,
+                )
+            )
+        return out
+
+    def ad_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[AdDayRow]:
+        query = AD_METRICS_SELECT + _between(date_from, date_to)
+        return [
+            AdDayRow(
+                ad_group_id=str(row.ad_group.id),
+                ad_id=str(row.ad_group_ad.ad.id),
+                date=date.fromisoformat(row.segments.date),
+                metrics=_metric_values(row.metrics),
+            )
+            for row in self._search(customer_id, query, login_customer_id)
+        ]
+
+    def list_conversion_actions(
+        self, customer_id: str, login_customer_id: str | None
+    ) -> list[ConversionActionRow]:
+        out: list[ConversionActionRow] = []
+        for row in self._search(customer_id, CONVERSION_ACTIONS_QUERY, login_customer_id):
+            ca = row.conversion_action
+            vs = ca.value_settings
+            out.append(
+                ConversionActionRow(
+                    conversion_action_id=str(ca.id),
+                    name=ca.name,
+                    status=_enum_name(ca.status) or "UNKNOWN",
+                    type=_enum_name(ca.type_),
+                    category=_enum_name(ca.category),
+                    origin=_enum_name(ca.origin),
+                    primary_for_goal=_opt(ca, "primary_for_goal"),
+                    include_in_conversions_metric=_opt(ca, "include_in_conversions_metric"),
+                    counting_type=_enum_name(ca.counting_type),
+                    default_value=_opt(vs, "default_value"),
+                    default_currency_code=_opt(vs, "default_currency_code") or None,
+                    always_use_default_value=_opt(vs, "always_use_default_value"),
+                    click_through_lookback_days=_opt(ca, "click_through_lookback_window_days"),
+                    view_through_lookback_days=_opt(ca, "view_through_lookback_window_days"),
+                )
+            )
+        return out
 
     def _search(self, customer_id: str, query: str, login: str | None) -> Iterable[Any]:
         service = self._client(login).get_service("GoogleAdsService")

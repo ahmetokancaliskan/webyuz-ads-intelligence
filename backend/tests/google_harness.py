@@ -26,12 +26,15 @@ from tests.conftest import TOKEN
 from webyuz_backend.app import bootstrap_database, create_app
 from webyuz_backend.config import Settings
 from webyuz_backend.integrations.google_ads.gateway import (
+    AdDayRow,
     AdGroupRow,
+    AdRow,
     AdsCredentials,
     AdsError,
     CampaignDayRow,
     CampaignRow,
     ClientNode,
+    ConversionActionRow,
     CustomerInfo,
     KeywordDayRow,
     KeywordRow,
@@ -181,6 +184,27 @@ class FakeGateway:
         self._ops += 1
         rows: list[SearchTermDayRow] = self.tree.get("term_days", {}).get(customer_id, [])
         return [r for r in rows if date_from <= r.date <= date_to]
+
+    def list_ads(self, customer_id: str, login_customer_id: str | None) -> list[AdRow]:
+        self._ops += 1
+        rows: list[AdRow] = self.tree.get("ads", {}).get(customer_id, [])
+        return rows
+
+    def ad_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[AdDayRow]:
+        self._ops += 1
+        rows: list[AdDayRow] = self.tree.get("ad_days", {}).get(customer_id, [])
+        return [r for r in rows if date_from <= r.date <= date_to]
+
+    def list_conversion_actions(
+        self, customer_id: str, login_customer_id: str | None
+    ) -> list[ConversionActionRow]:
+        self._ops += 1
+        rows: list[ConversionActionRow] = self.tree.get("conversion_actions", {}).get(
+            customer_id, []
+        )
+        return rows
 
     def campaign_daily_metrics(
         self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date

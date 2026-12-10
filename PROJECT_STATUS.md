@@ -1,6 +1,6 @@
 # Proje durumu
 
-Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 2 (1–5. adımlar tamam, 6. adım sürüyor)**
+Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 2 (1–6. adımlar tamam)**
 
 ## Tamamlanan
 ### Phase 0 — Keşif & Mimari
@@ -19,20 +19,20 @@ Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 2 (1–5. ad
 - Profesyonel arayüz iskeleti: 18 menü, komut paleti, kısayollar, light/dark, i18n.
 - Test ve kalite kapısı: tümü yeşil (bkz. TESTING.md).
 
-### Phase 2 — Google bağlantısı (adım 1–4)
+### Phase 2 — Google Ads entegrasyonu (adım 1–6)
 - OAuth masaüstü akışı (loopback + PKCE + state), çoklu bağımsız Google hesabı, refresh token yalnızca OS kasasında.
 - Bağlantı sağlığı, yeniden yetkilendirme, kaldırma (Google'da iptal).
 - Google Ads istemcisi (API v26, yalnızca okuma) ve hesap/MCC keşfi, erişim yolları.
 - Google Hesapları arayüzü; Genel Bakış gerçek sayılar.
 - Sahte Google sunucusuyla uçtan uca testler; gerçek hesapla canlı test kullanıcı bilgileri girince.
 - İlk Windows CI çalışması bir Windows'a özgü hata buldu (veritabanı yolu + Alembic), düzeltildi.
-
 - Senkronizasyon motoru (işlem bütçesi, yeniden deneme, idempotent pencere) ve kampanya + günlük metrik senkronizasyonu; Kampanyalar sayfası.
 - Windows CI, kasa seçiminde bir zayıflığı görünür kıldı (keyring zincir arka ucu kabul ediliyordu); sıkılaştırıldı ve testi düzeltildi. Windows'ta backend testleri ve gerçek Credential Manager testi artık geçiyor.
-- Reklam grubu, anahtar kelime (Kalite Puanı dahil) ve arama terimi senkronizasyonu; Anahtar Kelimeler ve Arama Terimleri sayfaları. Hesap başına senkronizasyon 6 API işlemi (30 hesap ≈ 180 işlem, Explorer günlük 2.880 sınırının altında).
+- Reklam grubu, anahtar kelime (Kalite Puanı dahil) ve arama terimi senkronizasyonu; Anahtar Kelimeler ve Arama Terimleri sayfaları.
+- Reklam (metin, onay/politika, reklam gücü) ve dönüşüm işlemi ayarları senkronizasyonu; Reklamlar ve Dönüşümler sayfaları. Hesap başına senkronizasyon 9 API işlemi (30 hesap ≈ 270 işlem; Explorer günlük sınırı 2.880).
 
-## Devam eden
-- Phase 2 adım 6–8: reklam ve dönüşüm işlemleri senkronizasyonu; çok hesaplı panel (para birimi ayrımı); otomatik zamanlanmış senkronizasyon.
+## Devam eden (Phase 2 kalan)
+- Adım 7: çok hesaplı panel (para birimleri ayrı), otomatik zamanlanmış senkronizasyon, bildirim altyapısı.
 
 ## Bekleyen (sıradaki)
 - Phase 3: denetim kural motoru.

@@ -6,10 +6,18 @@ from typing import Any
 
 import pytest
 from google.ads.googleads.errors import GoogleAdsException
+from google.ads.googleads.v26.common.types.ad_asset import AdTextAsset
+from google.ads.googleads.v26.common.types.ad_type_infos import ResponsiveSearchAdInfo
+from google.ads.googleads.v26.common.types.policy import PolicyTopicEntry
+from google.ads.googleads.v26.enums.types.ad_type import AdTypeEnum
 from google.ads.googleads.v26.enums.types.customer_status import CustomerStatusEnum
+from google.ads.googleads.v26.enums.types.policy_approval_status import PolicyApprovalStatusEnum
 from google.ads.googleads.v26.errors.types.authorization_error import AuthorizationErrorEnum
 from google.ads.googleads.v26.errors.types.errors import ErrorCode, GoogleAdsError, GoogleAdsFailure
 from google.ads.googleads.v26.errors.types.quota_error import QuotaErrorEnum
+from google.ads.googleads.v26.resources.types.ad import Ad
+from google.ads.googleads.v26.resources.types.ad_group_ad import AdGroupAd, AdGroupAdPolicySummary
+from google.ads.googleads.v26.resources.types.conversion_action import ConversionAction
 from google.ads.googleads.v26.resources.types.customer import Customer
 from google.ads.googleads.v26.resources.types.customer_client import CustomerClient
 from google.ads.googleads.v26.services.types.customer_service import (
@@ -19,6 +27,8 @@ from google.ads.googleads.v26.services.types.google_ads_service import GoogleAds
 from google.auth.exceptions import RefreshError
 
 from webyuz_backend.integrations.google_ads.client import (
+    ADS_QUERY,
+    CONVERSION_ACTIONS_QUERY,
     CUSTOMER_CLIENT_QUERY,
     CUSTOMER_QUERY,
     GoogleAdsGateway,
@@ -171,3 +181,55 @@ def test_real_client_construction_is_lazy_and_pinned() -> None:
     assert client.use_proto_plus is True
     assert gw._client("1111111111") is client
     assert "dev-token" not in repr(CREDS)
+
+
+def test_list_ads_maps_rsa_text_and_policy(
+    stub: tuple[GoogleAdsGateway, StubService, list[Any]],
+) -> None:
+    gw, svc, _ = stub
+    ad = Ad(
+        id=9001,
+        type_=AdTypeEnum.AdType.RESPONSIVE_SEARCH_AD,
+        final_urls=["https://example.com/implant"],
+        responsive_search_ad=ResponsiveSearchAdInfo(
+            headlines=[AdTextAsset(text="Diş İmplantı"), AdTextAsset(text="Ücretsiz Muayene")],
+            descriptions=[AdTextAsset(text="Uzman kadro.")],
+            path1="implant",
+        ),
+    )
+    policy = AdGroupAdPolicySummary(
+        approval_status=PolicyApprovalStatusEnum.PolicyApprovalStatus.APPROVED_LIMITED,
+        policy_topic_entries=[PolicyTopicEntry(topic="TRADEMARKS_IN_AD_TEXT")],
+    )
+    svc.behaviour["search"] = [GoogleAdsRow(ad_group_ad=AdGroupAd(ad=ad, policy_summary=policy))]
+    [row] = gw.list_ads("1234567890", None)
+    assert svc.calls[0][1]["query"] == ADS_QUERY
+    assert row.ad_id == "9001"
+    assert row.type == "RESPONSIVE_SEARCH_AD"
+    assert row.headlines == ("Diş İmplantı", "Ücretsiz Muayene")
+    assert row.path1 == "implant"
+    assert row.path2 is None
+    assert row.approval_status == "APPROVED_LIMITED"
+    assert row.policy_topics == ("TRADEMARKS_IN_AD_TEXT",)
+
+
+def test_conversion_actions_distinguish_unset_from_false(
+    stub: tuple[GoogleAdsGateway, StubService, list[Any]],
+) -> None:
+    gw, svc, _ = stub
+    set_false = ConversionAction(id=7, name="Telefon", primary_for_goal=False)
+    set_false.value_settings.default_value = 250.0
+    set_false.value_settings.default_currency_code = "TRY"
+    unset = ConversionAction(id=8, name="Form")
+    svc.behaviour["search"] = [
+        GoogleAdsRow(conversion_action=set_false),
+        GoogleAdsRow(conversion_action=unset),
+    ]
+    a, b = gw.list_conversion_actions("1234567890", None)
+    assert svc.calls[0][1]["query"] == CONVERSION_ACTIONS_QUERY
+    assert a.primary_for_goal is False
+    assert a.default_value == 250.0
+    assert a.default_currency_code == "TRY"
+    assert b.primary_for_goal is None
+    assert b.default_value is None
+    assert b.default_currency_code is None

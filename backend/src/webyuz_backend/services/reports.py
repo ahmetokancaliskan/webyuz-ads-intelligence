@@ -13,9 +13,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from webyuz_backend.db.models import (
+    Ad,
+    AdDailyMetric,
     AdGroup,
     Campaign,
     CampaignDailyMetric,
+    ConversionAction,
     GoogleAdsAccount,
     Keyword,
     KeywordDailyMetric,
@@ -343,3 +346,78 @@ def search_term_report(
         )
     rows.sort(key=lambda r: (-r.totals.cost_micros, -r.totals.clicks, r.search_term))
     return cov, rows[: max(1, min(limit, MAX_TERMS))], len(rows)
+
+
+@dataclass(slots=True)
+class AdPerformance:
+    ad: Ad | None
+    ad_group_id: str
+    ad_id: str
+    ad_group_name: str | None
+    campaign_name: str | None
+    totals: Totals
+
+
+def ad_report(
+    session: Session, account_id: str, date_from: date, date_to: date
+) -> tuple[Coverage, list[AdPerformance]]:
+    """Ads with summed metrics; ads removed since keep their metrics (``ad`` is None)."""
+    cov = _coverage(session, account_id, date_from, date_to)
+    m = AdDailyMetric
+    sums = {
+        (g, a): Totals(int(i or 0), int(cl or 0), int(cost or 0), float(cv or 0), int(v or 0))
+        for g, a, i, cl, cost, cv, v in session.execute(
+            select(
+                m.ad_group_id,
+                m.ad_id,
+                func.sum(m.impressions),
+                func.sum(m.clicks),
+                func.sum(m.cost_micros),
+                func.sum(m.conversions),
+                func.sum(m.conversions_value_micros),
+            )
+            .where(m.ads_account_id == account_id, m.date >= date_from, m.date <= date_to)
+            .group_by(m.ad_group_id, m.ad_id)
+        ).all()
+    }
+    ads = {
+        (a.ad_group_id, a.ad_id): a
+        for a in session.scalars(select(Ad).where(Ad.ads_account_id == account_id))
+    }
+    groups, campaigns = _names(session, account_id)
+    rows: list[AdPerformance] = []
+    for key in set(ads) | set(sums):
+        a = ads.get(key)
+        group = groups.get(key[0])
+        campaign_id = a.campaign_id if a else (group[1] if group else None)
+        rows.append(
+            AdPerformance(
+                ad=a,
+                ad_group_id=key[0],
+                ad_id=key[1],
+                ad_group_name=group[0] if group else None,
+                campaign_name=campaigns.get(campaign_id) if campaign_id else None,
+                totals=sums.get(key, Totals()),
+            )
+        )
+    rows.sort(key=lambda r: (-r.totals.cost_micros, -r.totals.impressions, r.ad_id))
+    return cov, rows
+
+
+def conversion_actions(
+    session: Session, account_id: str
+) -> tuple[GoogleAdsAccount, list[ConversionAction]]:
+    """Conversion action settings as last synced (a snapshot, no date range)."""
+    account = session.get(GoogleAdsAccount, account_id)
+    if account is None:
+        raise NotFoundError("Reklam hesabı bulunamadı.", code="account_not_found")
+    rows = list(
+        session.scalars(
+            select(ConversionAction)
+            .where(ConversionAction.ads_account_id == account_id)
+            .order_by(ConversionAction.name, ConversionAction.conversion_action_id)
+        )
+    )
+    # Primary (bidding) actions first, then the rest; stable by name.
+    rows.sort(key=lambda c: (c.primary_for_goal is not True, search_key(c.name)))
+    return account, rows

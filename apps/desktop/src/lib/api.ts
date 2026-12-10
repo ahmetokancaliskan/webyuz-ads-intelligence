@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { resolveBackend } from "./backend";
 import {
+  adReportSchema,
   adsAccountSchema,
   apiErrorSchema,
   campaignReportSchema,
@@ -12,6 +13,7 @@ import {
   backupSchema,
   clientListSchema,
   clientSchema,
+  conversionActionsSchema,
   credentialsOverviewSchema,
   discoverySchema,
   googleConnectionSchema,
@@ -118,6 +120,10 @@ export const api = {
     request("GET", `/reports/campaigns${qs({ account_id: accountId, date_from: from, date_to: to })}`, campaignReportSchema),
   keywordReport: (accountId: string, from: string, to: string) =>
     request("GET", `/reports/keywords${qs({ account_id: accountId, date_from: from, date_to: to })}`, keywordReportSchema),
+  adReport: (accountId: string, from: string, to: string) =>
+    request("GET", `/reports/ads${qs({ account_id: accountId, date_from: from, date_to: to })}`, adReportSchema),
+  conversionActions: (accountId: string) =>
+    request("GET", `/reports/conversion-actions${qs({ account_id: accountId })}`, conversionActionsSchema),
   searchTermReport: (accountId: string, from: string, to: string, q: string, limit: number) =>
     request(
       "GET",

@@ -108,6 +108,51 @@ class SearchTermDayRow:
     metrics: MetricValues
 
 
+@dataclass(frozen=True, slots=True)
+class AdRow:
+    ad_group_id: str
+    ad_id: str
+    campaign_id: str
+    type: str | None
+    status: str
+    ad_strength: str | None
+    approval_status: str | None
+    review_status: str | None
+    policy_topics: tuple[str, ...]
+    final_urls: tuple[str, ...]
+    # Responsive search ads only; empty for other ad types.
+    headlines: tuple[str, ...]
+    descriptions: tuple[str, ...]
+    path1: str | None
+    path2: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class AdDayRow:
+    ad_group_id: str
+    ad_id: str
+    date: date
+    metrics: MetricValues
+
+
+@dataclass(frozen=True, slots=True)
+class ConversionActionRow:
+    conversion_action_id: str
+    name: str
+    status: str
+    type: str | None
+    category: str | None
+    origin: str | None
+    primary_for_goal: bool | None
+    include_in_conversions_metric: bool | None
+    counting_type: str | None
+    default_value: float | None  # in default_currency_code units, as the API returns it
+    default_currency_code: str | None
+    always_use_default_value: bool | None
+    click_through_lookback_days: int | None
+    view_through_lookback_days: int | None
+
+
 class AdsError(Exception):
     """Classified Google Ads / transport failure. ``code`` is safe to store and show."""
 
@@ -151,6 +196,16 @@ class AdsGateway(Protocol):
     def search_term_daily_metrics(
         self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
     ) -> list[SearchTermDayRow]: ...
+
+    def list_ads(self, customer_id: str, login_customer_id: str | None) -> list[AdRow]: ...
+
+    def ad_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[AdDayRow]: ...
+
+    def list_conversion_actions(
+        self, customer_id: str, login_customer_id: str | None
+    ) -> list[ConversionActionRow]: ...
 
 
 def normalize_customer_id(value: str) -> str:

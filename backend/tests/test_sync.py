@@ -13,10 +13,13 @@ from tests.google_harness import TREE, Harness, configure, connect
 from webyuz_backend.db.base import utcnow
 from webyuz_backend.db.models import CampaignDailyMetric, SyncJob
 from webyuz_backend.integrations.google_ads.gateway import (
+    AdDayRow,
     AdGroupRow,
+    AdRow,
     AdsError,
     CampaignDayRow,
     CampaignRow,
+    ConversionActionRow,
     KeywordDayRow,
     KeywordRow,
     MetricValues,
@@ -95,8 +98,67 @@ def sync_tree() -> dict[str, Any]:
                 ),
             ]
         },
+        "ads": {
+            "2222222222": [
+                rsa("101", "9001", "APPROVED", ()),
+                rsa("101", "9002", "APPROVED_LIMITED", ("TRADEMARKS_IN_AD_TEXT",)),
+            ]
+        },
+        "ad_days": {
+            "2222222222": [
+                AdDayRow("101", "9001", d0, mv(700, 35, 175.0, 4, 4000.0)),
+                AdDayRow("101", "9002", d0, mv(300, 15, 75.0, 1, 1000.0)),
+            ]
+        },
+        "conversion_actions": {
+            "2222222222": [
+                conv("7", "Telefon tıklaması", primary=False, counting="ONE_PER_CLICK"),
+                conv("8", "Randevu formu", primary=True, counting="ONE_PER_CLICK", value=500.0),
+                conv("9", "Sayfa görüntüleme", primary=True, counting="MANY_PER_CLICK"),
+            ]
+        },
         "fail_queue": {},
     }
+
+
+def rsa(group: str, ad_id: str, approval: str, topics: tuple[str, ...]) -> AdRow:
+    return AdRow(
+        group,
+        ad_id,
+        "11",
+        "RESPONSIVE_SEARCH_AD",
+        "ENABLED",
+        "GOOD",
+        approval,
+        "REVIEWED",
+        topics,
+        ("https://example.com/implant",),
+        ("Diş İmplantı", "Ücretsiz Muayene"),
+        ("Uzman kadro ile implant tedavisi.",),
+        "implant",
+        None,
+    )
+
+
+def conv(
+    cid: str, name: str, *, primary: bool, counting: str, value: float | None = None
+) -> ConversionActionRow:
+    return ConversionActionRow(
+        cid,
+        name,
+        "ENABLED",
+        "WEBPAGE",
+        "SUBMIT_LEAD_FORM",
+        "WEBSITE",
+        primary,
+        primary,
+        counting,
+        value,
+        "TRY" if value is not None else None,
+        False if value is not None else None,
+        30,
+        1,
+    )
 
 
 def mv(impr: int, clicks: int, cost_tl: float, conv: float, value: float) -> MetricValues:
@@ -149,9 +211,10 @@ def test_sync_all_uses_right_login_and_window(h: Harness) -> None:
     j = by_account[ids["2222222222"]]
     assert j["date_to"] == TODAY.isoformat()
     assert j["date_from"] == (TODAY - timedelta(days=29)).isoformat()
-    assert j["operations_used"] == 6
+    assert j["operations_used"] == 9
     # 2 campaigns + 2 campaign days + 2 ad groups + 2 keywords + 2 keyword days + 3 term rows
-    assert j["rows_written"] == 13
+    # + 2 ads + 2 ad days + 3 conversion actions
+    assert j["rows_written"] == 20
 
     calls = [c for gw in h.gateways for c in gw.calls if c[0] == "campaigns"]
     logins = {c[1]: c[2] for c in calls}
@@ -243,7 +306,7 @@ def test_retryable_errors_are_retried(h: Harness) -> None:
     job = jobs(h)[0]
     assert job["status"] == "succeeded"
     assert job["attempts"] == 2
-    assert job["operations_used"] == 7  # the failed request counts too
+    assert job["operations_used"] == 10  # the failed request counts too
 
 
 def test_permission_error_fails_without_retry(h: Harness) -> None:
@@ -421,3 +484,52 @@ def test_duplicate_term_rows_from_google_are_merged(h: Harness) -> None:
     assert jobs(h)[0]["status"] == "succeeded"
     rep = keyword_report(h, acc, TODAY, TODAY, path="search-terms", q="ücretsiz")
     assert rep["search_terms"][0]["metrics"]["impressions"] == 60
+
+
+def test_ad_report_keeps_policy_and_text(h: Harness) -> None:
+    ids = ready(h)
+    acc = ids["2222222222"]
+    h.client.post("/api/v1/sync", json={"account_ids": [acc]})
+    rep = keyword_report(h, acc, TODAY - timedelta(days=6), TODAY, path="ads")
+    assert rep["coverage_complete"] is True
+    first, second = rep["ads"]
+    assert first["ad_id"] == "9001"
+    assert first["metrics"]["cost_micros"] == 175_000_000
+    assert first["headlines"] == ["Diş İmplantı", "Ücretsiz Muayene"]
+    assert first["ad_group_name"] == "İmplant"
+    assert first["campaign_name"] == "Diş Implant Arama"
+    assert second["approval_status"] == "APPROVED_LIMITED"
+    assert second["policy_topics"] == ["TRADEMARKS_IN_AD_TEXT"]
+
+
+def test_removed_ad_keeps_its_metrics(h: Harness) -> None:
+    ids = ready(h)
+    acc = ids["2222222222"]
+    h.client.post("/api/v1/sync", json={"account_ids": [acc]})
+    h.tree["ads"]["2222222222"] = h.tree["ads"]["2222222222"][:1]
+    h.client.post("/api/v1/sync", json={"account_ids": [acc]})
+    rep = keyword_report(h, acc, TODAY, TODAY, path="ads")
+    gone = next(a for a in rep["ads"] if a["ad_id"] == "9002")
+    assert gone["status"] is None
+    assert gone["headlines"] == []
+    assert gone["metrics"]["clicks"] == 15
+
+
+def test_conversion_actions_snapshot(h: Harness) -> None:
+    ids = ready(h)
+    acc = ids["2222222222"]
+    r = h.client.get("/api/v1/reports/conversion-actions", params={"account_id": acc})
+    assert r.status_code == 200
+    assert r.json()["conversion_actions"] == []  # nothing synced yet: an empty list, not zeros
+    h.client.post("/api/v1/sync", json={"account_ids": [acc]})
+    body = h.client.get("/api/v1/reports/conversion-actions", params={"account_id": acc}).json()
+    rows = body["conversion_actions"]
+    # Primary actions first, then by name (Turkish-aware).
+    assert [c["name"] for c in rows] == ["Randevu formu", "Sayfa görüntüleme", "Telefon tıklaması"]
+    assert rows[0]["default_value_micros"] == 500_000_000
+    assert rows[0]["default_currency_code"] == "TRY"
+    assert rows[1]["counting_type"] == "MANY_PER_CLICK"
+    assert rows[2]["primary_for_goal"] is False
+    assert rows[1]["default_value_micros"] is None
+    missing = h.client.get("/api/v1/reports/conversion-actions", params={"account_id": "nope"})
+    assert missing.status_code == 404

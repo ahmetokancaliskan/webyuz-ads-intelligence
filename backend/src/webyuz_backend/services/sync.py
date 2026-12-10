@@ -25,9 +25,12 @@ from sqlalchemy.orm import Session
 from webyuz_backend.db.base import utcnow
 from webyuz_backend.db.models import (
     AccountAccess,
+    Ad,
+    AdDailyMetric,
     AdGroup,
     Campaign,
     CampaignDailyMetric,
+    ConversionAction,
     GoogleAdsAccount,
     GoogleConnection,
     Keyword,
@@ -36,10 +39,13 @@ from webyuz_backend.db.models import (
     SyncJob,
 )
 from webyuz_backend.integrations.google_ads.gateway import (
+    AdDayRow,
     AdGroupRow,
+    AdRow,
     AdsCredentials,
     AdsError,
     AdsGateway,
+    ConversionActionRow,
     KeywordDayRow,
     KeywordRow,
     SearchTermDayRow,
@@ -58,7 +64,7 @@ log = get_logger("webyuz.sync")
 
 CONVERSION_LAG_DAYS = 3
 # campaigns, campaign metrics, ad groups, keywords, keyword metrics, search terms
-OPS_PER_ACCOUNT_SYNC = 6
+OPS_PER_ACCOUNT_SYNC = 9
 MAX_ATTEMPTS = 3
 OPEN_STATUSES = ("queued", "running")
 
@@ -312,6 +318,9 @@ class SyncWorker:
                 keywords = gateway.list_keywords(cust, login)
                 keyword_days = gateway.keyword_daily_metrics(cust, login, d1, d2)
                 term_days = gateway.search_term_daily_metrics(cust, login, d1, d2)
+                ads = gateway.list_ads(cust, login)
+                ad_days = gateway.ad_daily_metrics(cust, login, d1, d2)
+                conversion_actions = gateway.list_conversion_actions(cust, login)
                 error = None
                 break
             except AdsError as exc:
@@ -367,7 +376,10 @@ class SyncWorker:
                 )
             )
         _replace_entities(session, account.id, ad_groups, keywords, now)
-        _replace_window(session, account.id, job.date_from, job.date_to, keyword_days, term_days)
+        _replace_ads(session, account.id, ads, conversion_actions, now)
+        _replace_window(
+            session, account.id, job.date_from, job.date_to, keyword_days, term_days, ad_days
+        )
         account.last_synced_at = utcnow()
         job.status, job.finished_at = "succeeded", utcnow()
         job.rows_written = (
@@ -377,6 +389,9 @@ class SyncWorker:
             + len(keywords)
             + len(keyword_days)
             + len(term_days)
+            + len(ads)
+            + len(ad_days)
+            + len(conversion_actions)
         )
         session.commit()
         log.info(
@@ -386,6 +401,8 @@ class SyncWorker:
             days=len(days),
             keywords=len(keywords),
             search_term_rows=len(term_days),
+            ads=len(ads),
+            conversion_actions=len(conversion_actions),
             ops=job.operations_used,
         )
         return None
@@ -432,6 +449,60 @@ def _replace_entities(
         )
 
 
+def _replace_ads(
+    session: Session,
+    account_id: str,
+    ads: list[AdRow],
+    conversion_actions: list[ConversionActionRow],
+    now: datetime,
+) -> None:
+    """Ads and conversion actions are snapshots too."""
+    session.execute(delete(Ad).where(Ad.ads_account_id == account_id))
+    session.execute(delete(ConversionAction).where(ConversionAction.ads_account_id == account_id))
+    for a in ads:
+        session.add(
+            Ad(
+                ads_account_id=account_id,
+                ad_group_id=a.ad_group_id,
+                ad_id=a.ad_id,
+                campaign_id=a.campaign_id,
+                type=a.type,
+                status=a.status,
+                ad_strength=a.ad_strength,
+                approval_status=a.approval_status,
+                review_status=a.review_status,
+                policy_topics=list(a.policy_topics),
+                final_urls=list(a.final_urls),
+                headlines=list(a.headlines),
+                descriptions=list(a.descriptions),
+                path1=a.path1,
+                path2=a.path2,
+                synced_at=now,
+            )
+        )
+    for c in conversion_actions:
+        session.add(
+            ConversionAction(
+                ads_account_id=account_id,
+                conversion_action_id=c.conversion_action_id,
+                name=c.name,
+                status=c.status,
+                type=c.type,
+                category=c.category,
+                origin=c.origin,
+                primary_for_goal=c.primary_for_goal,
+                include_in_conversions_metric=c.include_in_conversions_metric,
+                counting_type=c.counting_type,
+                default_value_micros=None if c.default_value is None else _micros(c.default_value),
+                default_currency_code=c.default_currency_code,
+                always_use_default_value=c.always_use_default_value,
+                click_through_lookback_days=c.click_through_lookback_days,
+                view_through_lookback_days=c.view_through_lookback_days,
+                synced_at=now,
+            )
+        )
+
+
 def _replace_window(
     session: Session,
     account_id: str,
@@ -439,8 +510,9 @@ def _replace_window(
     d2: date,
     keyword_days: list[KeywordDayRow],
     term_days: list[SearchTermDayRow],
+    ad_days: list[AdDayRow],
 ) -> None:
-    for model in (KeywordDailyMetric, SearchTermDailyMetric):
+    for model in (KeywordDailyMetric, SearchTermDailyMetric, AdDailyMetric):
         session.execute(
             delete(model).where(
                 model.ads_account_id == account_id, model.date >= d1, model.date <= d2
@@ -454,6 +526,21 @@ def _replace_window(
                 ad_group_id=kd.ad_group_id,
                 criterion_id=kd.criterion_id,
                 date=kd.date,
+                impressions=m.impressions,
+                clicks=m.clicks,
+                cost_micros=m.cost_micros,
+                conversions=m.conversions,
+                conversions_value_micros=_micros(m.conversions_value),
+            )
+        )
+    for ad in ad_days:
+        m = ad.metrics
+        session.add(
+            AdDailyMetric(
+                ads_account_id=account_id,
+                ad_group_id=ad.ad_group_id,
+                ad_id=ad.ad_id,
+                date=ad.date,
                 impressions=m.impressions,
                 clicks=m.clicks,
                 cost_micros=m.cost_micros,

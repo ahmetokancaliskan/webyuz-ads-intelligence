@@ -7,8 +7,8 @@ import { PlannedPage } from "./Planned";
 
 describe("planned module page", () => {
   it("states the phase and shows no figures", () => {
-    const { container } = render(<PlannedPage module={moduleById("ads")} />);
-    expect(screen.getByText("Reklamlar henüz kullanılamıyor")).toBeInTheDocument();
+    const { container } = render(<PlannedPage module={moduleById("notifications")} />);
+    expect(screen.getByText("Bildirimler henüz kullanılamıyor")).toBeInTheDocument();
     expect(container.textContent).toMatch(/Phase 2/);
     expect(container.textContent).not.toMatch(/\d+[.,]\d+|₺|%/);
   });

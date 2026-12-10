@@ -22,6 +22,9 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: S
 - `GET /reports/keywords` ve `GET /reports/search-terms` (Türkçe karakter duyarsız arama, maliyete göre ilk N, toplam sonuç sayısı).
 - Anahtar Kelimeler sayfası (metin, durum ve "harcayıp dönüşüm getirmeyen" filtresi) ve Arama Terimleri sayfası (sunucu tarafı arama); hesap ve tarih aralığı rapor sayfaları arasında ortak ve kalıcı.
 - Migration `0004_keywords_search_terms`.
+- Reklamlar (duyarlı arama reklamı metinleri, onay durumu ve politika konuları, reklam gücü) + günlük reklam metrikleri; dönüşüm işlemi ayarları (birincil/ikincil, dönüşümlere dahil, sayım, varsayılan değer kendi para biriminde, dönüşüm aralığı). Hesap başına senkronizasyon 9 API işlemi.
+- `GET /reports/ads`, `GET /reports/conversion-actions`; Reklamlar ve Dönüşümler sayfaları.
+- Migration `0005_ads_conversion_actions`.
 ### Düzeltildi
 - Kasa (sıkılaştırma): keyring'in zincir arka ucu (ChainerBackend) güvensiz üyeler içerebilirken kabul ediliyordu. Artık zincirin en yüksek öncelikli güvenli üyesi kullanılıyor; yoksa fail-closed. Windows CI'da zincirin seçilme nedeni bir test çiftiydi (keyring tüm alt sınıfları kaydeder); test çifti otomatik seçimden çıkarıldı.
 - Windows: veritabanı yolu URL'de `C%3A` olarak kodlandığında Alembic'in configparser'ı çöküyordu (ilk Windows CI çalışmasında bulundu). URL artık yapılandırmaya yazılmıyor.

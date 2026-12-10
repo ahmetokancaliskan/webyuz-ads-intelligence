@@ -128,3 +128,51 @@ class SearchTermRowOut(BaseModel):
 class SearchTermReportOut(CoverageOut):
     total: int
     search_terms: list[SearchTermRowOut]
+
+
+class AdRowOut(BaseModel):
+    ad_group_id: str
+    ad_id: str
+    type: str | None
+    status: str | None
+    ad_strength: str | None
+    approval_status: str | None
+    review_status: str | None
+    policy_topics: list[str]
+    final_urls: list[str]
+    headlines: list[str]
+    descriptions: list[str]
+    path1: str | None
+    path2: str | None
+    campaign_name: str | None
+    ad_group_name: str | None
+    metrics: MetricsOut
+
+
+class AdReportOut(CoverageOut):
+    ads: list[AdRowOut]
+
+
+class ConversionActionOut(OutModel):
+    conversion_action_id: str
+    name: str
+    status: str
+    type: str | None
+    category: str | None
+    origin: str | None
+    primary_for_goal: bool | None
+    include_in_conversions_metric: bool | None
+    counting_type: str | None
+    default_value_micros: int | None
+    default_currency_code: str | None
+    always_use_default_value: bool | None
+    click_through_lookback_days: int | None
+    view_through_lookback_days: int | None
+
+
+class ConversionActionsOut(BaseModel):
+    account_id: str
+    customer_id: str
+    account_name: str | None
+    last_synced_at: datetime | None
+    conversion_actions: list[ConversionActionOut]

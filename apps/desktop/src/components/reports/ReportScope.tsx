@@ -100,7 +100,7 @@ export function useFormatters(currency: string | null) {
   };
 }
 
-export function ScopeActions({ scope }: { scope: ReportScope }) {
+export function ScopeActions({ scope, showRange = true }: { scope: ReportScope; showRange?: boolean }) {
   const { t } = useTranslation();
   const { syncable, selected, days, setAccountId, setDays, openJob, sync } = scope;
   return (
@@ -112,11 +112,13 @@ export function ScopeActions({ scope }: { scope: ReportScope }) {
           </option>
         ))}
       </Select>
-      <Select aria-label={t("campaigns.range")} value={days} onChange={(e) => setDays(e.target.value as typeof days)} className="w-36">
-        <option value="7">{t("campaigns.last", { n: 7 })}</option>
-        <option value="14">{t("campaigns.last", { n: 14 })}</option>
-        <option value="30">{t("campaigns.last", { n: 30 })}</option>
-      </Select>
+      {showRange ? (
+        <Select aria-label={t("campaigns.range")} value={days} onChange={(e) => setDays(e.target.value as typeof days)} className="w-36">
+          <option value="7">{t("campaigns.last", { n: 7 })}</option>
+          <option value="14">{t("campaigns.last", { n: 14 })}</option>
+          <option value="30">{t("campaigns.last", { n: 30 })}</option>
+        </Select>
+      ) : null}
       <Button variant="primary" disabled={Boolean(openJob) || sync.isPending || !selected} onClick={() => selected && sync.mutate([selected.id])}>
         {openJob || sync.isPending ? <Loader2 className="animate-spin" /> : <RefreshCw />} {t("campaigns.sync")}
       </Button>
