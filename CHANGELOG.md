@@ -14,6 +14,7 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: S
 - Migration `0002_google_discovery` (`last_discovered_at`, `account_access.hidden`).
 - Sidecar `--self-check`: paketlenmiş Google Ads istemcisinin yüklenebildiğini çevrimdışı doğrular; derleme betiği her derlemede çalıştırır.
 ### Düzeltildi
+- Kasa: keyring'in zincir arka ucu (ChainerBackend) güvensiz üyeleri de içerebilirken kabul ediliyordu. Artık zincirin güvenli üyesi (Windows'ta WinVaultKeyring) doğrudan kullanılıyor; güvenli üye yoksa fail-closed.
 - Windows: veritabanı yolu URL'de `C%3A` olarak kodlandığında Alembic'in configparser'ı çöküyordu (ilk Windows CI çalışmasında bulundu). URL artık yapılandırmaya yazılmıyor.
 
 ## [0.1.0] — 2026-12-10 — Phase 0 + Phase 1

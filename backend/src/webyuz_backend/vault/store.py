@@ -57,16 +57,37 @@ def _validate(value: str) -> None:
         raise SecretStoreError("secret exceeds maximum size")
 
 
+def _is_insecure(backend: KeyringBackend) -> bool:
+    module = type(backend).__module__
+    return any(module.startswith(prefix) for prefix in _INSECURE_BACKENDS)
+
+
+def resolve_backend(backend: KeyringBackend) -> KeyringBackend:
+    """Pick one concrete, secure backend.
+
+    keyring may hand out a ``ChainerBackend`` (it does on Windows CI) that tries
+    several backends in turn, possibly including plaintext ones. We never use
+    the chain: we take its highest-priority *secure* member, or fail closed.
+    """
+    from keyring.backends.chainer import ChainerBackend
+
+    if isinstance(backend, ChainerBackend):
+        secure: list[KeyringBackend] = [b for b in backend.backends if not _is_insecure(b)]
+        if not secure:
+            raise SecretStoreUnavailableError("no secure OS credential store in keyring chain")
+        return secure[0]
+    if _is_insecure(backend):
+        raise SecretStoreUnavailableError(
+            f"no secure OS credential store available (backend: {type(backend).__module__})"
+        )
+    return backend
+
+
 class KeyringSecretStore:
     """Production store backed by the OS keyring."""
 
     def __init__(self, backend: KeyringBackend | None = None) -> None:
-        self._backend = backend or keyring.get_keyring()
-        module = type(self._backend).__module__
-        if any(module.startswith(prefix) for prefix in _INSECURE_BACKENDS):
-            raise SecretStoreUnavailableError(
-                f"no secure OS credential store available (backend: {module})"
-            )
+        self._backend = resolve_backend(backend or keyring.get_keyring())
 
     @property
     def backend_name(self) -> str:

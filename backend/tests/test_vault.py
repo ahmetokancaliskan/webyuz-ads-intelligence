@@ -53,3 +53,25 @@ def test_rejects_empty_and_oversized() -> None:
         store.set("svc", "user", "   ")
     with pytest.raises(SecretStoreError):
         store.set("svc", "user", "x" * (MAX_SECRET_BYTES + 1))
+
+
+def _chain(*members: KeyringBackend) -> KeyringBackend:
+    from keyring.backends.chainer import ChainerBackend
+
+    class FakeChain(ChainerBackend):
+        backends = list(members)  # type: ignore[assignment]  # noqa: RUF012
+
+    return FakeChain()
+
+
+def test_chainer_resolves_to_first_secure_member() -> None:
+    secure = DictKeyring()
+    store = KeyringSecretStore(_chain(FailKeyring(), secure))
+    assert store.backend_name.endswith("DictKeyring")
+    store.set("svc", "u", "value-123")
+    assert secure.data[("svc", "u")] == "value-123"
+
+
+def test_chainer_with_only_insecure_members_fails_closed() -> None:
+    with pytest.raises(SecretStoreUnavailableError):
+        KeyringSecretStore(_chain(FailKeyring()))

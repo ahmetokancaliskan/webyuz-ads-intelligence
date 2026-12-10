@@ -14,7 +14,8 @@ pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows Credent
 
 def test_credential_manager_round_trip() -> None:
     store = KeyringSecretStore()
-    assert "Windows" in store.backend_name
+    # Never the chainer: a concrete Credential Manager backend.
+    assert store.backend_name == "keyring.backends.Windows.WinVaultKeyring"
     service = "WebYuzAdsIntelligence-test"
     user = f"pytest:{secrets.token_hex(4)}"
     value = "1//0g" + secrets.token_urlsafe(80)  # refresh-token sized value
