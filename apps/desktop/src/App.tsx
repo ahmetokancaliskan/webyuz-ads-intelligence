@@ -9,8 +9,10 @@ import { MODULES } from "@/lib/modules";
 import { CampaignsPage } from "@/pages/Campaigns";
 import { ClientsPage } from "@/pages/Clients";
 import { GoogleAccountsPage } from "@/pages/GoogleAccounts";
+import { KeywordsPage } from "@/pages/Keywords";
 import { OverviewPage } from "@/pages/Overview";
 import { PlannedPage } from "@/pages/Planned";
+import { SearchTermsPage } from "@/pages/SearchTerms";
 import { SettingsPage } from "@/pages/Settings";
 
 const AVAILABLE: Record<string, React.ComponentType> = {
@@ -18,6 +20,8 @@ const AVAILABLE: Record<string, React.ComponentType> = {
   clients: ClientsPage,
   googleAccounts: GoogleAccountsPage,
   campaigns: CampaignsPage,
+  keywords: KeywordsPage,
+  searchTerms: SearchTermsPage,
   settings: SettingsPage,
 };
 

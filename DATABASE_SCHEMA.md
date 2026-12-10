@@ -54,20 +54,19 @@ erDiagram
 | sync_jobs | P2 | status/kind CHECK, ads_account_id FK CASCADE, connection_id FK SET NULL | Hesap senkronizasyonu ve keşif işleri; `operations_used` 24 saatlik işlem bütçesini besler; açık işler yeniden başlatmada `interrupted` |
 | campaigns | P2 | (ads_account_id, campaign_id) UNIQUE | Son bilinen kampanya özellikleri; bütçe micros |
 | campaign_daily_metrics | P2 | PK (ads_account_id, campaign_id, date) | Günlük metrikler, hesap saat dilimi; para micros (hesap para birimi). Pencere her senkronizasyonda atomik olarak değiştirilir |
+| ad_groups | P2 | (ads_account_id, ad_group_id) UNIQUE; campaign_id, name, status | Son bilinen durum; her senkronizasyonda yenilenir (kaldırılanlar düşer) |
+| keywords | P2 | (ads_account_id, ad_group_id, criterion_id) UNIQUE; text, match_type, status, quality_score | Yalnız pozitif, kaldırılmamış anahtar kelimeler; snapshot |
+| keyword_daily_metrics | P2 | PK (ads_account_id, ad_group_id, criterion_id, date) | Günlük metrikler; pencere atomik olarak değiştirilir. Kaldırılmış kelimenin geçmiş metrikleri korunur |
+| search_term_daily_metrics | P2 | PK (ads_account_id, campaign_id, ad_group_id, search_term(500), date); idx (ads_account_id, date) | Google'ın paylaşmadığı terimler satır olarak tutulmaz; `status` = ekleme durumu |
 | account_access | P1 | (connection_id, ads_account_id, login_customer_id) UNIQUE, `hidden` (P2) | Erişim yolları; MCC üzerinden erişimde login_customer_id dolu. SQLite NULL'ları farklı saydığından doğrudan erişim (NULL) tekilliği servis katmanında sağlanır |
 | sector_profiles | P1 | code PK, name_tr, name_en, version, definition JSON | 19 sektör tohumlandı; tanım içerikleri Phase 3/4 |
 | clients | P1 | name, search_key (Türkçe katlanmış, indeksli), sector_code FK, archived | |
 | client_profiles | P1 | client_id PK/FK, ads_account_id UNIQUE FK, ga4/gtm/gbp kimlikleri, bölgeler JSON, bütçe micros, çalışma saatleri JSON | |
 | tags / client_tags | P1 | name UNIQUE / (client_id, tag_id) PK | |
 | audit_log | P1 | occurred_at idx, action, entity | Uygulama içi yerel işlem kaydı (redakte detay) |
-| campaigns | P2 | ads_account_id, campaign_id, resource_name UNIQUE, status, channel_type, bidding_strategy_type, budget_micros | Snapshot + `last_synced_at` |
-| ad_groups | P2 | campaign FK, ad_group_id, status, type | |
 | ads | P2 | ad_group FK, ad_id, type, approval/policy durumu, final_urls JSON, assets JSON | |
-| keywords | P2 | ad_group FK, criterion_id, text, match_type, negative, quality_info alanları | |
-| search_terms | P2 | ad_group FK, term, term_key (katlanmış), match_type, date | Google'ın paylaşmadığı terimler satır olarak tutulmaz |
 | conversion_actions | P2 | ads_account FK, conversion_action_id, category, primary_for_goal, counting_type, status | |
 | performance_metrics | P2 | (ads_account_id, level, entity_id, date, segment_key) UNIQUE; impressions, clicks, cost_micros, conversions, conversions_value… | Dar/uzun tablo, segment başına satır; tarih indeksli |
-| sync_jobs | P2 | ads_account FK, kind, status, attempts, next_run_at, error_code | |
 | sync_checkpoints | P2 | (ads_account_id, stream) UNIQUE, last_complete_date, cursor | Incremental sync |
 | notifications | P2 | kind, severity, dedup_key, cooldown_until, read_at | Deduplication + cooldown |
 | audit_rules | P3 | rule_id+version UNIQUE, category, enabled, params JSON | Kod modülü ile eşleşir |

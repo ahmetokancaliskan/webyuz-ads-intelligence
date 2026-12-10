@@ -16,6 +16,9 @@ export const qk = {
   syncJobs: ["sync", "jobs"] as const,
   syncUsage: ["sync", "usage"] as const,
   campaignReport: (accountId: string, from: string, to: string) => ["reports", "campaigns", accountId, from, to] as const,
+  keywordReport: (accountId: string, from: string, to: string) => ["reports", "keywords", accountId, from, to] as const,
+  searchTermReport: (accountId: string, from: string, to: string, q: string, limit: number) =>
+    ["reports", "search-terms", accountId, from, to, q, limit] as const,
 };
 
 export const useSystemInfo = () => useQuery({ queryKey: qk.system, queryFn: api.systemInfo, staleTime: 60_000 });

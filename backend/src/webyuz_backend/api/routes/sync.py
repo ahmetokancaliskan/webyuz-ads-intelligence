@@ -8,13 +8,24 @@ from webyuz_backend.api.deps import SessionDep, StateDep
 from webyuz_backend.schemas.sync import (
     CampaignReportOut,
     CampaignRowOut,
+    CoverageOut,
+    KeywordReportOut,
+    KeywordRowOut,
     MetricsOut,
+    SearchTermReportOut,
+    SearchTermRowOut,
     SyncEnqueueOut,
     SyncJobOut,
     SyncRequest,
     SyncUsageOut,
 )
-from webyuz_backend.services.reports import Totals, campaign_report
+from webyuz_backend.services.reports import (
+    Coverage,
+    Totals,
+    campaign_report,
+    keyword_report,
+    search_term_report,
+)
 from webyuz_backend.services.settings import load_settings
 from webyuz_backend.services.sync import SyncService, operations_used_24h
 
@@ -98,5 +109,75 @@ def campaigns_report(
                 metrics=_metrics(row.totals),
             )
             for row in r.rows
+        ],
+    )
+
+
+def _coverage(c: Coverage) -> dict[str, object]:
+    return CoverageOut(
+        account_id=c.account.id,
+        customer_id=c.account.customer_id,
+        account_name=c.account.descriptive_name,
+        currency_code=c.account.currency_code,
+        time_zone=c.account.time_zone,
+        date_from=c.date_from,
+        date_to=c.date_to,
+        synced_from=c.synced_from,
+        synced_to=c.synced_to,
+        coverage_complete=c.complete,
+        last_synced_at=c.account.last_synced_at,
+    ).model_dump()
+
+
+@router.get("/reports/keywords", response_model=KeywordReportOut)
+def keywords_report(
+    session: SessionDep, account_id: str, date_from: date, date_to: date
+) -> KeywordReportOut:
+    cov, rows = keyword_report(session, account_id, date_from, date_to)
+    return KeywordReportOut(
+        **_coverage(cov),
+        keywords=[
+            KeywordRowOut(
+                ad_group_id=r.ad_group_id,
+                criterion_id=r.criterion_id,
+                text=r.keyword.text if r.keyword else None,
+                match_type=r.keyword.match_type if r.keyword else None,
+                status=r.keyword.status if r.keyword else None,
+                quality_score=r.keyword.quality_score if r.keyword else None,
+                campaign_name=r.campaign_name,
+                ad_group_name=r.ad_group_name,
+                metrics=_metrics(r.totals),
+            )
+            for r in rows
+        ],
+    )
+
+
+@router.get("/reports/search-terms", response_model=SearchTermReportOut)
+def search_terms_report(
+    session: SessionDep,
+    account_id: str,
+    date_from: date,
+    date_to: date,
+    q: str | None = Query(None, max_length=200),
+    limit: int = Query(500, ge=1, le=5000),
+) -> SearchTermReportOut:
+    cov, rows, total = search_term_report(
+        session, account_id, date_from, date_to, query=q, limit=limit
+    )
+    return SearchTermReportOut(
+        **_coverage(cov),
+        total=total,
+        search_terms=[
+            SearchTermRowOut(
+                search_term=r.search_term,
+                campaign_id=r.campaign_id,
+                ad_group_id=r.ad_group_id,
+                campaign_name=r.campaign_name,
+                ad_group_name=r.ad_group_name,
+                status=r.status,
+                metrics=_metrics(r.totals),
+            )
+            for r in rows
         ],
     )

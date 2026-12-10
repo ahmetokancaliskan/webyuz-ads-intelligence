@@ -290,6 +290,78 @@ class CampaignDailyMetric(Base):
     all_conversions: Mapped[float] = mapped_column(Float, default=0.0)
 
 
+class AdGroup(Base):
+    __tablename__ = "ad_groups"
+    __table_args__ = (UniqueConstraint("ads_account_id", "ad_group_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE")
+    )
+    ad_group_id: Mapped[str] = mapped_column(String(20))
+    campaign_id: Mapped[str] = mapped_column(String(20))
+    name: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(32))
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Keyword(Base):
+    """Positive, non-removed keywords (latest attributes)."""
+
+    __tablename__ = "keywords"
+    __table_args__ = (UniqueConstraint("ads_account_id", "ad_group_id", "criterion_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE")
+    )
+    ad_group_id: Mapped[str] = mapped_column(String(20))
+    criterion_id: Mapped[str] = mapped_column(String(20))
+    campaign_id: Mapped[str] = mapped_column(String(20))
+    text: Mapped[str] = mapped_column(String(255))
+    match_type: Mapped[str | None] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20))
+    quality_score: Mapped[int | None] = mapped_column()
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class KeywordDailyMetric(Base):
+    __tablename__ = "keyword_daily_metrics"
+
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    ad_group_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    criterion_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    impressions: Mapped[int] = mapped_column(BigInteger, default=0)
+    clicks: Mapped[int] = mapped_column(BigInteger, default=0)
+    cost_micros: Mapped[int] = mapped_column(BigInteger, default=0)
+    conversions: Mapped[float] = mapped_column(Float, default=0.0)
+    conversions_value_micros: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class SearchTermDailyMetric(Base):
+    """Search terms as reported by Google (low-volume terms are withheld by Google)."""
+
+    __tablename__ = "search_term_daily_metrics"
+    __table_args__ = (Index("ix_search_terms_account_date", "ads_account_id", "date"),)
+
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    campaign_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    ad_group_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    search_term: Mapped[str] = mapped_column(String(500), primary_key=True)
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    status: Mapped[str | None] = mapped_column(String(20))
+    impressions: Mapped[int] = mapped_column(BigInteger, default=0)
+    clicks: Mapped[int] = mapped_column(BigInteger, default=0)
+    cost_micros: Mapped[int] = mapped_column(BigInteger, default=0)
+    conversions: Mapped[float] = mapped_column(Float, default=0.0)
+    conversions_value_micros: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
 class AuditLogEntry(Base):
     """Application-level audit trail (local actions). Ads mutations use change_history (Phase 5)."""
 

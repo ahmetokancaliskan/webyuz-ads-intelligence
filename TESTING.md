@@ -7,11 +7,11 @@
 | Backend süreç entegrasyonu | pytest (`-m integration`) | `test_integration_process.py` | Gerçek süreç: stdin token, ready satırı, kimlik doğrulama, production'da docs kapalı, logda token yok, stdin EOF'ta kapanma |
 | Google OAuth + keşif | pytest, sahte Google (httpx MockTransport) + gerçek loopback dinleyici | `test_google.py` | PKCE (RFC 7636 vektörü), tam akış, state sahteciliği, izin reddi, eksik Ads kapsamı (+revoke), refresh token yok, iptal/yenisiyle değiştirme, girdi yansıtmama, kasa yokken ret; token'ın DB/log/yanıtta olmaması; sağlık (invalid_grant, ağ hatası), kaldırma, MCC hiyerarşi keşfi, tekilleştirme, idempotency, kısmi hatada budamama |
 | Google Ads istemcisi | pytest, gerçek google-ads proto tipleri, RPC katmanı taklit | `test_google_ads_client.py` | Hata sınıflandırma, `login_customer_id` yönetimi, alan eşleme, v26 sabitlemesi |
-| Senkronizasyon + rapor | pytest, sahte Ads gateway | `test_sync.py` | Doğru login-customer-id, hesap saat dilimi penceresi, toplamlar/oranlar/önceki dönem, sıfıra bölmeme, kapsam uyarısı, idempotency + geç dönüşüm yeniden okuma, işlem bütçesi (senkronizasyon + keşif), geçici hatada yeniden deneme, izin hatasında denememe, yetki hatası → needs_reauth, çift iş engeli, yarım kalan işler, iş parçacıklı çalışma, aralık doğrulaması |
+| Senkronizasyon + rapor | pytest, sahte Ads gateway | `test_sync.py` | Doğru login-customer-id, hesap saat dilimi penceresi, toplamlar/oranlar/önceki dönem, sıfıra bölmeme, kapsam uyarısı, idempotency + geç dönüşüm yeniden okuma, işlem bütçesi (senkronizasyon + keşif), anahtar kelime/arama terimi senkronizasyonu (kaldırılan kelime, aynı terimin birleştirilmesi, Türkçe arama), geçici hatada yeniden deneme, izin hatasında denememe, yetki hatası → needs_reauth, çift iş engeli, yarım kalan işler, iş parçacıklı çalışma, aralık doğrulaması |
 | Windows kasası | pytest (yalnız Windows) | `test_windows_vault.py` | Gerçek Windows Credential Manager okuma/yazma/silme |
 | Performans tabanı | pytest | `test_performance.py` | 1000 müşteride liste ve arama süresi (regresyon tavanı) |
-| Frontend unit | Vitest + Testing Library | `apps/desktop/src/**/*.test.ts(x)` | Tutar ayrıştırma (TR biçimleri), API istemcisi (token, Zod reddi, hata eşleme, URL kodlama), modül kaydı (18 menü), form payload, planlanan sayfa sayı göstermez |
-| Uçtan uca | Playwright (sistem Chrome) | `apps/desktop/e2e` | Gerçek backend + arayüz: genel bakışta uydurma metrik yok, müşteri oluşturma + aksan duyarsız arama, sunucu doğrulama hatası, komut paleti, Denetim modu kilidi, kimlik bilgisi alanları, yedek + bütünlük |
+| Frontend unit | Vitest + Testing Library | `apps/desktop/src/**/*.test.ts(x)` | Tutar ayrıştırma (TR biçimleri), API istemcisi (token, Zod reddi, hata eşleme, URL kodlama), modül kaydı (18 menü), form payload, planlanan sayfa sayı göstermez, Türkçe arama anahtarı, kampanya/anahtar kelime/arama terimi sayfaları (kapsam uyarısı, filtreler, sunucu tarafı arama) |
+| Uçtan uca | Playwright (sistem Chrome) | `apps/desktop/e2e` | Gerçek backend + arayüz: genel bakışta uydurma metrik yok, müşteri oluşturma + aksan duyarsız arama, sunucu doğrulama hatası, komut paleti, Denetim modu kilidi, kimlik bilgisi alanları, yedek + bütünlük, rapor sayfaları hesap yokken sayı göstermez |
 | Masaüstü kabuğu | cargo test, clippy | `apps/desktop/src-tauri` | Token üretimi, ready satırı ayrıştırma, durum serileştirme |
 | Güvenlik | bandit, pip-audit, pnpm audit, ESLint kuralları | CI | Bilinen açıklar, tehlikeli kalıplar |
 
@@ -45,6 +45,17 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 ### Ölçülen performans (gerçek ölçüm, regresyon tabanı — pazarlama iddiası değildir)
 - 1000 müşteri profili: ilk 100'ün listesi **33,5 ms**, Türkçe katlanmış arama **11,4 ms** (TestClient, aynı süreç, Linux konteyner).
 - Bu değerler düşük/orta seviye Windows donanımı için kanıt değildir; Windows ölçümü Phase 1 kabulünde ve Phase 7'de tekrarlanacaktır.
+
+## Phase 2 ara sonuçları (2026-12-10, anahtar kelime + arama terimi adımı sonrası)
+| Kontrol | Sonuç |
+|---|---|
+| ruff, mypy --strict (65 dosya), bandit | Temiz |
+| pytest | **115 geçti**, 2 atlandı (yalnız Windows) |
+| tsc, ESLint | Temiz |
+| Vitest | **36 geçti** |
+| Playwright e2e | **10/10 geçti** |
+| Vite build | Başarılı (JS 866 KB / gzip 265 KB) |
+| Windows CI (a6f87f8) | Backend testleri (gerçek Credential Manager dahil), sidecar ve Rust testleri geçti |
 
 ## Gerçek API bilgileri olmadan tamamlanamayan testler
 - Google OAuth akışı, hesap keşfi, GAQL raporlama, senkronizasyon (Phase 2) — developer token (≥ Explorer), OAuth istemcisi ve en az bir test hesabı gerekir.

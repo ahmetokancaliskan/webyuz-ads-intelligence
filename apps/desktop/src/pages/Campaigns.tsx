@@ -1,121 +1,31 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
 
-import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/input";
+import { ScopeActions, ScopeGate, ScopeMeta, delta, scopeSubtitle, useFormatters, useReportScope } from "@/components/reports/ReportScope";
 import { Badge, EmptyState, ErrorState, PageHeader, Panel, Skeleton } from "@/components/ui/misc";
-import { toast } from "@/components/ui/toast";
-import { qk, useAdsAccounts } from "@/hooks/queries";
-import { api, ApiError } from "@/lib/api";
+import { qk } from "@/hooks/queries";
+import { api } from "@/lib/api";
 import type { Metrics } from "@/lib/schemas";
-import { formatCustomerId, formatDateTime, formatMicros } from "@/lib/utils";
 
-type Preset = "7" | "14" | "30";
-
-/** Local calendar date (YYYY-MM-DD) n days before today. */
-export function isoDaysAgo(n: number, now = new Date()): string {
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - n);
-  const p = (x: number) => String(x).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
-/** Relative change, or null when the previous value is 0 (a % change from 0 is meaningless). */
-export function delta(cur: number | null, prev: number | null): number | null {
-  if (cur == null || prev == null || prev === 0) return null;
-  return (cur - prev) / prev;
-}
+export { delta, isoDaysAgo } from "@/components/reports/ReportScope";
 
 const statusTone: Record<string, "success" | "warning" | "neutral"> = { ENABLED: "success", PAUSED: "warning" };
 
 export function CampaignsPage() {
-  const { t, i18n } = useTranslation();
-  const locale = i18n.language === "en" ? "en-GB" : "tr-TR";
-  const qc = useQueryClient();
-  const accounts = useAdsAccounts();
-  const syncable = useMemo(() => (accounts.data ?? []).filter((a) => !a.is_manager && a.access.length > 0), [accounts.data]);
-  const [accountId, setAccountId] = useState<string>("");
-  const [preset, setPreset] = useState<Preset>("30");
-  const selected = syncable.find((a) => a.id === accountId) ?? syncable[0];
-  const from = isoDaysAgo(Number(preset) - 1);
-  const to = isoDaysAgo(0);
+  const { t } = useTranslation();
+  const scope = useReportScope();
+  const { selected, from, to } = scope;
 
   const report = useQuery({
     queryKey: qk.campaignReport(selected?.id ?? "", from, to),
     queryFn: () => api.campaignReport(selected?.id ?? "", from, to),
     enabled: Boolean(selected),
   });
-  const usage = useQuery({ queryKey: qk.syncUsage, queryFn: api.syncUsage });
-  const jobs = useQuery({
-    queryKey: qk.syncJobs,
-    queryFn: api.syncJobs,
-    refetchInterval: (q) => (q.state.data?.some((j) => j.status === "queued" || j.status === "running") ? 1500 : false),
-  });
-  const openJob = jobs.data?.find((j) => j.ads_account_id === selected?.id && (j.status === "queued" || j.status === "running"));
-  const lastJob = jobs.data?.find((j) => j.ads_account_id === selected?.id);
-
-  // When a job for this account finishes, reload the report and tell the user how it went.
-  const watching = useRef<string | null>(null);
-  useEffect(() => {
-    if (openJob) watching.current = openJob.id;
-    else if (watching.current && lastJob?.id === watching.current) {
-      watching.current = null;
-      void qc.invalidateQueries({ queryKey: ["reports"] });
-      void qc.invalidateQueries({ queryKey: qk.syncUsage });
-      void qc.invalidateQueries({ queryKey: qk.adsAccounts });
-      if (lastJob.status === "succeeded") toast(t("campaigns.syncDone"), "success");
-      else toast(t("campaigns.syncFailed", { code: lastJob.error_code ?? "?" }), "danger");
-    }
-  }, [openJob, lastJob, qc, t]);
-
-  const sync = useMutation({
-    mutationFn: (ids?: string[]) => api.enqueueSync(ids),
-    onSuccess: (r) => {
-      void qc.invalidateQueries({ queryKey: qk.syncJobs });
-      if (r.queued === 0) toast(r.skipped_open ? t("campaigns.alreadyRunning") : t("campaigns.nothingToSync"), "warning");
-      else if (r.queued > 1) toast(t("campaigns.queuedMany", { n: r.queued }), "neutral");
-    },
-    onError: (e) => toast(e instanceof ApiError ? e.message : t("common.unknownError"), "danger"),
-  });
 
   const r = report.data;
-  const cur = r?.currency_code ?? null;
-  const money = (v: number | null) => formatMicros(v, cur, locale);
-  const num = (v: number | null, digits = 0) => (v == null ? "—" : v.toLocaleString(locale, { maximumFractionDigits: digits }));
-  const pct = (v: number | null) => (v == null ? "—" : (v * 100).toLocaleString(locale, { maximumFractionDigits: 2 }) + " %");
+  const { locale, money, num, pct } = useFormatters(r?.currency_code ?? null);
 
-  if (accounts.isLoading) {
-    return (
-      <>
-        <PageHeader title={t("campaigns.title")} />
-        <div className="px-6">
-          <Skeleton className="h-24 w-full" />
-        </div>
-      </>
-    );
-  }
-  if (!syncable.length) {
-    return (
-      <>
-        <PageHeader title={t("campaigns.title")} subtitle={t("campaigns.subtitle")} />
-        <div className="px-6">
-          <Panel>
-            <EmptyState
-              title={t("campaigns.noAccounts")}
-              body={t("campaigns.noAccountsBody")}
-              action={
-                <Button asChild size="sm" variant="primary">
-                  <Link to="/google-accounts">{t("campaigns.goGoogle")}</Link>
-                </Button>
-              }
-            />
-          </Panel>
-        </div>
-      </>
-    );
-  }
+  if (!scope.ready) return <ScopeGate scope={scope} title={t("campaigns.title")} subtitle={t("campaigns.subtitle")} />;
 
   const kpis: [string, (m: Metrics) => number | null, (v: number | null) => string, boolean][] = [
     [t("overview.metrics.cost"), (m) => m.cost_micros, money, false],
@@ -130,54 +40,9 @@ export function CampaignsPage() {
 
   return (
     <>
-      <PageHeader
-        title={t("campaigns.title")}
-        subtitle={
-          selected
-            ? `${selected.descriptive_name ?? "—"} · ${formatCustomerId(selected.customer_id)}${cur ? ` · ${cur}` : ""}`
-            : t("campaigns.subtitle")
-        }
-        actions={
-          <div className="flex items-center gap-2">
-            <Select aria-label={t("campaigns.account")} value={selected?.id ?? ""} onChange={(e) => setAccountId(e.target.value)} className="w-56">
-              {syncable.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {(a.descriptive_name ?? formatCustomerId(a.customer_id)) + (a.currency_code ? ` (${a.currency_code})` : "")}
-                </option>
-              ))}
-            </Select>
-            <Select aria-label={t("campaigns.range")} value={preset} onChange={(e) => setPreset(e.target.value as Preset)} className="w-36">
-              <option value="7">{t("campaigns.last", { n: 7 })}</option>
-              <option value="14">{t("campaigns.last", { n: 14 })}</option>
-              <option value="30">{t("campaigns.last", { n: 30 })}</option>
-            </Select>
-            <Button variant="primary" disabled={Boolean(openJob) || sync.isPending || !selected} onClick={() => selected && sync.mutate([selected.id])}>
-              {openJob || sync.isPending ? <Loader2 className="animate-spin" /> : <RefreshCw />} {t("campaigns.sync")}
-            </Button>
-            <Button disabled={sync.isPending} onClick={() => sync.mutate(undefined)} title={t("campaigns.syncAllHint")}>
-              {t("campaigns.syncAll")}
-            </Button>
-          </div>
-        }
-      />
+      <PageHeader title={t("campaigns.title")} subtitle={scopeSubtitle(scope, t("campaigns.subtitle"))} actions={<ScopeActions scope={scope} />} />
       <div className="grid gap-4 px-6 pb-8">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-fg-faint">
-          <span>
-            {selected?.last_synced_at ? t("campaigns.lastSync", { at: formatDateTime(selected.last_synced_at, locale) }) : t("campaigns.neverSynced")}
-          </span>
-          {usage.data ? <span>{t("campaigns.usage", { used: usage.data.operations_used_24h, budget: usage.data.daily_budget })}</span> : null}
-          {lastJob?.status === "failed" ? (
-            <span className="text-danger">{t("campaigns.lastJobFailed", { code: lastJob.error_code ?? "?" })}</span>
-          ) : null}
-          <span>{t("campaigns.tzNote", { tz: r?.time_zone ?? selected?.time_zone ?? "—" })}</span>
-        </div>
-
-        {r && !r.coverage_complete ? (
-          <div role="status" className="flex items-center gap-2 rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-xs">
-            <AlertTriangle className="size-3.5 text-warning" />
-            {r.synced_to ? t("campaigns.partialCoverage", { from: r.synced_from, to: r.synced_to }) : t("campaigns.noData")}
-          </div>
-        ) : null}
+        <ScopeMeta scope={scope} coverage={r} />
 
         {report.isError ? (
           <Panel>

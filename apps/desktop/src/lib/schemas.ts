@@ -279,3 +279,52 @@ export const campaignReportSchema = z.object({
   ),
 });
 export type CampaignReport = z.infer<typeof campaignReportSchema>;
+
+const coverageShape = {
+  account_id: z.string(),
+  customer_id: z.string(),
+  account_name: z.string().nullable(),
+  currency_code: z.string().nullable(),
+  time_zone: z.string().nullable(),
+  date_from: z.string(),
+  date_to: z.string(),
+  synced_from: z.string().nullable(),
+  synced_to: z.string().nullable(),
+  coverage_complete: z.boolean(),
+  last_synced_at: z.string().nullable(),
+};
+
+export const keywordReportSchema = z.object({
+  ...coverageShape,
+  keywords: z.array(
+    z.object({
+      ad_group_id: z.string(),
+      criterion_id: z.string(),
+      text: z.string().nullable(),
+      match_type: z.string().nullable(),
+      status: z.string().nullable(),
+      quality_score: z.number().int().nullable(),
+      campaign_name: z.string().nullable(),
+      ad_group_name: z.string().nullable(),
+      metrics: metricsSchema,
+    }),
+  ),
+});
+export type KeywordReport = z.infer<typeof keywordReportSchema>;
+
+export const searchTermReportSchema = z.object({
+  ...coverageShape,
+  total: z.number().int(),
+  search_terms: z.array(
+    z.object({
+      search_term: z.string(),
+      campaign_id: z.string(),
+      ad_group_id: z.string(),
+      campaign_name: z.string().nullable(),
+      ad_group_name: z.string().nullable(),
+      status: z.string().nullable(),
+      metrics: metricsSchema,
+    }),
+  ),
+});
+export type SearchTermReport = z.infer<typeof searchTermReportSchema>;

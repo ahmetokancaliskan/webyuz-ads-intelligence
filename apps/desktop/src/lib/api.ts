@@ -16,6 +16,8 @@ import {
   discoverySchema,
   googleConnectionSchema,
   integritySchema,
+  keywordReportSchema,
+  searchTermReportSchema,
   sectorSchema,
   syncEnqueueSchema,
   syncJobSchema,
@@ -114,4 +116,12 @@ export const api = {
   syncUsage: () => request("GET", "/sync/usage", syncUsageSchema),
   campaignReport: (accountId: string, from: string, to: string) =>
     request("GET", `/reports/campaigns${qs({ account_id: accountId, date_from: from, date_to: to })}`, campaignReportSchema),
+  keywordReport: (accountId: string, from: string, to: string) =>
+    request("GET", `/reports/keywords${qs({ account_id: accountId, date_from: from, date_to: to })}`, keywordReportSchema),
+  searchTermReport: (accountId: string, from: string, to: string, q: string, limit: number) =>
+    request(
+      "GET",
+      `/reports/search-terms${qs({ account_id: accountId, date_from: from, date_to: to, q: q || undefined, limit })}`,
+      searchTermReportSchema,
+    ),
 };

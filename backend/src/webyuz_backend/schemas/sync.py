@@ -83,3 +83,48 @@ class CampaignReportOut(BaseModel):
     totals: MetricsOut
     previous_totals: MetricsOut
     campaigns: list[CampaignRowOut]
+
+
+class CoverageOut(BaseModel):
+    account_id: str
+    customer_id: str
+    account_name: str | None
+    currency_code: str | None
+    time_zone: str | None
+    date_from: date
+    date_to: date
+    synced_from: date | None
+    synced_to: date | None
+    coverage_complete: bool
+    last_synced_at: datetime | None
+
+
+class KeywordRowOut(BaseModel):
+    ad_group_id: str
+    criterion_id: str
+    text: str | None
+    match_type: str | None
+    status: str | None
+    quality_score: int | None
+    campaign_name: str | None
+    ad_group_name: str | None
+    metrics: MetricsOut
+
+
+class KeywordReportOut(CoverageOut):
+    keywords: list[KeywordRowOut]
+
+
+class SearchTermRowOut(BaseModel):
+    search_term: str
+    campaign_id: str
+    ad_group_id: str
+    campaign_name: str | None
+    ad_group_name: str | None
+    status: str | None
+    metrics: MetricsOut
+
+
+class SearchTermReportOut(CoverageOut):
+    total: int
+    search_terms: list[SearchTermRowOut]

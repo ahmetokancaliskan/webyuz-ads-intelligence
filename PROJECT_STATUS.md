@@ -1,6 +1,6 @@
 # Proje durumu
 
-Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 2 (1–4. adımlar tamam)**
+Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 2 (1–5. adımlar tamam, 6. adım sürüyor)**
 
 ## Tamamlanan
 ### Phase 0 — Keşif & Mimari
@@ -28,10 +28,11 @@ Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 2 (1–4. ad
 - İlk Windows CI çalışması bir Windows'a özgü hata buldu (veritabanı yolu + Alembic), düzeltildi.
 
 - Senkronizasyon motoru (işlem bütçesi, yeniden deneme, idempotent pencere) ve kampanya + günlük metrik senkronizasyonu; Kampanyalar sayfası.
-- Windows CI, kasa seçiminde bir zayıflığı görünür kıldı (keyring zincir arka ucu kabul ediliyordu); sıkılaştırıldı ve testi düzeltildi.
+- Windows CI, kasa seçiminde bir zayıflığı görünür kıldı (keyring zincir arka ucu kabul ediliyordu); sıkılaştırıldı ve testi düzeltildi. Windows'ta backend testleri ve gerçek Credential Manager testi artık geçiyor.
+- Reklam grubu, anahtar kelime (Kalite Puanı dahil) ve arama terimi senkronizasyonu; Anahtar Kelimeler ve Arama Terimleri sayfaları. Hesap başına senkronizasyon 6 API işlemi (30 hesap ≈ 180 işlem, Explorer günlük 2.880 sınırının altında).
 
 ## Devam eden
-- Phase 2 adım 6–8: reklam grubu, anahtar kelime, arama terimi, reklam, dönüşüm işlemleri senkronizasyonu; çok hesaplı panel (para birimi ayrımı); otomatik zamanlanmış senkronizasyon.
+- Phase 2 adım 6–8: reklam ve dönüşüm işlemleri senkronizasyonu; çok hesaplı panel (para birimi ayrımı); otomatik zamanlanmış senkronizasyon.
 
 ## Bekleyen (sıradaki)
 - Phase 3: denetim kural motoru.

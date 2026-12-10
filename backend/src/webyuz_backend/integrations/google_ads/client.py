@@ -12,12 +12,17 @@ from typing import Any
 
 from webyuz_backend.integrations.google_ads import API_VERSION
 from webyuz_backend.integrations.google_ads.gateway import (
+    AdGroupRow,
     AdsCredentials,
     AdsError,
     CampaignDayRow,
     CampaignRow,
     ClientNode,
     CustomerInfo,
+    KeywordDayRow,
+    KeywordRow,
+    MetricValues,
+    SearchTermDayRow,
     normalize_customer_id,
 )
 
@@ -50,10 +55,48 @@ CAMPAIGN_METRICS_SELECT = (
 )
 
 
+AD_GROUPS_QUERY = (
+    "SELECT ad_group.id, ad_group.name, ad_group.status, campaign.id "
+    "FROM ad_group WHERE ad_group.status != 'REMOVED'"
+)
+KEYWORDS_QUERY = (
+    "SELECT campaign.id, ad_group.id, ad_group_criterion.criterion_id, "
+    "ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, "
+    "ad_group_criterion.status, ad_group_criterion.quality_info.quality_score "
+    "FROM ad_group_criterion WHERE ad_group_criterion.type = 'KEYWORD' "
+    "AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status != 'REMOVED'"
+)
+KEYWORD_METRICS_SELECT = (
+    "SELECT ad_group.id, ad_group_criterion.criterion_id, segments.date, "
+    "metrics.impressions, metrics.clicks, metrics.cost_micros, "
+    "metrics.conversions, metrics.conversions_value FROM keyword_view"
+)
+SEARCH_TERM_METRICS_SELECT = (
+    "SELECT campaign.id, ad_group.id, search_term_view.search_term, "
+    "search_term_view.status, segments.date, "
+    "metrics.impressions, metrics.clicks, metrics.cost_micros, "
+    "metrics.conversions, metrics.conversions_value FROM search_term_view"
+)
+
+
+def _between(date_from: date, date_to: date) -> str:
+    # Dates come from date objects (isoformat), never from user text.
+    return f" WHERE segments.date BETWEEN '{date_from.isoformat()}' AND '{date_to.isoformat()}'"
+
+
+def _metric_values(m: Any) -> MetricValues:
+    return MetricValues(
+        impressions=int(m.impressions),
+        clicks=int(m.clicks),
+        cost_micros=int(m.cost_micros),
+        conversions=float(m.conversions),
+        conversions_value=float(m.conversions_value),
+    )
+
+
 def campaign_metrics_query(date_from: date, date_to: date) -> str:
     # Dates come from date objects (isoformat), never from user text.
-    where = f" WHERE segments.date BETWEEN '{date_from.isoformat()}' AND '{date_to.isoformat()}'"
-    return CAMPAIGN_METRICS_SELECT + where
+    return CAMPAIGN_METRICS_SELECT + _between(date_from, date_to)
 
 
 def _enum_name(value: Any) -> str | None:
@@ -170,6 +213,65 @@ class GoogleAdsGateway:
                 all_conversions=float(row.metrics.all_conversions),
             )
             for row in rows
+        ]
+
+    def list_ad_groups(self, customer_id: str, login_customer_id: str | None) -> list[AdGroupRow]:
+        return [
+            AdGroupRow(
+                ad_group_id=str(row.ad_group.id),
+                campaign_id=str(row.campaign.id),
+                name=row.ad_group.name,
+                status=_enum_name(row.ad_group.status) or "UNKNOWN",
+            )
+            for row in self._search(customer_id, AD_GROUPS_QUERY, login_customer_id)
+        ]
+
+    def list_keywords(self, customer_id: str, login_customer_id: str | None) -> list[KeywordRow]:
+        out: list[KeywordRow] = []
+        for row in self._search(customer_id, KEYWORDS_QUERY, login_customer_id):
+            c = row.ad_group_criterion
+            qs = int(c.quality_info.quality_score) if c.quality_info.quality_score else None
+            out.append(
+                KeywordRow(
+                    ad_group_id=str(row.ad_group.id),
+                    criterion_id=str(c.criterion_id),
+                    campaign_id=str(row.campaign.id),
+                    text=c.keyword.text,
+                    match_type=_enum_name(c.keyword.match_type),
+                    status=_enum_name(c.status) or "UNKNOWN",
+                    quality_score=qs,
+                )
+            )
+        return out
+
+    def keyword_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[KeywordDayRow]:
+        query = KEYWORD_METRICS_SELECT + _between(date_from, date_to)
+        return [
+            KeywordDayRow(
+                ad_group_id=str(row.ad_group.id),
+                criterion_id=str(row.ad_group_criterion.criterion_id),
+                date=date.fromisoformat(row.segments.date),
+                metrics=_metric_values(row.metrics),
+            )
+            for row in self._search(customer_id, query, login_customer_id)
+        ]
+
+    def search_term_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[SearchTermDayRow]:
+        query = SEARCH_TERM_METRICS_SELECT + _between(date_from, date_to)
+        return [
+            SearchTermDayRow(
+                campaign_id=str(row.campaign.id),
+                ad_group_id=str(row.ad_group.id),
+                search_term=row.search_term_view.search_term,
+                status=_enum_name(row.search_term_view.status),
+                date=date.fromisoformat(row.segments.date),
+                metrics=_metric_values(row.metrics),
+            )
+            for row in self._search(customer_id, query, login_customer_id)
         ]
 
     def _search(self, customer_id: str, query: str, login: str | None) -> Iterable[Any]:

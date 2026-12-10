@@ -12,8 +12,18 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from webyuz_backend.db.models import Campaign, CampaignDailyMetric, GoogleAdsAccount, SyncJob
+from webyuz_backend.db.models import (
+    AdGroup,
+    Campaign,
+    CampaignDailyMetric,
+    GoogleAdsAccount,
+    Keyword,
+    KeywordDailyMetric,
+    SearchTermDailyMetric,
+    SyncJob,
+)
 from webyuz_backend.services.errors import NotFoundError, ServiceError
+from webyuz_backend.text import search_key
 
 MAX_RANGE_DAYS = 366
 
@@ -163,3 +173,173 @@ def campaign_report(
         synced_from=synced_from,
         synced_to=synced_to,
     )
+
+
+# ---------------------------------------------------------------- keywords / terms
+
+
+@dataclass(slots=True)
+class Coverage:
+    account: GoogleAdsAccount
+    date_from: date
+    date_to: date
+    synced_from: date | None
+    synced_to: date | None
+
+    @property
+    def complete(self) -> bool:
+        return (
+            self.synced_from is not None
+            and self.synced_to is not None
+            and self.synced_from <= self.date_from
+            and self.synced_to >= self.date_to
+        )
+
+
+def _coverage(session: Session, account_id: str, date_from: date, date_to: date) -> Coverage:
+    account = session.get(GoogleAdsAccount, account_id)
+    if account is None:
+        raise NotFoundError("Reklam hesabı bulunamadı.", code="account_not_found")
+    if date_to < date_from:
+        raise ServiceError("Bitiş tarihi başlangıçtan önce olamaz.", code="invalid_range")
+    if (date_to - date_from).days + 1 > MAX_RANGE_DAYS:
+        raise ServiceError("Tarih aralığı en fazla 366 gün olabilir.", code="range_too_long")
+    synced_from, synced_to = session.execute(
+        select(func.min(SyncJob.date_from), func.max(SyncJob.date_to)).where(
+            SyncJob.ads_account_id == account.id,
+            SyncJob.kind == "account_sync",
+            SyncJob.status == "succeeded",
+        )
+    ).one()
+    return Coverage(account, date_from, date_to, synced_from, synced_to)
+
+
+@dataclass(slots=True)
+class KeywordPerformance:
+    keyword: Keyword | None
+    ad_group_id: str
+    criterion_id: str
+    ad_group_name: str | None
+    campaign_name: str | None
+    totals: Totals
+
+
+def keyword_report(
+    session: Session, account_id: str, date_from: date, date_to: date
+) -> tuple[Coverage, list[KeywordPerformance]]:
+    cov = _coverage(session, account_id, date_from, date_to)
+    m = KeywordDailyMetric
+    sums = {
+        (g, c): Totals(int(i or 0), int(cl or 0), int(cost or 0), float(cv or 0), int(v or 0))
+        for g, c, i, cl, cost, cv, v in session.execute(
+            select(
+                m.ad_group_id,
+                m.criterion_id,
+                func.sum(m.impressions),
+                func.sum(m.clicks),
+                func.sum(m.cost_micros),
+                func.sum(m.conversions),
+                func.sum(m.conversions_value_micros),
+            )
+            .where(m.ads_account_id == account_id, m.date >= date_from, m.date <= date_to)
+            .group_by(m.ad_group_id, m.criterion_id)
+        ).all()
+    }
+    keywords = {
+        (k.ad_group_id, k.criterion_id): k
+        for k in session.scalars(select(Keyword).where(Keyword.ads_account_id == account_id))
+    }
+    groups, campaigns = _names(session, account_id)
+    rows: list[KeywordPerformance] = []
+    for key in set(keywords) | set(sums):
+        k = keywords.get(key)
+        group = groups.get(key[0])
+        campaign_id = k.campaign_id if k else (group[1] if group else None)
+        rows.append(
+            KeywordPerformance(
+                keyword=k,
+                ad_group_id=key[0],
+                criterion_id=key[1],
+                ad_group_name=group[0] if group else None,
+                campaign_name=campaigns.get(campaign_id) if campaign_id else None,
+                totals=sums.get(key, Totals()),
+            )
+        )
+    rows.sort(key=lambda r: (-r.totals.cost_micros, -r.totals.impressions, r.criterion_id))
+    return cov, rows
+
+
+def _names(session: Session, account_id: str) -> tuple[dict[str, tuple[str, str]], dict[str, str]]:
+    groups = {
+        g.ad_group_id: (g.name, g.campaign_id)
+        for g in session.scalars(select(AdGroup).where(AdGroup.ads_account_id == account_id))
+    }
+    campaigns = {
+        c.campaign_id: c.name
+        for c in session.scalars(select(Campaign).where(Campaign.ads_account_id == account_id))
+    }
+    return groups, campaigns
+
+
+@dataclass(slots=True)
+class SearchTermPerformance:
+    search_term: str
+    campaign_id: str
+    ad_group_id: str
+    campaign_name: str | None
+    ad_group_name: str | None
+    status: str | None
+    totals: Totals
+
+
+MAX_TERMS = 5000
+
+
+def search_term_report(
+    session: Session,
+    account_id: str,
+    date_from: date,
+    date_to: date,
+    *,
+    query: str | None = None,
+    limit: int = 500,
+) -> tuple[Coverage, list[SearchTermPerformance], int]:
+    """Returns (coverage, top rows by cost, total matching row count)."""
+    cov = _coverage(session, account_id, date_from, date_to)
+    m = SearchTermDailyMetric
+    stmt = (
+        select(
+            m.search_term,
+            m.campaign_id,
+            m.ad_group_id,
+            func.max(m.status),
+            func.sum(m.impressions),
+            func.sum(m.clicks),
+            func.sum(m.cost_micros),
+            func.sum(m.conversions),
+            func.sum(m.conversions_value_micros),
+        )
+        .where(m.ads_account_id == account_id, m.date >= date_from, m.date <= date_to)
+        .group_by(m.search_term, m.campaign_id, m.ad_group_id)
+    )
+    groups, campaigns = _names(session, account_id)
+    needle = search_key(query) if query else ""
+    rows: list[SearchTermPerformance] = []
+    for term, cid, gid, status, i, cl, cost, cv, v in session.execute(stmt).all():
+        if needle and needle not in search_key(term):
+            continue
+        rows.append(
+            SearchTermPerformance(
+                search_term=term,
+                campaign_id=cid,
+                ad_group_id=gid,
+                campaign_name=campaigns.get(cid),
+                ad_group_name=groups[gid][0] if gid in groups else None,
+                status=status,
+                totals=Totals(
+                    int(i or 0), int(cl or 0), int(cost or 0), float(cv or 0), int(v or 0)
+                ),
+            )
+        )
+    rows.sort(key=lambda r: (-r.totals.cost_micros, -r.totals.clicks, r.search_term))
+    return cov, rows[: max(1, min(limit, MAX_TERMS))], len(rows)

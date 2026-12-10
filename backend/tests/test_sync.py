@@ -12,7 +12,16 @@ import pytest
 from tests.google_harness import TREE, Harness, configure, connect
 from webyuz_backend.db.base import utcnow
 from webyuz_backend.db.models import CampaignDailyMetric, SyncJob
-from webyuz_backend.integrations.google_ads.gateway import AdsError, CampaignDayRow, CampaignRow
+from webyuz_backend.integrations.google_ads.gateway import (
+    AdGroupRow,
+    AdsError,
+    CampaignDayRow,
+    CampaignRow,
+    KeywordDayRow,
+    KeywordRow,
+    MetricValues,
+    SearchTermDayRow,
+)
 from webyuz_backend.services.sync import SyncWorker
 
 TODAY = datetime.now(ZoneInfo("Europe/Istanbul")).date()
@@ -55,8 +64,43 @@ def sync_tree() -> dict[str, Any]:
             ],
             "3333333333": [day("21", d0, impr=0, clicks=0, cost_tl=0.0, conv=0, value=0.0)],
         },
+        "ad_groups": {
+            "2222222222": [
+                AdGroupRow("101", "11", "İmplant", "ENABLED"),
+                AdGroupRow("102", "12", "Marka", "ENABLED"),
+            ]
+        },
+        "keywords": {
+            "2222222222": [
+                KeywordRow("101", "5001", "11", "diş implantı", "PHRASE", "ENABLED", 7),
+                KeywordRow("101", "5002", "11", "implant fiyatları", "EXACT", "PAUSED", None),
+            ]
+        },
+        "keyword_days": {
+            "2222222222": [
+                KeywordDayRow("101", "5001", d0, mv(800, 40, 200.0, 4, 4000.0)),
+                KeywordDayRow("101", "5001", d1, mv(400, 20, 100.0, 0, 0.0)),
+            ]
+        },
+        "term_days": {
+            "2222222222": [
+                SearchTermDayRow(
+                    "11", "101", "DİŞ İMPLANTI FİYAT", "NONE", d0, mv(300, 20, 90.0, 2, 1500.0)
+                ),
+                SearchTermDayRow(
+                    "11", "101", "DİŞ İMPLANTI FİYAT", "NONE", d1, mv(100, 5, 30.0, 0, 0.0)
+                ),
+                SearchTermDayRow(
+                    "11", "101", "ücretsiz implant", "EXCLUDED", d0, mv(50, 4, 12.0, 0, 0.0)
+                ),
+            ]
+        },
         "fail_queue": {},
     }
+
+
+def mv(impr: int, clicks: int, cost_tl: float, conv: float, value: float) -> MetricValues:
+    return MetricValues(impr, clicks, round(cost_tl * 1_000_000), conv, value)
 
 
 def ready(h: Harness) -> dict[str, str]:
@@ -105,8 +149,9 @@ def test_sync_all_uses_right_login_and_window(h: Harness) -> None:
     j = by_account[ids["2222222222"]]
     assert j["date_to"] == TODAY.isoformat()
     assert j["date_from"] == (TODAY - timedelta(days=29)).isoformat()
-    assert j["operations_used"] == 2
-    assert j["rows_written"] == 2 + 2  # 2 campaigns + 2 day rows in the window
+    assert j["operations_used"] == 6
+    # 2 campaigns + 2 campaign days + 2 ad groups + 2 keywords + 2 keyword days + 3 term rows
+    assert j["rows_written"] == 13
 
     calls = [c for gw in h.gateways for c in gw.calls if c[0] == "campaigns"]
     logins = {c[1]: c[2] for c in calls}
@@ -198,7 +243,7 @@ def test_retryable_errors_are_retried(h: Harness) -> None:
     job = jobs(h)[0]
     assert job["status"] == "succeeded"
     assert job["attempts"] == 2
-    assert job["operations_used"] == 3  # the failed request counts too
+    assert job["operations_used"] == 7  # the failed request counts too
 
 
 def test_permission_error_fails_without_retry(h: Harness) -> None:
@@ -295,3 +340,84 @@ def test_report_validation(h: Harness) -> None:
         ).status_code
         == 404
     )
+
+
+def keyword_report(
+    h: Harness, account_id: str, d1: date, d2: date, path: str = "keywords", **extra: Any
+) -> dict[str, Any]:
+    r = h.client.get(
+        f"/api/v1/reports/{path}",
+        params={
+            "account_id": account_id,
+            "date_from": d1.isoformat(),
+            "date_to": d2.isoformat(),
+            **extra,
+        },
+    )
+    assert r.status_code == 200, r.text
+    body: dict[str, Any] = r.json()
+    return body
+
+
+def test_keyword_report(h: Harness) -> None:
+    ids = ready(h)
+    acc = ids["2222222222"]
+    h.client.post("/api/v1/sync", json={"account_ids": [acc]})
+    rep = keyword_report(h, acc, TODAY - timedelta(days=6), TODAY)
+    assert rep["coverage_complete"] is True
+    first, second = rep["keywords"]
+    assert first["text"] == "diş implantı"
+    assert first["quality_score"] == 7
+    assert first["ad_group_name"] == "İmplant"
+    assert first["campaign_name"] == "Diş Implant Arama"
+    assert first["metrics"]["clicks"] == 60
+    assert first["metrics"]["cost_micros"] == 300_000_000
+    # A keyword without traffic is still listed (zero is real here: it was synced).
+    assert second["text"] == "implant fiyatları"
+    assert second["quality_score"] is None  # Google had too little data
+    assert second["metrics"]["impressions"] == 0
+
+
+def test_search_term_report_aggregates_and_filters(h: Harness) -> None:
+    ids = ready(h)
+    acc = ids["2222222222"]
+    h.client.post("/api/v1/sync", json={"account_ids": [acc]})
+    rep = keyword_report(h, acc, TODAY - timedelta(days=6), TODAY, path="search-terms")
+    assert rep["total"] == 2
+    top = rep["search_terms"][0]
+    assert top["search_term"] == "DİŞ İMPLANTI FİYAT"
+    assert top["metrics"]["clicks"] == 25  # two days summed
+    assert top["metrics"]["conversions"] == 2
+    assert top["campaign_name"] == "Diş Implant Arama"
+    assert rep["search_terms"][1]["status"] == "EXCLUDED"
+    # Turkish-aware, accent-insensitive filter.
+    found = keyword_report(
+        h, acc, TODAY - timedelta(days=6), TODAY, path="search-terms", q="dis implanti"
+    )
+    assert [t["search_term"] for t in found["search_terms"]] == ["DİŞ İMPLANTI FİYAT"]
+    limited = keyword_report(h, acc, TODAY - timedelta(days=6), TODAY, path="search-terms", limit=1)
+    assert limited["total"] == 2
+    assert len(limited["search_terms"]) == 1
+
+
+def test_removed_keywords_disappear_on_resync(h: Harness) -> None:
+    ids = ready(h)
+    acc = ids["2222222222"]
+    h.client.post("/api/v1/sync", json={"account_ids": [acc]})
+    h.tree["keywords"]["2222222222"] = h.tree["keywords"]["2222222222"][:1]
+    h.client.post("/api/v1/sync", json={"account_ids": [acc]})
+    rep = keyword_report(h, acc, TODAY - timedelta(days=6), TODAY)
+    assert [k["text"] for k in rep["keywords"]] == ["diş implantı"]
+
+
+def test_duplicate_term_rows_from_google_are_merged(h: Harness) -> None:
+    ids = ready(h)
+    acc = ids["2222222222"]
+    dup = SearchTermDayRow(
+        "11", "101", "ücretsiz implant", "EXCLUDED", TODAY, mv(10, 1, 1.0, 0, 0.0)
+    )
+    h.tree["term_days"]["2222222222"].append(dup)
+    h.client.post("/api/v1/sync", json={"account_ids": [acc]})
+    assert jobs(h)[0]["status"] == "succeeded"
+    rep = keyword_report(h, acc, TODAY, TODAY, path="search-terms", q="ücretsiz")
+    assert rep["search_terms"][0]["metrics"]["impressions"] == 60

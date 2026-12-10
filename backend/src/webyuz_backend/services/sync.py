@@ -25,13 +25,25 @@ from sqlalchemy.orm import Session
 from webyuz_backend.db.base import utcnow
 from webyuz_backend.db.models import (
     AccountAccess,
+    AdGroup,
     Campaign,
     CampaignDailyMetric,
     GoogleAdsAccount,
     GoogleConnection,
+    Keyword,
+    KeywordDailyMetric,
+    SearchTermDailyMetric,
     SyncJob,
 )
-from webyuz_backend.integrations.google_ads.gateway import AdsCredentials, AdsError, AdsGateway
+from webyuz_backend.integrations.google_ads.gateway import (
+    AdGroupRow,
+    AdsCredentials,
+    AdsError,
+    AdsGateway,
+    KeywordDayRow,
+    KeywordRow,
+    SearchTermDayRow,
+)
 from webyuz_backend.integrations.google_auth.runtime import GoogleRuntime
 from webyuz_backend.logging_setup import get_logger
 from webyuz_backend.repositories.audit import AuditLogRepository
@@ -45,7 +57,8 @@ from webyuz_backend.vault.store import SecretStore
 log = get_logger("webyuz.sync")
 
 CONVERSION_LAG_DAYS = 3
-OPS_PER_ACCOUNT_SYNC = 2  # campaigns + daily metrics
+# campaigns, campaign metrics, ad groups, keywords, keyword metrics, search terms
+OPS_PER_ACCOUNT_SYNC = 6
 MAX_ATTEMPTS = 3
 OPEN_STATUSES = ("queued", "running")
 
@@ -292,10 +305,13 @@ class SyncWorker:
         for attempt in range(1, MAX_ATTEMPTS + 1):
             job.attempts = attempt
             try:
-                campaigns = gateway.list_campaigns(account.customer_id, login)
-                days = gateway.campaign_daily_metrics(
-                    account.customer_id, login, job.date_from, job.date_to
-                )
+                cust, d1, d2 = account.customer_id, job.date_from, job.date_to
+                campaigns = gateway.list_campaigns(cust, login)
+                days = gateway.campaign_daily_metrics(cust, login, d1, d2)
+                ad_groups = gateway.list_ad_groups(cust, login)
+                keywords = gateway.list_keywords(cust, login)
+                keyword_days = gateway.keyword_daily_metrics(cust, login, d1, d2)
+                term_days = gateway.search_term_daily_metrics(cust, login, d1, d2)
                 error = None
                 break
             except AdsError as exc:
@@ -346,22 +362,133 @@ class SyncWorker:
                     clicks=d.clicks,
                     cost_micros=d.cost_micros,
                     conversions=d.conversions,
-                    conversions_value_micros=round(d.conversions_value * 1_000_000),
+                    conversions_value_micros=_micros(d.conversions_value),
                     all_conversions=d.all_conversions,
                 )
             )
+        _replace_entities(session, account.id, ad_groups, keywords, now)
+        _replace_window(session, account.id, job.date_from, job.date_to, keyword_days, term_days)
         account.last_synced_at = utcnow()
         job.status, job.finished_at = "succeeded", utcnow()
-        job.rows_written = len(campaigns) + len(days)
+        job.rows_written = (
+            len(campaigns)
+            + len(days)
+            + len(ad_groups)
+            + len(keywords)
+            + len(keyword_days)
+            + len(term_days)
+        )
         session.commit()
         log.info(
             "sync.job_succeeded",
             job_id=job.id,
             campaigns=len(campaigns),
             days=len(days),
+            keywords=len(keywords),
+            search_term_rows=len(term_days),
             ops=job.operations_used,
         )
         return None
+
+
+def _micros(value: float) -> int:
+    return round(value * 1_000_000)
+
+
+def _replace_entities(
+    session: Session,
+    account_id: str,
+    ad_groups: list[AdGroupRow],
+    keywords: list[KeywordRow],
+    now: datetime,
+) -> None:
+    """Ad groups and keywords are snapshots: rows not returned any more are gone."""
+    session.execute(delete(AdGroup).where(AdGroup.ads_account_id == account_id))
+    session.execute(delete(Keyword).where(Keyword.ads_account_id == account_id))
+    for g in ad_groups:
+        session.add(
+            AdGroup(
+                ads_account_id=account_id,
+                ad_group_id=g.ad_group_id,
+                campaign_id=g.campaign_id,
+                name=g.name,
+                status=g.status,
+                synced_at=now,
+            )
+        )
+    for k in keywords:
+        session.add(
+            Keyword(
+                ads_account_id=account_id,
+                ad_group_id=k.ad_group_id,
+                criterion_id=k.criterion_id,
+                campaign_id=k.campaign_id,
+                text=k.text,
+                match_type=k.match_type,
+                status=k.status,
+                quality_score=k.quality_score,
+                synced_at=now,
+            )
+        )
+
+
+def _replace_window(
+    session: Session,
+    account_id: str,
+    d1: date,
+    d2: date,
+    keyword_days: list[KeywordDayRow],
+    term_days: list[SearchTermDayRow],
+) -> None:
+    for model in (KeywordDailyMetric, SearchTermDailyMetric):
+        session.execute(
+            delete(model).where(
+                model.ads_account_id == account_id, model.date >= d1, model.date <= d2
+            )
+        )
+    for kd in keyword_days:
+        m = kd.metrics
+        session.add(
+            KeywordDailyMetric(
+                ads_account_id=account_id,
+                ad_group_id=kd.ad_group_id,
+                criterion_id=kd.criterion_id,
+                date=kd.date,
+                impressions=m.impressions,
+                clicks=m.clicks,
+                cost_micros=m.cost_micros,
+                conversions=m.conversions,
+                conversions_value_micros=_micros(m.conversions_value),
+            )
+        )
+    # Google may return the same term twice for one day/ad group (e.g. different
+    # match sources); sum them so the primary key holds.
+    merged: dict[tuple[str, str, str, date], SearchTermDailyMetric] = {}
+    for td in term_days:
+        key = (td.campaign_id, td.ad_group_id, td.search_term[:500], td.date)
+        row = merged.get(key)
+        m = td.metrics
+        if row is None:
+            merged[key] = SearchTermDailyMetric(
+                ads_account_id=account_id,
+                campaign_id=td.campaign_id,
+                ad_group_id=td.ad_group_id,
+                search_term=td.search_term[:500],
+                date=td.date,
+                status=td.status,
+                impressions=m.impressions,
+                clicks=m.clicks,
+                cost_micros=m.cost_micros,
+                conversions=m.conversions,
+                conversions_value_micros=_micros(m.conversions_value),
+            )
+        else:
+            row.impressions += m.impressions
+            row.clicks += m.clicks
+            row.cost_micros += m.cost_micros
+            row.conversions += m.conversions
+            row.conversions_value_micros += _micros(m.conversions_value)
+    session.add_all(merged.values())
 
 
 def record_discovery_job(

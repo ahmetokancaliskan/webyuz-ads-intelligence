@@ -47,9 +47,9 @@ test("command palette navigates and planned modules state their phase", async ({
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Genel Bakış" })).toBeVisible();
   await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Bir sayfa veya komut arayın…").fill("Arama Terimleri");
+  await page.getByPlaceholder("Bir sayfa veya komut arayın…").fill("Dönüşümler");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Arama Terimleri henüz kullanılamıyor")).toBeVisible();
+  await expect(page.getByText("Dönüşümler henüz kullanılamıyor")).toBeVisible();
   await expect(page.getByText(/Phase 2/).first()).toBeVisible();
 });
 
@@ -113,3 +113,12 @@ test("campaigns page needs a synced account and shows no figures without one", a
   await expect(page.getByRole("link", { name: "Google Hesapları'na git" })).toBeVisible();
   await expect(page.locator("main")).not.toContainText("₺");
 });
+
+for (const path of ["keywords", "search-terms"]) {
+  test(`${path} page needs a synced account and shows no figures without one`, async ({ page }) => {
+    await page.goto(`/#/${path}`);
+    await expect(page.getByText("Senkronize edilebilecek reklam hesabı yok")).toBeVisible();
+    await expect(page.locator("main")).not.toContainText("₺");
+    await expect(page.locator("main")).not.toContainText("henüz kullanılamıyor");
+  });
+}

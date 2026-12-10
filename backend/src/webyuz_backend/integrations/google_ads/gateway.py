@@ -62,6 +62,52 @@ class CampaignDayRow:
     all_conversions: float
 
 
+@dataclass(frozen=True, slots=True)
+class MetricValues:
+    impressions: int
+    clicks: int
+    cost_micros: int
+    conversions: float
+    conversions_value: float  # account currency units, as the API returns it
+
+
+@dataclass(frozen=True, slots=True)
+class AdGroupRow:
+    ad_group_id: str
+    campaign_id: str
+    name: str
+    status: str
+
+
+@dataclass(frozen=True, slots=True)
+class KeywordRow:
+    ad_group_id: str
+    criterion_id: str
+    campaign_id: str
+    text: str
+    match_type: str | None
+    status: str
+    quality_score: int | None  # None when Google has too little data
+
+
+@dataclass(frozen=True, slots=True)
+class KeywordDayRow:
+    ad_group_id: str
+    criterion_id: str
+    date: date
+    metrics: MetricValues
+
+
+@dataclass(frozen=True, slots=True)
+class SearchTermDayRow:
+    campaign_id: str
+    ad_group_id: str
+    search_term: str
+    status: str | None  # ADDED / EXCLUDED / ADDED_EXCLUDED / NONE
+    date: date
+    metrics: MetricValues
+
+
 class AdsError(Exception):
     """Classified Google Ads / transport failure. ``code`` is safe to store and show."""
 
@@ -89,6 +135,22 @@ class AdsGateway(Protocol):
     def campaign_daily_metrics(
         self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
     ) -> list[CampaignDayRow]: ...
+
+    def list_ad_groups(
+        self, customer_id: str, login_customer_id: str | None
+    ) -> list[AdGroupRow]: ...
+
+    def list_keywords(
+        self, customer_id: str, login_customer_id: str | None
+    ) -> list[KeywordRow]: ...
+
+    def keyword_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[KeywordDayRow]: ...
+
+    def search_term_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[SearchTermDayRow]: ...
 
 
 def normalize_customer_id(value: str) -> str:

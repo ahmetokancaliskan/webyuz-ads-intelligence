@@ -26,12 +26,16 @@ from tests.conftest import TOKEN
 from webyuz_backend.app import bootstrap_database, create_app
 from webyuz_backend.config import Settings
 from webyuz_backend.integrations.google_ads.gateway import (
+    AdGroupRow,
     AdsCredentials,
     AdsError,
     CampaignDayRow,
     CampaignRow,
     ClientNode,
     CustomerInfo,
+    KeywordDayRow,
+    KeywordRow,
+    SearchTermDayRow,
 )
 from webyuz_backend.integrations.google_auth.oauth import ADWORDS_SCOPE, OAuthEndpoints
 from webyuz_backend.integrations.google_auth.pkce import challenge_s256
@@ -153,6 +157,30 @@ class FakeGateway:
         self._maybe_fail("campaigns")
         rows: list[CampaignRow] = self.tree.get("campaigns", {}).get(customer_id, [])
         return rows
+
+    def list_ad_groups(self, customer_id: str, login_customer_id: str | None) -> list[AdGroupRow]:
+        self._ops += 1
+        rows: list[AdGroupRow] = self.tree.get("ad_groups", {}).get(customer_id, [])
+        return rows
+
+    def list_keywords(self, customer_id: str, login_customer_id: str | None) -> list[KeywordRow]:
+        self._ops += 1
+        rows: list[KeywordRow] = self.tree.get("keywords", {}).get(customer_id, [])
+        return rows
+
+    def keyword_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[KeywordDayRow]:
+        self._ops += 1
+        rows: list[KeywordDayRow] = self.tree.get("keyword_days", {}).get(customer_id, [])
+        return [r for r in rows if date_from <= r.date <= date_to]
+
+    def search_term_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[SearchTermDayRow]:
+        self._ops += 1
+        rows: list[SearchTermDayRow] = self.tree.get("term_days", {}).get(customer_id, [])
+        return [r for r in rows if date_from <= r.date <= date_to]
 
     def campaign_daily_metrics(
         self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date

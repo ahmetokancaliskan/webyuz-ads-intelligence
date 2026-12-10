@@ -18,6 +18,10 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: S
 - Kampanya raporu API'si: tarih aralığı, önceki dönem, toplamlardan oranlar (sıfıra bölme yerine boş), senkronize kapsam göstergesi.
 - Kampanyalar sayfası (hesap ve aralık seçimi, özet + önceki dönem değişimi, kampanya tablosu, senkronizasyon durumu, API işlemi sayacı); Ayarlar'da işlem bütçesi ve geçmiş gün sayısı.
 - Migration `0003_sync_campaigns`.
+- Reklam grupları, anahtar kelimeler (eşleme türü, durum, Kalite Puanı) ve günlük anahtar kelime metrikleri; arama terimleri günlük metrikleri (ekleme durumu ile). Hesap başına senkronizasyon artık 6 API işlemi.
+- `GET /reports/keywords` ve `GET /reports/search-terms` (Türkçe karakter duyarsız arama, maliyete göre ilk N, toplam sonuç sayısı).
+- Anahtar Kelimeler sayfası (metin, durum ve "harcayıp dönüşüm getirmeyen" filtresi) ve Arama Terimleri sayfası (sunucu tarafı arama); hesap ve tarih aralığı rapor sayfaları arasında ortak ve kalıcı.
+- Migration `0004_keywords_search_terms`.
 ### Düzeltildi
 - Kasa (sıkılaştırma): keyring'in zincir arka ucu (ChainerBackend) güvensiz üyeler içerebilirken kabul ediliyordu. Artık zincirin en yüksek öncelikli güvenli üyesi kullanılıyor; yoksa fail-closed. Windows CI'da zincirin seçilme nedeni bir test çiftiydi (keyring tüm alt sınıfları kaydeder); test çifti otomatik seçimden çıkarıldı.
 - Windows: veritabanı yolu URL'de `C%3A` olarak kodlandığında Alembic'in configparser'ı çöküyordu (ilk Windows CI çalışmasında bulundu). URL artık yapılandırmaya yazılmıyor.
