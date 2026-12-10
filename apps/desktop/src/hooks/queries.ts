@@ -17,6 +17,7 @@ export const qk = {
   syncUsage: ["sync", "usage"] as const,
   campaignReport: (accountId: string, from: string, to: string) => ["reports", "campaigns", accountId, from, to] as const,
   notifications: ["notifications"] as const,
+  auditLatest: (accountId: string) => ["audit", "latest", accountId] as const,
   accountsOverview: (from: string, to: string) => ["reports", "accounts", from, to] as const,
   adReport: (accountId: string, from: string, to: string) => ["reports", "ads", accountId, from, to] as const,
   conversionActions: (accountId: string) => ["reports", "conversion-actions", accountId] as const,

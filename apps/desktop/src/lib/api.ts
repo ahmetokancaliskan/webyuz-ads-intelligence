@@ -11,6 +11,7 @@ import {
   authStartSchema,
   appSettingsSchema,
   auditEntrySchema,
+  auditRunSchema,
   backupSchema,
   clientListSchema,
   clientSchema,
@@ -30,6 +31,7 @@ import {
   tagSchema,
   type AppSettings,
   type CredentialKind,
+  type FindingStatus,
 } from "./schemas";
 
 export class ApiError extends Error {
@@ -131,6 +133,10 @@ export const api = {
     request("GET", `/reports/ads${qs({ account_id: accountId, date_from: from, date_to: to })}`, adReportSchema),
   conversionActions: (accountId: string) =>
     request("GET", `/reports/conversion-actions${qs({ account_id: accountId })}`, conversionActionsSchema),
+  latestAudit: (accountId: string) => request("GET", `/audit/latest${qs({ account_id: accountId })}`, auditRunSchema.nullable()),
+  runAudit: (accountId: string) => request("POST", "/audit/run", auditRunSchema, { account_id: accountId }),
+  setFindingState: (accountId: string, fingerprint: string, status: FindingStatus | null, snoozeDays?: number) =>
+    request("PUT", "/audit/findings/state", null, { account_id: accountId, fingerprint, status, snooze_days: snoozeDays ?? null }),
   searchTermReport: (accountId: string, from: string, to: string, q: string, limit: number) =>
     request(
       "GET",

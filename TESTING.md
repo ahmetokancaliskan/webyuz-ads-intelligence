@@ -50,6 +50,9 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 | Kontrol | Sonuç |
 |---|---|
 | ruff, ruff format, mypy --strict (86 dosya), bandit | Temiz |
+| tsc, ESLint, pnpm audit | Temiz |
+| Vitest | **48 geçti** (`AuditCenter.test`: kanıt biçimleme, filtre, çalıştırma, yetersiz veri, karar kaydı) |
+| Playwright e2e | **14/14 geçti** (denetim sayfası hesap yokken sayı göstermez) |
 | pytest | **134 geçti**, 2 atlandı (yalnız Windows); `test_audit.py`: sözlük, puanlama, kural kaydı, tam denetim, dönüşüm getiren terim koruması, kararların korunması, verisiz denetim reddi, harcama sıçraması |
 
 ## Phase 2 ara sonuçları (2026-12-10, 6. adım sonrası)

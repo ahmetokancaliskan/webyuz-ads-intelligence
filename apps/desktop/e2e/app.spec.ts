@@ -47,10 +47,10 @@ test("command palette navigates and planned modules state their phase", async ({
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Genel Bakış" })).toBeVisible();
   await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Bir sayfa veya komut arayın…").fill("Denetim Merkezi");
+  await page.getByPlaceholder("Bir sayfa veya komut arayın…").fill("Yapay Zekâ Asistanı");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Denetim Merkezi henüz kullanılamıyor")).toBeVisible();
-  await expect(page.getByText(/Phase 3/).first()).toBeVisible();
+  await expect(page.getByText("Yapay Zekâ Asistanı henüz kullanılamıyor")).toBeVisible();
+  await expect(page.getByText(/Phase 4/).first()).toBeVisible();
 });
 
 test("settings: audit mode is enforced, credentials are write-only", async ({ page }) => {
@@ -116,7 +116,7 @@ test("campaigns page needs a synced account and shows no figures without one", a
   await expect(page.locator("main")).not.toContainText("₺");
 });
 
-for (const path of ["keywords", "search-terms", "ads", "conversions"]) {
+for (const path of ["keywords", "search-terms", "ads", "conversions", "audit"]) {
   test(`${path} page needs a synced account and shows no figures without one`, async ({ page }) => {
     await page.goto(`/#/${path}`);
     await expect(page.getByText("Senkronize edilebilecek reklam hesabı yok")).toBeVisible();

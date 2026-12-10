@@ -8,6 +8,7 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: S
 - İlk 35 kural: anahtar kelime (6), arama terimleri (7, Türkçe iş ilanı/ücretsiz/bilgi sözlüğü), kampanya (2), reklam (8), dönüşüm ölçümü (5), bütçe (7).
 - `POST /audit/run`, `GET /audit/latest`, `PUT /audit/findings/state` (kabul / ret / süreli erteleme, çalıştırmalar arasında korunur).
 - Migration `0007_audit_engine` (`audit_runs`, `audit_findings`, `finding_states`).
+- Denetim Merkezi sayfası: sağlık puanı (veya "yetersiz veri"), kategori puanları, şiddete göre sıralı bulgular, kanıttan üretilen açıklama ve öneri, "tahmini" etiketli etki, kabul / ret / 30 gün erteleme ve geri alma, durum ve kategori filtresi, atlanan kurallar, senkronizasyondan eski denetim uyarısı.
 
 ## [Phase 2] — Veri senkronizasyonu
 ### Eklendi

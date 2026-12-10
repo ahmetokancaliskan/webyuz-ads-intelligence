@@ -430,3 +430,43 @@ export const notificationsSchema = z.object({
   ),
 });
 export type Notifications = z.infer<typeof notificationsSchema>;
+
+export const severitySchema = z.enum(["critical", "high", "medium", "low", "info"]);
+export type Severity = z.infer<typeof severitySchema>;
+export const findingStatusSchema = z.enum(["accepted", "rejected", "snoozed"]);
+export type FindingStatus = z.infer<typeof findingStatusSchema>;
+
+export const auditFindingSchema = z.object({
+  fingerprint: z.string(),
+  rule_id: z.string(),
+  rule_version: z.number().int(),
+  category: z.string(),
+  severity: severitySchema,
+  confidence: z.number(),
+  entity_type: z.string(),
+  entity_id: z.string(),
+  entity_label: z.string(),
+  evidence: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
+  impact_low_micros: z.number().int().nullable(),
+  impact_high_micros: z.number().int().nullable(),
+  state: findingStatusSchema.nullable(),
+  snooze_until: z.string().nullable(),
+});
+export type AuditFinding = z.infer<typeof auditFindingSchema>;
+
+export const auditRunSchema = z.object({
+  id: z.string(),
+  account_id: z.string(),
+  currency_code: z.string().nullable(),
+  started_at: z.string(),
+  date_from: z.string(),
+  date_to: z.string(),
+  rule_set_version: z.string(),
+  health_score: z.number().int().nullable(),
+  coverage: z.number(),
+  category_scores: z.record(z.string(), z.number().int().nullable()),
+  skipped_rules: z.array(z.object({ rule_id: z.string(), reason: z.string() })),
+  rules_run: z.number().int(),
+  findings: z.array(auditFindingSchema),
+});
+export type AuditRun = z.infer<typeof auditRunSchema>;
