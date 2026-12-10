@@ -31,8 +31,10 @@ Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 2 (1–6. ad
 - Reklam grubu, anahtar kelime (Kalite Puanı dahil) ve arama terimi senkronizasyonu; Anahtar Kelimeler ve Arama Terimleri sayfaları.
 - Reklam (metin, onay/politika, reklam gücü) ve dönüşüm işlemi ayarları senkronizasyonu; Reklamlar ve Dönüşümler sayfaları. Hesap başına senkronizasyon 9 API işlemi (30 hesap ≈ 270 işlem; Explorer günlük sınırı 2.880).
 
+- Çok hesaplı panel (para birimleri ayrı, önceki dönem karşılaştırmalı) ve otomatik senkronizasyon (varsayılan kapalı, bütçe içinde).
+
 ## Devam eden (Phase 2 kalan)
-- Adım 7: çok hesaplı panel (para birimleri ayrı), otomatik zamanlanmış senkronizasyon, bildirim altyapısı.
+- Adım 7: bildirim altyapısı (yeniden yetki gerekli, senkronizasyon hatası, bütçe sınırı). Ardından Phase 2 raporu.
 
 ## Bekleyen (sıradaki)
 - Phase 3: denetim kural motoru.

@@ -7,7 +7,7 @@
 | Backend süreç entegrasyonu | pytest (`-m integration`) | `test_integration_process.py` | Gerçek süreç: stdin token, ready satırı, kimlik doğrulama, production'da docs kapalı, logda token yok, stdin EOF'ta kapanma |
 | Google OAuth + keşif | pytest, sahte Google (httpx MockTransport) + gerçek loopback dinleyici | `test_google.py` | PKCE (RFC 7636 vektörü), tam akış, state sahteciliği, izin reddi, eksik Ads kapsamı (+revoke), refresh token yok, iptal/yenisiyle değiştirme, girdi yansıtmama, kasa yokken ret; token'ın DB/log/yanıtta olmaması; sağlık (invalid_grant, ağ hatası), kaldırma, MCC hiyerarşi keşfi, tekilleştirme, idempotency, kısmi hatada budamama |
 | Google Ads istemcisi | pytest, gerçek google-ads proto tipleri, RPC katmanı taklit | `test_google_ads_client.py` | Hata sınıflandırma, `login_customer_id` yönetimi, alan eşleme (RSA metinleri, politika konuları, isteğe bağlı alanlarda ayarlanmamış/false ayrımı), v26 sabitlemesi |
-| Senkronizasyon + rapor | pytest, sahte Ads gateway | `test_sync.py` | Doğru login-customer-id, hesap saat dilimi penceresi, toplamlar/oranlar/önceki dönem, sıfıra bölmeme, kapsam uyarısı, idempotency + geç dönüşüm yeniden okuma, işlem bütçesi (senkronizasyon + keşif), anahtar kelime/arama terimi senkronizasyonu (kaldırılan kelime, aynı terimin birleştirilmesi, Türkçe arama), reklam raporu (politika, metin, kaldırılan reklamın metrikleri), dönüşüm işlemleri (birincil önce, varsayılan değer para birimi), geçici hatada yeniden deneme, izin hatasında denememe, yetki hatası → needs_reauth, çift iş engeli, yarım kalan işler, iş parçacıklı çalışma, aralık doğrulaması |
+| Senkronizasyon + rapor | pytest, sahte Ads gateway | `test_sync.py` | Doğru login-customer-id, hesap saat dilimi penceresi, toplamlar/oranlar/önceki dönem, sıfıra bölmeme, kapsam uyarısı, idempotency + geç dönüşüm yeniden okuma, işlem bütçesi (senkronizasyon + keşif), anahtar kelime/arama terimi senkronizasyonu (kaldırılan kelime, aynı terimin birleştirilmesi, Türkçe arama), reklam raporu (politika, metin, kaldırılan reklamın metrikleri), dönüşüm işlemleri (birincil önce, varsayılan değer para birimi), çok hesaplı özet (para birimleri ayrı), otomatik senkronizasyon (varsayılan kapalı, aralık, başarısızı tekrarlamama, bütçe sınırı), geçici hatada yeniden deneme, izin hatasında denememe, yetki hatası → needs_reauth, çift iş engeli, yarım kalan işler, iş parçacıklı çalışma, aralık doğrulaması |
 | Windows kasası | pytest (yalnız Windows) | `test_windows_vault.py` | Gerçek Windows Credential Manager okuma/yazma/silme |
 | Performans tabanı | pytest | `test_performance.py` | 1000 müşteride liste ve arama süresi (regresyon tavanı) |
 | Frontend unit | Vitest + Testing Library | `apps/desktop/src/**/*.test.ts(x)` | Tutar ayrıştırma (TR biçimleri), API istemcisi (token, Zod reddi, hata eşleme, URL kodlama), modül kaydı (18 menü), form payload, planlanan sayfa sayı göstermez, Türkçe arama anahtarı, kampanya/anahtar kelime/arama terimi/reklam/dönüşüm sayfaları (kapsam uyarısı, filtreler, sunucu tarafı arama, para birimi) |
@@ -49,12 +49,12 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 ## Phase 2 ara sonuçları (2026-12-10, 6. adım sonrası)
 | Kontrol | Sonuç |
 |---|---|
-| ruff, mypy --strict (66 dosya), bandit, pip-audit, pnpm audit | Temiz |
-| pytest | **120 geçti**, 2 atlandı (yalnız Windows) |
+| ruff, mypy --strict (67 dosya), bandit, pip-audit, pnpm audit | Temiz |
+| pytest | **124 geçti**, 2 atlandı (yalnız Windows) |
 | tsc, ESLint | Temiz |
-| Vitest | **40 geçti** |
+| Vitest | **42 geçti** |
 | Playwright e2e | **12/12 geçti** |
-| Vite build | Başarılı (JS 883 KB / gzip 269 KB) |
+| Vite build | Başarılı (JS 891 KB / gzip 270 KB) |
 | Windows CI (a6f87f8) | Backend testleri (gerçek Credential Manager dahil), sidecar ve Rust testleri geçti |
 
 ## Gerçek API bilgileri olmadan tamamlanamayan testler

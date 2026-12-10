@@ -107,7 +107,7 @@ def main(argv: list[str] | None = None) -> None:
 
     from webyuz_backend.app import create_app
 
-    app = create_app(settings, token=token, port=port)
+    app = create_app(settings, token=token, port=port, start_scheduler=True)
     config = uvicorn.Config(
         app,
         log_config=None,
@@ -124,6 +124,7 @@ def main(argv: list[str] | None = None) -> None:
     print(json.dumps({"event": "ready", "port": port, "version": __version__}), flush=True)
     log.info("backend.started", port=port, env=env.value, version=__version__)
     server.run(sockets=[sock])
+    app.state.webyuz.scheduler.stop()
     app.state.webyuz.sync.shutdown()
     log.info("backend.stopped")
     # A sync request in flight must not keep the process alive after the shell

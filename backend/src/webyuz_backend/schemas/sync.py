@@ -176,3 +176,34 @@ class ConversionActionsOut(BaseModel):
     account_name: str | None
     last_synced_at: datetime | None
     conversion_actions: list[ConversionActionOut]
+
+
+class AccountSummaryOut(BaseModel):
+    account_id: str
+    customer_id: str
+    account_name: str | None
+    currency_code: str | None
+    time_zone: str | None
+    last_synced_at: datetime | None
+    synced_from: date | None
+    synced_to: date | None
+    coverage_complete: bool
+    totals: MetricsOut
+    previous_totals: MetricsOut
+
+
+class CurrencyTotalsOut(BaseModel):
+    currency_code: str | None
+    accounts: int
+    incomplete_accounts: int
+    totals: MetricsOut
+    previous_totals: MetricsOut
+
+
+class AccountsOverviewOut(BaseModel):
+    date_from: date
+    date_to: date
+    previous_from: date
+    previous_to: date
+    accounts: list[AccountSummaryOut]
+    currencies: list[CurrencyTotalsOut]

@@ -71,6 +71,8 @@ test("settings: audit mode is enforced, credentials are write-only", async ({ pa
     await expect(page.getByText("Değer beklenen biçimde değil.")).toBeVisible();
     await expect(field).toHaveValue("geçersiz-değer");
   }
+  // Background sync never starts without the user's opt-in.
+  await expect(page.getByRole("checkbox", { name: "Otomatik senkronizasyon" })).not.toBeChecked();
 
   await page.getByRole("tab", { name: "Genel" }).click();
   await page.getByRole("radio", { name: "Koyu", exact: true }).click();

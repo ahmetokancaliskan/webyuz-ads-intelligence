@@ -13,6 +13,8 @@ def test_defaults(client: TestClient) -> None:
         "table_density": "compact",
         "ads_daily_operation_budget": 2000,
         "sync_backfill_days": 30,
+        "auto_sync_enabled": False,
+        "auto_sync_interval_hours": 24,
     }
 
 

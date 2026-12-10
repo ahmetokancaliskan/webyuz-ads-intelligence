@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { resolveBackend } from "./backend";
 import {
+  accountsOverviewSchema,
   adReportSchema,
   adsAccountSchema,
   apiErrorSchema,
@@ -120,6 +121,8 @@ export const api = {
     request("GET", `/reports/campaigns${qs({ account_id: accountId, date_from: from, date_to: to })}`, campaignReportSchema),
   keywordReport: (accountId: string, from: string, to: string) =>
     request("GET", `/reports/keywords${qs({ account_id: accountId, date_from: from, date_to: to })}`, keywordReportSchema),
+  accountsOverview: (from: string, to: string) =>
+    request("GET", `/reports/accounts${qs({ date_from: from, date_to: to })}`, accountsOverviewSchema),
   adReport: (accountId: string, from: string, to: string) =>
     request("GET", `/reports/ads${qs({ account_id: accountId, date_from: from, date_to: to })}`, adReportSchema),
   conversionActions: (accountId: string) =>

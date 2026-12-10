@@ -26,6 +26,9 @@ class AppSettings(ApiModel):
     # access allows 2,880/day on production accounts; keep headroom.
     ads_daily_operation_budget: int = Field(default=2000, ge=50, le=1_000_000)
     sync_backfill_days: int = Field(default=30, ge=7, le=90)
+    # Background sync of every reachable account. Off until the user turns it on.
+    auto_sync_enabled: bool = False
+    auto_sync_interval_hours: int = Field(default=24, ge=6, le=168)
 
 
 class AppSettingsPatch(ApiModel):
@@ -35,6 +38,8 @@ class AppSettingsPatch(ApiModel):
     table_density: Literal["compact", "comfortable"] | None = None
     ads_daily_operation_budget: int | None = Field(default=None, ge=50, le=1_000_000)
     sync_backfill_days: int | None = Field(default=None, ge=7, le=90)
+    auto_sync_enabled: bool | None = None
+    auto_sync_interval_hours: int | None = Field(default=None, ge=6, le=168)
 
     @field_validator("operating_mode")
     @classmethod

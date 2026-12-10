@@ -64,5 +64,10 @@ Phase 3 başında paket boyutu ve Windows performansı ölçülerek kesinleşece
 **Karar:** Bir hesap senkronizasyonu tarih penceresindeki günlük metrikleri tek işlemde silip yeniden yazar (idempotent; Google'ın geriye dönük düzeltmeleri yansır). İlk pencere `sync_backfill_days` (varsayılan 30), sonrakiler son başarılı bitişten 3 gün geriden başlar (geç dönüşümler). Her iş başlamadan 24 saatlik işlem bütçesine (`ads_daily_operation_budget`, varsayılan 2.000; Explorer sınırı 2.880) karşı rezerv yapar; bütçe aşılırsa iş başlamaz. Yeniden deneme yalnızca geçici hatalarda (kota/iç hata), en fazla 3 deneme, üstel bekleme + jitter. Yetki hataları bağlantıyı `needs_reauth` yapar.
 **Sonuç:** Rapor ekranı, seçilen aralığın senkronize kapsamını gösterir; kapsanmayan aralıkta "eksik olabilir" uyarısı çıkar, sıfır uydurulmaz.
 
+## ADR-016 — Otomatik senkronizasyon: varsayılan kapalı, bütçe içinde (Kabul)
+**Bağlam:** Gerçek reklam hesaplarına arka planda erişim kullanıcı onayı gerektirir; Explorer seviyesinde günlük işlem sınırı düşüktür.
+**Karar:** `auto_sync_enabled` varsayılan **kapalı**; kullanıcı Ayarlar'dan açar. Zamanlayıcı yalnızca uygulama çalışırken, 5 dakikada bir bakar; son `auto_sync_interval_hours` (varsayılan 24) içinde işi kuyruğa alınmış (başarılı ya da başarısız) hesapları atlar, yani başarısız hesap her turda yeniden denenmez. Kuyruğa en fazla kalan 24 saatlik bütçenin karşılayabileceği kadar hesap alır (önce hiç senkronize edilmemiş, sonra en eskiler). Yalnızca okuma yapar; mutasyon yoktur.
+**Sonuç:** Bütçe aşımından doğan hatalı iş kayıtları oluşmaz; 30 hesap × 9 işlem ≈ 270 işlem/gün.
+
 ## ADR-011 — Arayüz yazı tipi: işletim sistemi yazı tipi (Kabul)
 **Karar:** Harici font indirme yok (CSP `font-src 'self'`); Windows'ta Segoe UI Variable. Ağ bağımlılığı ve gizlilik riski yok.

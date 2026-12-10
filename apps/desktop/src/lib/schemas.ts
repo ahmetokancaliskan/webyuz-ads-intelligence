@@ -24,6 +24,8 @@ export const appSettingsSchema = z.object({
   table_density: z.enum(["compact", "comfortable"]),
   ads_daily_operation_budget: z.number().int().default(2000),
   sync_backfill_days: z.number().int().default(30),
+  auto_sync_enabled: z.boolean().default(false),
+  auto_sync_interval_hours: z.number().int().default(24),
 });
 export type AppSettings = z.infer<typeof appSettingsSchema>;
 
@@ -379,3 +381,35 @@ export const conversionActionsSchema = z.object({
   ),
 });
 export type ConversionActions = z.infer<typeof conversionActionsSchema>;
+
+export const accountsOverviewSchema = z.object({
+  date_from: z.string(),
+  date_to: z.string(),
+  previous_from: z.string(),
+  previous_to: z.string(),
+  accounts: z.array(
+    z.object({
+      account_id: z.string(),
+      customer_id: z.string(),
+      account_name: z.string().nullable(),
+      currency_code: z.string().nullable(),
+      time_zone: z.string().nullable(),
+      last_synced_at: z.string().nullable(),
+      synced_from: z.string().nullable(),
+      synced_to: z.string().nullable(),
+      coverage_complete: z.boolean(),
+      totals: metricsSchema,
+      previous_totals: metricsSchema,
+    }),
+  ),
+  currencies: z.array(
+    z.object({
+      currency_code: z.string().nullable(),
+      accounts: z.number().int(),
+      incomplete_accounts: z.number().int(),
+      totals: metricsSchema,
+      previous_totals: metricsSchema,
+    }),
+  ),
+});
+export type AccountsOverview = z.infer<typeof accountsOverviewSchema>;

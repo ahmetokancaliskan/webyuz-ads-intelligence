@@ -63,7 +63,8 @@ from webyuz_backend.vault.store import SecretStore
 log = get_logger("webyuz.sync")
 
 CONVERSION_LAG_DAYS = 3
-# campaigns, campaign metrics, ad groups, keywords, keyword metrics, search terms
+# campaigns, campaign metrics, ad groups, keywords, keyword metrics, search terms,
+# ads, ad metrics, conversion actions
 OPS_PER_ACCOUNT_SYNC = 9
 MAX_ATTEMPTS = 3
 OPEN_STATUSES = ("queued", "running")

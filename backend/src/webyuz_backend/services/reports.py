@@ -421,3 +421,134 @@ def conversion_actions(
     # Primary (bidding) actions first, then the rest; stable by name.
     rows.sort(key=lambda c: (c.primary_for_goal is not True, search_key(c.name)))
     return account, rows
+
+
+# ---------------------------------------------------------------- all accounts
+
+
+@dataclass(slots=True)
+class AccountSummary:
+    account: GoogleAdsAccount
+    synced_from: date | None
+    synced_to: date | None
+    totals: Totals
+    previous_totals: Totals
+    date_from: date
+    date_to: date
+
+    @property
+    def complete(self) -> bool:
+        return (
+            self.synced_from is not None
+            and self.synced_to is not None
+            and self.synced_from <= self.date_from
+            and self.synced_to >= self.date_to
+        )
+
+
+@dataclass(slots=True)
+class CurrencyTotals:
+    """Totals of accounts sharing one currency. Different currencies are never summed."""
+
+    currency_code: str | None
+    accounts: int
+    incomplete_accounts: int
+    totals: Totals
+    previous_totals: Totals
+
+
+@dataclass(slots=True)
+class AccountsOverview:
+    date_from: date
+    date_to: date
+    previous_from: date
+    previous_to: date
+    accounts: list[AccountSummary]
+    currencies: list[CurrencyTotals]
+
+
+def _account_sums(session: Session, d1: date, d2: date) -> dict[str, Totals]:
+    m = CampaignDailyMetric
+    stmt = (
+        select(
+            m.ads_account_id,
+            func.sum(m.impressions),
+            func.sum(m.clicks),
+            func.sum(m.cost_micros),
+            func.sum(m.conversions),
+            func.sum(m.conversions_value_micros),
+            func.sum(m.all_conversions),
+        )
+        .where(m.date >= d1, m.date <= d2)
+        .group_by(m.ads_account_id)
+    )
+    return {
+        aid: Totals(
+            int(i or 0), int(c or 0), int(cost or 0), float(conv or 0), int(v or 0), float(a or 0)
+        )
+        for aid, i, c, cost, conv, v, a in session.execute(stmt).all()
+    }
+
+
+def accounts_overview(session: Session, date_from: date, date_to: date) -> AccountsOverview:
+    """Every reachable (non-manager) ad account side by side, plus per-currency totals."""
+    if date_to < date_from:
+        raise ServiceError("Bitiş tarihi başlangıçtan önce olamaz.", code="invalid_range")
+    span = (date_to - date_from).days + 1
+    if span > MAX_RANGE_DAYS:
+        raise ServiceError("Tarih aralığı en fazla 366 gün olabilir.", code="range_too_long")
+    prev_to = date_from - timedelta(days=1)
+    prev_from = prev_to - timedelta(days=span - 1)
+
+    accounts = [
+        a
+        for a in session.scalars(
+            select(GoogleAdsAccount).where(GoogleAdsAccount.is_manager.is_(False))
+        )
+        if a.access
+    ]
+    current = _account_sums(session, date_from, date_to)
+    previous = _account_sums(session, prev_from, prev_to)
+    coverage = {
+        aid: (lo, hi)
+        for aid, lo, hi in session.execute(
+            select(SyncJob.ads_account_id, func.min(SyncJob.date_from), func.max(SyncJob.date_to))
+            .where(SyncJob.kind == "account_sync", SyncJob.status == "succeeded")
+            .group_by(SyncJob.ads_account_id)
+        ).all()
+    }
+    summaries = [
+        AccountSummary(
+            account=a,
+            synced_from=coverage.get(a.id, (None, None))[0],
+            synced_to=coverage.get(a.id, (None, None))[1],
+            totals=current.get(a.id, Totals()),
+            previous_totals=previous.get(a.id, Totals()),
+            date_from=date_from,
+            date_to=date_to,
+        )
+        for a in accounts
+    ]
+    summaries.sort(
+        key=lambda s: (
+            s.synced_to is None,
+            -s.totals.cost_micros,
+            search_key(s.account.descriptive_name or s.account.customer_id),
+        )
+    )
+    groups: dict[str | None, CurrencyTotals] = {}
+    for s in summaries:
+        if s.synced_to is None:
+            continue  # never synced: no figures to add, shown separately
+        g = groups.setdefault(
+            s.account.currency_code,
+            CurrencyTotals(s.account.currency_code, 0, 0, Totals(), Totals()),
+        )
+        g.accounts += 1
+        g.incomplete_accounts += 0 if s.complete else 1
+        _add(g.totals, s.totals)
+        _add(g.previous_totals, s.previous_totals)
+    currencies = sorted(
+        groups.values(), key=lambda g: (-g.totals.cost_micros, g.currency_code or "")
+    )
+    return AccountsOverview(date_from, date_to, prev_from, prev_to, summaries, currencies)

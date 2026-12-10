@@ -161,7 +161,7 @@ function SyncLimits() {
   const s = useSettings();
   const patch = usePatchSettings();
   if (!s.data) return null;
-  const numberField = (key: "ads_daily_operation_budget" | "sync_backfill_days", min: number, max: number) => (
+  const numberField = (key: "ads_daily_operation_budget" | "sync_backfill_days" | "auto_sync_interval_hours", min: number, max: number) => (
     <Input
       type="number"
       className="w-32"
@@ -183,6 +183,20 @@ function SyncLimits() {
       </Row>
       <Row label={t("settings.sync_backfill_days")} desc={t("settings.backfillDesc")}>
         {numberField("sync_backfill_days", 7, 90)}
+      </Row>
+      <Row label={t("settings.auto_sync_enabled")} desc={t("settings.autoSyncDesc")}>
+        <label className="flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            checked={s.data.auto_sync_enabled}
+            aria-label={t("settings.auto_sync_enabled")}
+            onChange={(e) => patch.mutate({ auto_sync_enabled: e.target.checked }, { onSuccess: () => toast(t("settings.saved"), "success") })}
+          />
+          {s.data.auto_sync_enabled ? t("settings.on") : t("settings.off")}
+        </label>
+      </Row>
+      <Row label={t("settings.auto_sync_interval_hours")} desc={t("settings.intervalDesc")}>
+        {numberField("auto_sync_interval_hours", 6, 168)}
       </Row>
     </Panel>
   );

@@ -6,6 +6,8 @@ from fastapi import APIRouter, Query
 
 from webyuz_backend.api.deps import SessionDep, StateDep
 from webyuz_backend.schemas.sync import (
+    AccountsOverviewOut,
+    AccountSummaryOut,
     AdReportOut,
     AdRowOut,
     CampaignReportOut,
@@ -13,6 +15,7 @@ from webyuz_backend.schemas.sync import (
     ConversionActionOut,
     ConversionActionsOut,
     CoverageOut,
+    CurrencyTotalsOut,
     KeywordReportOut,
     KeywordRowOut,
     MetricsOut,
@@ -26,6 +29,7 @@ from webyuz_backend.schemas.sync import (
 from webyuz_backend.services.reports import (
     Coverage,
     Totals,
+    accounts_overview,
     ad_report,
     campaign_report,
     conversion_actions,
@@ -227,4 +231,41 @@ def conversion_actions_report(session: SessionDep, account_id: str) -> Conversio
         account_name=account.descriptive_name,
         last_synced_at=account.last_synced_at,
         conversion_actions=[ConversionActionOut.model_validate(c) for c in rows],
+    )
+
+
+@router.get("/reports/accounts", response_model=AccountsOverviewOut)
+def accounts_report(session: SessionDep, date_from: date, date_to: date) -> AccountsOverviewOut:
+    o = accounts_overview(session, date_from, date_to)
+    return AccountsOverviewOut(
+        date_from=o.date_from,
+        date_to=o.date_to,
+        previous_from=o.previous_from,
+        previous_to=o.previous_to,
+        accounts=[
+            AccountSummaryOut(
+                account_id=s.account.id,
+                customer_id=s.account.customer_id,
+                account_name=s.account.descriptive_name,
+                currency_code=s.account.currency_code,
+                time_zone=s.account.time_zone,
+                last_synced_at=s.account.last_synced_at,
+                synced_from=s.synced_from,
+                synced_to=s.synced_to,
+                coverage_complete=s.complete,
+                totals=_metrics(s.totals),
+                previous_totals=_metrics(s.previous_totals),
+            )
+            for s in o.accounts
+        ],
+        currencies=[
+            CurrencyTotalsOut(
+                currency_code=g.currency_code,
+                accounts=g.accounts,
+                incomplete_accounts=g.incomplete_accounts,
+                totals=_metrics(g.totals),
+                previous_totals=_metrics(g.previous_totals),
+            )
+            for g in o.currencies
+        ],
     )

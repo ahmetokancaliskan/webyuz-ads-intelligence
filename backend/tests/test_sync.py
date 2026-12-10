@@ -19,7 +19,9 @@ from webyuz_backend.integrations.google_ads.gateway import (
     AdsError,
     CampaignDayRow,
     CampaignRow,
+    ClientNode,
     ConversionActionRow,
+    CustomerInfo,
     KeywordDayRow,
     KeywordRow,
     MetricValues,
@@ -533,3 +535,86 @@ def test_conversion_actions_snapshot(h: Harness) -> None:
     assert rows[1]["default_value_micros"] is None
     missing = h.client.get("/api/v1/reports/conversion-actions", params={"account_id": "nope"})
     assert missing.status_code == 404
+
+
+def test_accounts_overview_keeps_currencies_apart(h: Harness) -> None:
+    configure(h)
+    tree = sync_tree()
+    eur = CustomerInfo(
+        "3333333333", "Avukatlık Bürosu", "EUR", "Europe/Berlin", False, False, "ENABLED"
+    )
+    tree["clients"] = {
+        "1111111111": [
+            n if n.customer.customer_id != "3333333333" else ClientNode(eur, 1)
+            for n in tree["clients"]["1111111111"]
+        ]
+    }
+    tree["metrics"]["3333333333"] = [
+        day("21", TODAY, impr=100, clicks=10, cost_tl=40.0, conv=1, value=0.0)
+    ]
+    h.tree = tree
+    cid = connect(h)
+    assert h.client.post(f"/api/v1/google/connections/{cid}/discover").status_code == 200
+    ids = {a["customer_id"]: a["id"] for a in h.client.get("/api/v1/google/ads-accounts").json()}
+    h.client.post("/api/v1/sync", json={"account_ids": [ids["2222222222"], ids["3333333333"]]})
+    r = h.client.get(
+        "/api/v1/reports/accounts",
+        params={"date_from": (TODAY - timedelta(days=6)).isoformat(), "date_to": TODAY.isoformat()},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    by_cur = {g["currency_code"]: g for g in body["currencies"]}
+    assert set(by_cur) == {"TRY", "EUR"}  # never one mixed total
+    assert by_cur["TRY"]["totals"]["cost_micros"] == 375_500_000
+    assert by_cur["EUR"]["totals"]["cost_micros"] == 40_000_000
+    assert by_cur["TRY"]["accounts"] == 1
+    # Synced accounts first (by cost), the never-synced one last and without coverage.
+    names = [a["account_name"] for a in body["accounts"]]
+    assert names == ["Diş Kliniği", "Avukatlık Bürosu", "Gizli Hesap"]
+    assert body["accounts"][2]["synced_to"] is None
+    assert body["accounts"][2]["coverage_complete"] is False
+    assert all(a["account_name"] != "Ajans MCC" for a in body["accounts"])
+    bad = h.client.get(
+        "/api/v1/reports/accounts", params={"date_from": "2026-12-10", "date_to": "2026-12-01"}
+    )
+    assert bad.json()["error"]["code"] == "invalid_range"
+
+
+def scheduler(h: Harness) -> Any:
+    return h.client.app.state.webyuz.scheduler  # type: ignore[attr-defined]
+
+
+def test_scheduled_sync_is_off_by_default_and_respects_interval(h: Harness) -> None:
+    ready(h)
+    assert scheduler(h).tick() == []  # off by default: nothing runs without the user's opt-in
+    h.client.patch("/api/v1/settings", json={"auto_sync_enabled": True})
+    queued = scheduler(h).tick()
+    assert len(queued) == 3  # 2222, 3333, 4444 (the MCC is never synced)
+    assert {j["status"] for j in jobs(h)[:3]} == {"succeeded"}
+    assert scheduler(h).tick() == []  # all synced within the interval
+    later = utcnow() + timedelta(hours=25)
+    assert len(scheduler(h).tick(later)) == 3
+
+
+def test_scheduled_sync_does_not_retry_failures_every_tick(h: Harness) -> None:
+    ready(h)
+    h.client.patch("/api/v1/settings", json={"auto_sync_enabled": True})
+    h.tree["fail_queue"]["campaigns"] = [AdsError("authorization_error:CUSTOMER_NOT_ENABLED")]
+    scheduler(h).tick()
+    assert any(j["status"] == "failed" for j in jobs(h))
+    assert scheduler(h).tick() == []
+
+
+def test_scheduled_sync_stays_within_the_operation_budget(h: Harness) -> None:
+    ready(h)
+    h.client.patch(
+        "/api/v1/settings", json={"auto_sync_enabled": True, "ads_daily_operation_budget": 50}
+    )
+    with session(h) as s:  # 4 (discovery) + 30 used: 16 left, room for one 9-operation sync
+        s.add(
+            SyncJob(kind="discovery", status="succeeded", finished_at=utcnow(), operations_used=30)
+        )
+        s.commit()
+    assert len(scheduler(h).tick()) == 1
+    assert all(j["error_code"] != "operation_budget_exceeded" for j in jobs(h))
+    assert scheduler(h).tick() == []  # budget now spent; nothing queued to fail

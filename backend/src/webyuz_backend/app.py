@@ -24,6 +24,7 @@ from webyuz_backend.logging_setup import get_logger
 from webyuz_backend.security.auth import LocalAuthMiddleware, allowed_hosts_for
 from webyuz_backend.security.redaction import redact_text
 from webyuz_backend.services.errors import ServiceError
+from webyuz_backend.services.scheduler import AutoSyncScheduler
 from webyuz_backend.services.sync import SyncWorker
 from webyuz_backend.vault.store import KeyringSecretStore, SecretStore, SecretStoreError
 
@@ -68,6 +69,7 @@ def create_app(
     secret_store: SecretStore | None = None,
     google_runtime: GoogleRuntime | None = None,
     sync_inline: bool = False,
+    start_scheduler: bool = False,
 ) -> FastAPI:
     if engine is None:
         engine = bootstrap_database(settings)
@@ -90,6 +92,12 @@ def create_app(
     interrupted = SyncWorker.mark_interrupted(session_factory)
     if interrupted:
         log.info("sync.interrupted_jobs_closed", count=interrupted)
+    worker = SyncWorker(
+        session_factory, secret_store, settings.keyring_service, runtime, inline=sync_inline
+    )
+    scheduler = AutoSyncScheduler(session_factory, worker)
+    if start_scheduler:
+        scheduler.start()
     app.state.webyuz = AppState(
         settings=settings,
         engine=engine,
@@ -97,9 +105,8 @@ def create_app(
         secret_store=secret_store,
         secret_store_error=store_error,
         google=runtime,
-        sync=SyncWorker(
-            session_factory, secret_store, settings.keyring_service, runtime, inline=sync_inline
-        ),
+        sync=worker,
+        scheduler=scheduler,
     )
 
     for r in (
