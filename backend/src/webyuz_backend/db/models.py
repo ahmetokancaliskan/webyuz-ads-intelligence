@@ -432,6 +432,19 @@ class ConversionAction(Base):
     synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class NotificationState(Base):
+    """Read state of a derived notification, keyed by its dedup key.
+
+    Notifications themselves are computed from current state (connections,
+    sync jobs, budget); only "the user has seen this" is stored.
+    """
+
+    __tablename__ = "notification_states"
+
+    dedup_key: Mapped[str] = mapped_column(String(160), primary_key=True)
+    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class AuditLogEntry(Base):
     """Application-level audit trail (local actions). Ads mutations use change_history (Phase 5)."""
 

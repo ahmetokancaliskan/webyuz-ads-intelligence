@@ -1,6 +1,6 @@
 # Proje durumu
 
-Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 2 (1–6. adımlar tamam)**
+Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 2 (1–7. adımlar tamam; canlı doğrulama bekliyor)**
 
 ## Tamamlanan
 ### Phase 0 — Keşif & Mimari
@@ -33,8 +33,10 @@ Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 2 (1–6. ad
 
 - Çok hesaplı panel (para birimleri ayrı, önceki dönem karşılaştırmalı) ve otomatik senkronizasyon (varsayılan kapalı, bütçe içinde).
 
+- Bildirim merkezi (yeniden yetki, bağlantı/senkronizasyon hatası, bütçe uyarısı; okunmamış sayısı kenar çubuğunda).
+
 ## Devam eden (Phase 2 kalan)
-- Adım 7: bildirim altyapısı (yeniden yetki gerekli, senkronizasyon hatası, bütçe sınırı). Ardından Phase 2 raporu.
+- Adım 8: GAQL sorgularının gerçek test hesabıyla canlı doğrulaması (kullanıcının API bilgilerini girmesini bekliyor).
 
 ## Bekleyen (sıradaki)
 - Phase 3: denetim kural motoru.

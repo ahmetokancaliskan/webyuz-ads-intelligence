@@ -19,6 +19,7 @@ import {
   discoverySchema,
   googleConnectionSchema,
   integritySchema,
+  notificationsSchema,
   keywordReportSchema,
   searchTermReportSchema,
   sectorSchema,
@@ -121,6 +122,9 @@ export const api = {
     request("GET", `/reports/campaigns${qs({ account_id: accountId, date_from: from, date_to: to })}`, campaignReportSchema),
   keywordReport: (accountId: string, from: string, to: string) =>
     request("GET", `/reports/keywords${qs({ account_id: accountId, date_from: from, date_to: to })}`, keywordReportSchema),
+  notifications: () => request("GET", "/notifications", notificationsSchema),
+  markNotificationsRead: (keys?: string[]) =>
+    request("POST", "/notifications/read", z.object({ marked: z.number().int() }), { keys: keys ?? null }),
   accountsOverview: (from: string, to: string) =>
     request("GET", `/reports/accounts${qs({ date_from: from, date_to: to })}`, accountsOverviewSchema),
   adReport: (accountId: string, from: string, to: string) =>

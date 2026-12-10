@@ -16,6 +16,7 @@ export const qk = {
   syncJobs: ["sync", "jobs"] as const,
   syncUsage: ["sync", "usage"] as const,
   campaignReport: (accountId: string, from: string, to: string) => ["reports", "campaigns", accountId, from, to] as const,
+  notifications: ["notifications"] as const,
   accountsOverview: (from: string, to: string) => ["reports", "accounts", from, to] as const,
   adReport: (accountId: string, from: string, to: string) => ["reports", "ads", accountId, from, to] as const,
   conversionActions: (accountId: string) => ["reports", "conversion-actions", accountId] as const,
@@ -49,3 +50,7 @@ export function usePatchSettings() {
 
 export const useGoogleConnections = () => useQuery({ queryKey: qk.googleConnections, queryFn: api.googleConnections });
 export const useAdsAccounts = () => useQuery({ queryKey: qk.adsAccounts, queryFn: api.adsAccounts });
+
+/** Alerts are derived on the backend from current state; a slow poll keeps the badge fresh. */
+export const useNotifications = () =>
+  useQuery({ queryKey: qk.notifications, queryFn: api.notifications, refetchInterval: 60_000, staleTime: 30_000 });

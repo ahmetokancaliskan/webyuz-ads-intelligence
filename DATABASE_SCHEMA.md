@@ -61,6 +61,7 @@ erDiagram
 | ads | P2 | (ads_account_id, ad_group_id, ad_id) UNIQUE; type, status, ad_strength, approval/review status, policy_topics JSON, final_urls JSON, headlines/descriptions JSON, path1/2 | Snapshot; RSA metinleri |
 | ad_daily_metrics | P2 | PK (ads_account_id, ad_group_id, ad_id, date) | Günlük reklam metrikleri; kaldırılan reklamın geçmişi korunur |
 | conversion_actions | P2 | (ads_account_id, conversion_action_id) UNIQUE; category, origin, primary_for_goal, include_in_conversions_metric, counting_type, default_value_micros + default_currency_code, lookback günleri | Snapshot; varsayılan değer kendi para biriminde |
+| notification_states | P2 | dedup_key PK, read_at | Bildirimler mevcut durumdan türetilir (yeniden yetki, son senkronizasyon hatası, bütçe ≥ %90); yalnızca okundu bilgisi saklanır, 30 gün sonra budanır |
 | account_access | P1 | (connection_id, ads_account_id, login_customer_id) UNIQUE, `hidden` (P2) | Erişim yolları; MCC üzerinden erişimde login_customer_id dolu. SQLite NULL'ları farklı saydığından doğrudan erişim (NULL) tekilliği servis katmanında sağlanır |
 | sector_profiles | P1 | code PK, name_tr, name_en, version, definition JSON | 19 sektör tohumlandı; tanım içerikleri Phase 3/4 |
 | clients | P1 | name, search_key (Türkçe katlanmış, indeksli), sector_code FK, archived | |
@@ -69,7 +70,6 @@ erDiagram
 | audit_log | P1 | occurred_at idx, action, entity | Uygulama içi yerel işlem kaydı (redakte detay) |
 | performance_metrics | P2 | (ads_account_id, level, entity_id, date, segment_key) UNIQUE; impressions, clicks, cost_micros, conversions, conversions_value… | Dar/uzun tablo, segment başına satır; tarih indeksli |
 | sync_checkpoints | P2 | (ads_account_id, stream) UNIQUE, last_complete_date, cursor | Incremental sync |
-| notifications | P2 | kind, severity, dedup_key, cooldown_until, read_at | Deduplication + cooldown |
 | audit_rules | P3 | rule_id+version UNIQUE, category, enabled, params JSON | Kod modülü ile eşleşir |
 | audit_runs | P3 | ads_account FK, started/finished, rule_set_version, data_window | |
 | audit_findings | P3 | run FK, rule FK, entity ref, severity, confidence, evidence JSON, impact_low/high_micros | Tahmini etki aralık olarak |

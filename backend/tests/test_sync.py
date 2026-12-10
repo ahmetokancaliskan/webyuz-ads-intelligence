@@ -618,3 +618,62 @@ def test_scheduled_sync_stays_within_the_operation_budget(h: Harness) -> None:
     assert len(scheduler(h).tick()) == 1
     assert all(j["error_code"] != "operation_budget_exceeded" for j in jobs(h))
     assert scheduler(h).tick() == []  # budget now spent; nothing queued to fail
+
+
+def notes(h: Harness) -> dict[str, Any]:
+    body: dict[str, Any] = h.client.get("/api/v1/notifications").json()
+    return body
+
+
+def test_notifications_follow_state_and_read_marks(h: Harness) -> None:
+    ids = ready(h)
+    acc = ids["2222222222"]
+    assert notes(h) == {"unread": 0, "items": []}
+    h.tree["fail_queue"]["campaigns"] = [AdsError("authorization_error:CUSTOMER_NOT_ENABLED")]
+    h.client.post("/api/v1/sync", json={"account_ids": [acc]})
+    n = notes(h)
+    assert n["unread"] == 1
+    item = n["items"][0]
+    assert item["kind"] == "sync_failed"
+    assert item["params"] == {
+        "account": "Diş Kliniği",
+        "code": "ads:authorization_error:CUSTOMER_NOT_ENABLED",
+    }
+    assert item["entity_id"] == acc
+    # Read state is kept.
+    r = h.client.post("/api/v1/notifications/read", json={"keys": [item["key"]]})
+    assert r.json() == {"marked": 1}
+    assert notes(h)["unread"] == 0
+    assert notes(h)["items"][0]["read"] is True
+    # A successful sync removes the alert entirely.
+    h.client.post("/api/v1/sync", json={"account_ids": [acc]})
+    assert notes(h)["items"] == []
+    # A new failure is a new alert, unread again.
+    h.tree["fail_queue"]["campaigns"] = [AdsError("authorization_error:CUSTOMER_NOT_ENABLED")]
+    h.client.post("/api/v1/sync", json={"account_ids": [acc]})
+    assert notes(h)["unread"] == 1
+
+
+def test_reauth_and_budget_alerts(h: Harness) -> None:
+    ids = ready(h)
+    h.tree["fail_queue"]["campaigns"] = [
+        AdsError("authentication_error:OAUTH_TOKEN_REVOKED", needs_reauth=True)
+    ]
+    h.client.post("/api/v1/sync", json={"account_ids": [ids["2222222222"]]})
+    kinds = [i["kind"] for i in notes(h)["items"]]
+    assert kinds[0] == "needs_reauth"  # danger first
+    assert "sync_failed" in kinds
+    assert notes(h)["items"][0]["params"]["email"]
+    h.client.patch("/api/v1/settings", json={"ads_daily_operation_budget": 50})
+    with session(h) as s:
+        s.add(
+            SyncJob(kind="discovery", status="succeeded", finished_at=utcnow(), operations_used=40)
+        )
+        s.commit()
+    budget = next(i for i in notes(h)["items"] if i["kind"] == "budget_high")
+    assert budget["severity"] == "warning"
+    assert budget["params"]["budget"] == 50
+    assert h.client.post("/api/v1/notifications/read", json={}).json()["marked"] == 3
+    assert notes(h)["unread"] == 0
+    bad = h.client.post("/api/v1/notifications/read", json={"keys": ["x"] * 501})
+    assert bad.status_code == 422

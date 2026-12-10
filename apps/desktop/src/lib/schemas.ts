@@ -413,3 +413,20 @@ export const accountsOverviewSchema = z.object({
   ),
 });
 export type AccountsOverview = z.infer<typeof accountsOverviewSchema>;
+
+export const notificationsSchema = z.object({
+  unread: z.number().int(),
+  items: z.array(
+    z.object({
+      key: z.string(),
+      kind: z.string(),
+      severity: z.enum(["info", "warning", "danger"]),
+      params: z.record(z.string(), z.union([z.string(), z.number()])),
+      entity_type: z.string().nullable(),
+      entity_id: z.string().nullable(),
+      since: z.string().nullable(),
+      read: z.boolean(),
+    }),
+  ),
+});
+export type Notifications = z.infer<typeof notificationsSchema>;

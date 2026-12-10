@@ -47,10 +47,10 @@ test("command palette navigates and planned modules state their phase", async ({
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Genel Bakış" })).toBeVisible();
   await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Bir sayfa veya komut arayın…").fill("Bildirimler");
+  await page.getByPlaceholder("Bir sayfa veya komut arayın…").fill("Denetim Merkezi");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Bildirimler henüz kullanılamıyor")).toBeVisible();
-  await expect(page.getByText(/Phase 2/).first()).toBeVisible();
+  await expect(page.getByText("Denetim Merkezi henüz kullanılamıyor")).toBeVisible();
+  await expect(page.getByText(/Phase 3/).first()).toBeVisible();
 });
 
 test("settings: audit mode is enforced, credentials are write-only", async ({ page }) => {
@@ -124,3 +124,9 @@ for (const path of ["keywords", "search-terms", "ads", "conversions"]) {
     await expect(page.locator("main")).not.toContainText("henüz kullanılamıyor");
   });
 }
+
+test("notifications page is empty and honest without connections", async ({ page }) => {
+  await page.goto("/#/notifications");
+  await expect(page.getByText("Bildirim yok")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("henüz kullanılamıyor");
+});

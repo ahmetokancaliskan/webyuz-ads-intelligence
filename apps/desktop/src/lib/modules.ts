@@ -51,7 +51,7 @@ export const MODULES: AppModule[] = [
   { id: "clickFraud", path: "/click-fraud", icon: ShieldAlert, status: "planned", phase: 8 },
   { id: "reports", path: "/reports", icon: BadgeAlert, status: "planned", phase: 6 },
   { id: "history", path: "/history", icon: History, status: "planned", phase: 5 },
-  { id: "notifications", path: "/notifications", icon: Bell, status: "planned", phase: 2 },
+  { id: "notifications", path: "/notifications", icon: Bell, status: "available" },
   { id: "settings", path: "/settings", icon: Settings, status: "available", shortcut: "G S" },
 ];
 

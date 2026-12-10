@@ -27,6 +27,7 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: S
 - Migration `0005_ads_conversion_actions`.
 - Çok hesaplı panel: Genel Bakış'ta para birimi bazında özet (farklı para birimleri asla toplanmaz), önceki dönem değişimi, tüm reklam hesapları tablosu (kısmi/senkronize edilmemiş işaretli); `GET /reports/accounts`.
 - Otomatik senkronizasyon (varsayılan kapalı, ADR-016): aralık ayarı, bütçe içinde kalan zamanlayıcı, başarısız hesabı her turda yeniden denememe.
+- Bildirim merkezi (ADR-017): yeniden yetkilendirme, bağlantı hatası, senkronizasyon hatası ve işlem bütçesi uyarıları; kenar çubuğunda okunmamış sayısı; `GET /notifications`, `POST /notifications/read`. Migration `0006_notification_states`.
 ### Düzeltildi
 - Kasa (sıkılaştırma): keyring'in zincir arka ucu (ChainerBackend) güvensiz üyeler içerebilirken kabul ediliyordu. Artık zincirin en yüksek öncelikli güvenli üyesi kullanılıyor; yoksa fail-closed. Windows CI'da zincirin seçilme nedeni bir test çiftiydi (keyring tüm alt sınıfları kaydeder); test çifti otomatik seçimden çıkarıldı.
 - Windows: veritabanı yolu URL'de `C%3A` olarak kodlandığında Alembic'in configparser'ı çöküyordu (ilk Windows CI çalışmasında bulundu). URL artık yapılandırmaya yazılmıyor.

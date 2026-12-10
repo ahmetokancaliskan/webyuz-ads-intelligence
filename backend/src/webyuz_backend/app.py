@@ -13,7 +13,15 @@ from sqlalchemy import Engine
 
 from webyuz_backend import __version__
 from webyuz_backend.api.deps import AppState
-from webyuz_backend.api.routes import clients, credentials, google, maintenance, sync, system
+from webyuz_backend.api.routes import (
+    clients,
+    credentials,
+    google,
+    maintenance,
+    notifications,
+    sync,
+    system,
+)
 from webyuz_backend.api.routes import settings as settings_routes
 from webyuz_backend.config import Environment, Settings
 from webyuz_backend.db import maintenance as db_maintenance
@@ -117,6 +125,7 @@ def create_app(
         maintenance.router,
         google.router,
         sync.router,
+        notifications.router,
     ):
         app.include_router(r, prefix=API_PREFIX)
 

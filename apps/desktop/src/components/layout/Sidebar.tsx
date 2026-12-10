@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router";
 
 import { Kbd } from "@/components/ui/misc";
+import { useNotifications } from "@/hooks/queries";
 import { Tooltip } from "@/components/ui/overlay";
 import { moduleById, NAV_GROUPS } from "@/lib/modules";
 import { cn } from "@/lib/utils";
@@ -13,6 +14,7 @@ export function Sidebar() {
   const collapsed = useUi((s) => s.sidebarCollapsed);
   const toggle = useUi((s) => s.toggleSidebar);
   const openPalette = useUi((s) => s.setPaletteOpen);
+  const unread = useNotifications().data?.unread ?? 0;
 
   return (
     <aside
@@ -74,6 +76,14 @@ export function Sidebar() {
                 >
                   <m.icon className="size-[15px] shrink-0" strokeWidth={1.75} />
                   {!collapsed && <span className="truncate">{label}</span>}
+                  {id === "notifications" && unread > 0 ? (
+                    <span
+                      className={cn("rounded-full bg-danger px-1.5 text-[10px] font-semibold text-white tabular-nums", collapsed ? "absolute ml-5 -mt-4" : "ml-auto")}
+                      aria-label={t("notifications.unread", { n: unread })}
+                    >
+                      {unread}
+                    </span>
+                  ) : null}
                   {!collapsed && m.status === "planned" && (
                     <span className="ml-auto font-mono text-[10px] text-fg-faint">P{m.phase}</span>
                   )}

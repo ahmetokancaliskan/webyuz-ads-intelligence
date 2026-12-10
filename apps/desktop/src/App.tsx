@@ -12,6 +12,7 @@ import { ClientsPage } from "@/pages/Clients";
 import { ConversionsPage } from "@/pages/Conversions";
 import { GoogleAccountsPage } from "@/pages/GoogleAccounts";
 import { KeywordsPage } from "@/pages/Keywords";
+import { NotificationsPage } from "@/pages/Notifications";
 import { OverviewPage } from "@/pages/Overview";
 import { PlannedPage } from "@/pages/Planned";
 import { SearchTermsPage } from "@/pages/SearchTerms";
@@ -26,6 +27,7 @@ const AVAILABLE: Record<string, React.ComponentType> = {
   searchTerms: SearchTermsPage,
   ads: AdsPage,
   conversions: ConversionsPage,
+  notifications: NotificationsPage,
   settings: SettingsPage,
 };
 

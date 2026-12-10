@@ -69,5 +69,8 @@ Phase 3 başında paket boyutu ve Windows performansı ölçülerek kesinleşece
 **Karar:** `auto_sync_enabled` varsayılan **kapalı**; kullanıcı Ayarlar'dan açar. Zamanlayıcı yalnızca uygulama çalışırken, 5 dakikada bir bakar; son `auto_sync_interval_hours` (varsayılan 24) içinde işi kuyruğa alınmış (başarılı ya da başarısız) hesapları atlar, yani başarısız hesap her turda yeniden denenmez. Kuyruğa en fazla kalan 24 saatlik bütçenin karşılayabileceği kadar hesap alır (önce hiç senkronize edilmemiş, sonra en eskiler). Yalnızca okuma yapar; mutasyon yoktur.
 **Sonuç:** Bütçe aşımından doğan hatalı iş kayıtları oluşmaz; 30 hesap × 9 işlem ≈ 270 işlem/gün.
 
+## ADR-017 — Bildirimler durumdan türetilir (Kabul)
+**Karar:** Bildirim satırı üretilmez; uyarılar her istekte güncel durumdan hesaplanır (bağlantı `needs_reauth`/`error`, hesabın en son senkronizasyonu başarısız, 24 saatlik işlem bütçesi ≥ %90). Her uyarının kararlı bir anahtarı vardır (`sync_failed:<hesap>:<iş>`); yalnızca okundu bilgisi `notification_states`'te tutulur. Neden giderilince uyarı kendiliğinden kalkar; yeni bir hata yeni anahtar alır ve tekrar okunmamış görünür. Tekrar/spam önleme ADR-016'daki aralık kuralından gelir.
+
 ## ADR-011 — Arayüz yazı tipi: işletim sistemi yazı tipi (Kabul)
 **Karar:** Harici font indirme yok (CSP `font-src 'self'`); Windows'ta Segoe UI Variable. Ağ bağımlılığı ve gizlilik riski yok.

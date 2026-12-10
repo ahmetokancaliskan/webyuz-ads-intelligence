@@ -207,3 +207,23 @@ class AccountsOverviewOut(BaseModel):
     previous_to: date
     accounts: list[AccountSummaryOut]
     currencies: list[CurrencyTotalsOut]
+
+
+class NotificationOut(BaseModel):
+    key: str
+    kind: str
+    severity: Literal["info", "warning", "danger"]
+    params: dict[str, str | int]
+    entity_type: str | None
+    entity_id: str | None
+    since: datetime | None
+    read: bool
+
+
+class NotificationsOut(BaseModel):
+    unread: int
+    items: list[NotificationOut]
+
+
+class MarkReadRequest(ApiModel):
+    keys: list[str] | None = Field(default=None, max_length=500)
