@@ -47,10 +47,10 @@ test("command palette navigates and planned modules state their phase", async ({
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Genel Bakış" })).toBeVisible();
   await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Bir sayfa veya komut arayın…").fill("Yapay Zekâ Asistanı");
+  await page.getByPlaceholder("Bir sayfa veya komut arayın…").fill("Web Sitesi Denetimi");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Yapay Zekâ Asistanı henüz kullanılamıyor")).toBeVisible();
-  await expect(page.getByText(/Phase 4/).first()).toBeVisible();
+  await expect(page.getByText("Web Sitesi Denetimi henüz kullanılamıyor")).toBeVisible();
+  await expect(page.getByText(/Phase 6/).first()).toBeVisible();
 });
 
 test("settings: audit mode is enforced, credentials are write-only", async ({ page }) => {
@@ -73,6 +73,11 @@ test("settings: audit mode is enforced, credentials are write-only", async ({ pa
   }
   // Background sync never starts without the user's opt-in.
   await expect(page.getByRole("checkbox", { name: "Otomatik senkronizasyon" })).not.toBeChecked();
+
+  // AI is off until the user turns it on; the key lives only in the OS vault.
+  await page.getByRole("tab", { name: "Yapay zekâ" }).click();
+  await expect(page.getByRole("checkbox", { name: "AI analizi" })).not.toBeChecked();
+  await expect(page.getByLabel("Anthropic API anahtarı")).toHaveAttribute("type", "password");
 
   await page.getByRole("tab", { name: "Genel" }).click();
   await page.getByRole("radio", { name: "Koyu", exact: true }).click();

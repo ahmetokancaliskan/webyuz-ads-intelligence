@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/overlay";
 import { ApiError } from "@/lib/api";
 import { MODULES } from "@/lib/modules";
 import { AdsPage } from "@/pages/Ads";
+import { AIAssistantPage } from "@/pages/AIAssistant";
 import { AuditCenterPage } from "@/pages/AuditCenter";
 import { BudgetPage } from "@/pages/Budget";
 import { CampaignsPage } from "@/pages/Campaigns";
@@ -33,6 +34,7 @@ const AVAILABLE: Record<string, React.ComponentType> = {
   auditCenter: AuditCenterPage,
   recommendations: RecommendationsPage,
   budget: BudgetPage,
+  aiAssistant: AIAssistantPage,
   notifications: NotificationsPage,
   settings: SettingsPage,
 };

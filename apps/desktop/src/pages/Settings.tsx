@@ -15,7 +15,7 @@ import { api, ApiError } from "@/lib/api";
 import { operatingModes, type AppSettings, type CredentialKind } from "@/lib/schemas";
 import { cn, formatBytes, formatDateTime } from "@/lib/utils";
 
-const TABS = ["general", "google", "data", "log", "about"] as const;
+const TABS = ["general", "google", "ai", "data", "log", "about"] as const;
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -38,6 +38,7 @@ export function SettingsPage() {
         </Tabs.List>
         <Tabs.Content value="general"><GeneralTab /></Tabs.Content>
         <Tabs.Content value="google"><GoogleTab /><SyncLimits /></Tabs.Content>
+        <Tabs.Content value="ai"><AITab /></Tabs.Content>
         <Tabs.Content value="data"><DataTab /></Tabs.Content>
         <Tabs.Content value="log"><LogTab /></Tabs.Content>
         <Tabs.Content value="about"><AboutTab /></Tabs.Content>
@@ -131,6 +132,7 @@ const CRED_LABELS: Record<CredentialKind, string> = {
   google_ads_developer_token: "google.req.developerToken",
   google_oauth_client_id: "google.req.clientId",
   google_oauth_client_secret: "google.req.clientSecret",
+  anthropic_api_key: "settings.ai.key",
 };
 
 function GoogleTab() {
@@ -149,9 +151,46 @@ function GoogleTab() {
           <span className="ml-auto font-mono text-fg-faint">{creds.data.backend}</span>
         </div>
       )}
-      {creds.data.items.map((i) => (
+      {creds.data.items.filter((i) => i.kind.startsWith("google_")).map((i) => (
         <CredentialRow key={i.kind} kind={i.kind} configured={i.configured} updatedAt={i.updated_at} disabled={!creds.data.secure_store_available} />
       ))}
+    </Panel>
+  );
+}
+
+function AITab() {
+  const { t } = useTranslation();
+  const s = useSettings();
+  const creds = useCredentials();
+  const patch = usePatchSettings();
+  if (!s.data || !creds.data) return <Skeleton className="h-40 w-full max-w-3xl" />;
+  const key = creds.data.items.find((i) => i.kind === "anthropic_api_key");
+  const saved = () => toast(t("settings.saved"), "success");
+  return (
+    <Panel title={t("settings.ai.title")} className="max-w-3xl">
+      <p className="border-b border-border px-4 py-2.5 text-2xs leading-relaxed text-fg-muted">{t("settings.ai.body")}</p>
+      <Row label={t("settings.ai.enabled")} desc={t("settings.ai.enabledDesc")}>
+        <label className="flex items-center gap-2 text-xs">
+          <input type="checkbox" checked={s.data.ai_enabled} aria-label={t("settings.ai.enabled")} onChange={(e) => patch.mutate({ ai_enabled: e.target.checked }, { onSuccess: saved })} />
+          {s.data.ai_enabled ? t("settings.on") : t("settings.off")}
+        </label>
+      </Row>
+      <Row label={t("settings.ai.budget")} desc={t("settings.ai.budgetDesc")}>
+        <Input
+          type="number"
+          className="w-32"
+          min={1}
+          max={1000}
+          defaultValue={s.data.ai_monthly_budget_usd}
+          aria-label={t("settings.ai.budget")}
+          onBlur={(e) => {
+            const v = Number(e.target.value);
+            if (!(Number.isInteger(v) && v >= 1 && v <= 1000)) toast(t("settings.rangeError", { min: 1, max: 1000 }), "danger");
+            else if (v !== s.data.ai_monthly_budget_usd) patch.mutate({ ai_monthly_budget_usd: v }, { onSuccess: saved });
+          }}
+        />
+      </Row>
+      {key ? <CredentialRow kind={key.kind} configured={key.configured} updatedAt={key.updated_at} disabled={!creds.data.secure_store_available} /> : null}
     </Panel>
   );
 }

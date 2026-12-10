@@ -12,8 +12,10 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 
 from webyuz_backend import __version__
+from webyuz_backend.ai.provider import AnthropicProvider, ProviderFactory
 from webyuz_backend.api.deps import AppState
 from webyuz_backend.api.routes import (
+    ai,
     audit,
     clients,
     credentials,
@@ -79,6 +81,7 @@ def create_app(
     google_runtime: GoogleRuntime | None = None,
     sync_inline: bool = False,
     start_scheduler: bool = False,
+    ai_provider_factory: ProviderFactory | None = None,
 ) -> FastAPI:
     if engine is None:
         engine = bootstrap_database(settings)
@@ -116,6 +119,7 @@ def create_app(
         google=runtime,
         sync=worker,
         scheduler=scheduler,
+        ai_provider_factory=ai_provider_factory or AnthropicProvider,
     )
 
     for r in (
@@ -128,6 +132,7 @@ def create_app(
         sync.router,
         notifications.router,
         audit.router,
+        ai.router,
     ):
         app.include_router(r, prefix=API_PREFIX)
 

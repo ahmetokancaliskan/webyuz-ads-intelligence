@@ -252,6 +252,16 @@ TREE: dict[str, Any] = {
 }
 
 
+def _ai_factory(holder: dict[str, Harness]) -> Callable[[str], Any]:
+    def make(key: str) -> Any:
+        factory = holder["h"].ai_factory
+        if factory is None:
+            raise AssertionError("a test reached the AI provider without a fake")
+        return factory(key)
+
+    return make
+
+
 @dataclass
 class Harness:
     client: TestClient
@@ -263,6 +273,8 @@ class Harness:
     browser: Callable[[str], bool] | None = None
     tree: dict[str, Any] = field(default_factory=lambda: TREE)
     fail: set[str] = field(default_factory=set)
+    # Builds the AI provider from the vault key (tests set a fake; no network).
+    ai_factory: Callable[[str], Any] | None = None
 
 
 @pytest.fixture
@@ -298,6 +310,7 @@ def h(settings: Settings, store: InMemorySecretStore) -> Iterator[Harness]:
         secret_store=store,
         google_runtime=runtime,
         sync_inline=True,
+        ai_provider_factory=_ai_factory(holder),
     )
     with TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"}) as c:
         harness = Harness(c, google, store, settings, runtime, gateways)

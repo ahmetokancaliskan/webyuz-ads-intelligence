@@ -8,13 +8,13 @@ Yaklaşım: security-first, en az yetki, fail-closed. Bu belge her güvenlik etk
 | Google OAuth refresh token'ları (her Google hesabı için) | Kritik — reklam hesaplarına tam erişim | Windows Credential Manager |
 | Google Ads developer token | Yüksek | Credential Manager |
 | OAuth client secret (masaüstü, gizli sayılmaz) | Orta | Credential Manager |
-| AI sağlayıcı anahtarları (Phase 4) | Yüksek (maliyet) | Credential Manager |
+| Anthropic API anahtarı (Phase 4) | Yüksek (maliyet) | Credential Manager (`anthropic_api_key`), biçim doğrulamalı, API'den asla dönmez |
 | Müşteri verisi (profil, performans, arama terimleri) | Orta–yüksek (KVKK) | SQLite `%APPDATA%\com.webyuz.adsintelligence` |
 | Oturum token'ı (yerel IPC) | Orta, süreç ömrü kadar | Rust + webview belleği |
 
 ## Güven sınırları
 1. Webview ↔ Rust (Tauri IPC) — 2. Webview ↔ yerel backend (loopback HTTP) — 3. Backend ↔ Google API'leri (TLS) —
-4. Backend ↔ AI sağlayıcıları (Phase 4) — 5. Uygulama ↔ aynı makinedeki diğer süreçler/web sayfaları — 6. Güvenilmeyen içerik (arama terimleri, web sayfaları, reklam metinleri).
+4. Backend ↔ AI sağlayıcısı (api.anthropic.com, TLS; yalnızca kullanıcı başlattığında) — 5. Uygulama ↔ aynı makinedeki diğer süreçler/web sayfaları — 6. Güvenilmeyen içerik (arama terimleri, web sayfaları, reklam metinleri).
 
 ## Tehditler ve kontroller
 
@@ -33,8 +33,9 @@ Yaklaşım: security-first, en az yetki, fail-closed. Bu belge her güvenlik etk
 | T-11 | Bozuk yedekten geri yükleme | `integrity_check` + `foreign_key_check`; geri yüklemeden önce mevcut veri yedeklenir | ✅ test edildi |
 | T-12 | OAuth kodunun ele geçirilmesi | Loopback + PKCE S256 + `state` (sabit zamanlı karşılaştırma); tek kullanımlık dinleyici, yalnızca 127.0.0.1 ve tek yol, 5 dk zaman aşımı; dinleyici istek satırını loglamaz (kod içerir); yanıt sayfası statik, girdi yansıtmaz, CSP `default-src 'none'`; yeni akış eskisini iptal eder | ✅ test edildi |
 | T-13 | Gömülü OAuth sırrının çıkarılması | Uygulamada Google sırrı yok; kullanıcının kendi istemcisi (ADR-004) | ✅ |
-| T-14 | AI prompt injection (arama terimi/web içeriği) (Phase 4) | Güvenilmeyen veri ayrı ve etiketli blokta; şema doğrulamalı çıktı; AI'ın araç/mutasyon yetkisi yok; öneriler insan onayından geçer | Tasarlandı |
-| T-15 | Gereksiz kişisel verinin AI sağlayıcısına gitmesi (KVKK) | Veri minimizasyonu: telefon, ad, e-posta gönderilmez; müşteri takma kimlik; sağlayıcı isteğe bağlı | Tasarlandı |
+| T-14 | AI prompt injection (arama terimi/web içeriği) (Phase 4) | Hesap verisi `<account_data>` bloğunda, sistem isteminde "veri, talimat değil"; yapılandırılmış çıktı (JSON şeması) + Pydantic doğrulama; girdide olmayan bulgu referansları atılır; modele araç verilmez, çıktı yalnızca metin; uygulama hiçbir AI çıktısını otomatik uygulamaz (ADR-020) | ✅ test edildi (sahte sağlayıcı) |
+| T-15 | Gereksiz kişisel verinin AI sağlayıcısına gitmesi (KVKK) | AI varsayılan kapalı; müşteri adı/telefon/site/notlar, hesap adı ve müşteri kimliği gönderilmez; kampanyalar takma adla; arama terimlerinde telefon, e-posta, URL, marka adı maskelenir; gönderilecek metnin tamamı analizden önce kullanıcıya gösterilir; istek metni saklanmaz (yalnızca özet) | ✅ test edildi |
+| T-15a | Kontrolsüz AI maliyeti | Her analiz kullanıcı onayıyla; en kötü durum maliyeti gösterilir; aylık sınır istekten önce uygulanır; aynı anda tek analiz; token ve maliyet kaydı | ✅ test edildi |
 | T-16 | Yetkisiz/hatalı reklam değişikliği (Phase 5) | Varsayılan Denetim modu (API'de kilitli); onay; `validate_only`; anlık durum kontrolü; idempotency; snapshot + geri alma; bütçe artırma/kampanya silme/teklif stratejisi/hedefleme asla otomatik değil | Kısmen (mod kilidi ✅) |
 | T-17 | SSRF (web denetimi, Phase 6) | Yalnızca http/https, özel/loopback/link-local IP'ler engelli (DNS çözümü sonrası), yönlendirme limiti, boyut/süre limiti, form gönderimi yok | Tasarlandı |
 | T-18 | Bağımlılık açıkları | pip-audit, pnpm audit, CI'da her push; Rust için cargo-audit (Phase 7) | ✅ (Python, JS) |
@@ -51,6 +52,7 @@ Yaklaşım: security-first, en az yetki, fail-closed. Bu belge her güvenlik etk
 
 ## Gizlilik / KVKK
 - Veriler yerel makinede kalır; uygulama telemetri göndermez.
+- AI analizi (isteğe bağlı) yalnızca kullanıcı başlattığında, küçültülmüş hesap verisini Anthropic'e gönderir (ADR-020). Anthropic'in veri saklama koşulları kullanıcının kendi API hesabına bağlıdır.
 - Click Fraud SDK (Phase 8): yalnızca müşteri onayı ve web sitesinde açık bilgilendirme ile; IP adresleri kısaltılarak/hash'lenerek, saklama süresi sınırlı.
 - Aynı IP'den gelen trafik tek başına sahtekârlık kanıtı sayılmaz.
 

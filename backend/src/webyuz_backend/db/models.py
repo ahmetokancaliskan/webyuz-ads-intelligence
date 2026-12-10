@@ -554,6 +554,41 @@ class FindingState(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class AIAnalysis(Base):
+    """One AI interpretation of an account's audit run (Phase 4, ADR-020).
+
+    Stores token usage and cost for the monthly budget, and the validated,
+    sanitized result. The request text itself is not stored, only its hash.
+    """
+
+    __tablename__ = "ai_analyses"
+    __table_args__ = (
+        Index("ix_ai_analyses_account_created", "ads_account_id", "created_at"),
+        Index("ix_ai_analyses_created", "created_at"),
+        CheckConstraint("status IN ('succeeded','failed')", name="ai_analysis_status_valid"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE")
+    )
+    audit_run_id: Mapped[str | None] = mapped_column(
+        ForeignKey("audit_runs.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    provider: Mapped[str] = mapped_column(String(32))
+    model: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(10))
+    error_code: Mapped[str | None] = mapped_column(String(48))
+    input_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
+    output_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
+    cost_usd_micros: Mapped[int] = mapped_column(BigInteger, default=0)
+    payload_sha256: Mapped[str] = mapped_column(String(64))
+    request_id: Mapped[str | None] = mapped_column(String(128))
+    # Sanitized AccountAnalysis + local reference maps (F1 -> fingerprint, K1 -> campaign).
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+
+
 class AuditLogEntry(Base):
     """Application-level audit trail (local actions). Ads mutations use change_history (Phase 5)."""
 

@@ -42,7 +42,7 @@ COLLECT_SUBMODULES = [
     f"google.ads.googleads.{ADS_VERSION}.services.services.google_ads_service",
     "google.ads.googleads.interceptors",
 ]
-COPY_METADATA = ["google-ads", "google-api-core", "grpcio"]
+COPY_METADATA = ["google-ads", "google-api-core", "grpcio", "anthropic"]
 
 
 def rust_triple() -> str:

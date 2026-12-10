@@ -15,6 +15,8 @@ def test_defaults(client: TestClient) -> None:
         "sync_backfill_days": 30,
         "auto_sync_enabled": False,
         "auto_sync_interval_hours": 24,
+        "ai_enabled": False,
+        "ai_monthly_budget_usd": 10,
     }
 
 

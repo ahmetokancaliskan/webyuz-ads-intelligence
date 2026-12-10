@@ -3,6 +3,10 @@ import { z } from "zod";
 import { resolveBackend } from "./backend";
 import {
   accountsOverviewSchema,
+  aiAnalysisListSchema,
+  aiAnalysisSchema,
+  aiPreviewSchema,
+  aiStatusSchema,
   adReportSchema,
   adsAccountSchema,
   apiErrorSchema,
@@ -137,6 +141,10 @@ export const api = {
     request("GET", `/reports/conversion-actions${qs({ account_id: accountId })}`, conversionActionsSchema),
   auditInbox: (status: string) => request("GET", `/audit/findings${qs({ status })}`, auditInboxSchema),
   budgetOverview: () => request("GET", "/reports/budget", budgetOverviewSchema),
+  aiStatus: () => request("GET", "/ai/status", aiStatusSchema),
+  aiPreview: (accountId: string) => request("GET", `/ai/preview/${encodeURIComponent(accountId)}`, aiPreviewSchema),
+  aiAnalyze: (accountId: string) => request("POST", "/ai/analyses", aiAnalysisSchema, { account_id: accountId }),
+  aiHistory: (accountId: string) => request("GET", `/ai/analyses${qs({ account_id: accountId })}`, aiAnalysisListSchema),
   latestAudit: (accountId: string) => request("GET", `/audit/latest${qs({ account_id: accountId })}`, auditRunSchema.nullable()),
   runAudit: (accountId: string) => request("POST", "/audit/run", auditRunSchema, { account_id: accountId }),
   setFindingState: (accountId: string, fingerprint: string, status: FindingStatus | null, snoozeDays?: number) =>

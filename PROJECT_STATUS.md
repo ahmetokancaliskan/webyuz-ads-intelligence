@@ -42,12 +42,19 @@ Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 3 tamam (can
 - Müşteri ↔ Google Ads hesabı bağı ve çalışma saatleri (müşteri formu).
 - Denetim Merkezi, Optimizasyon Önerileri (tüm hesaplar) ve Bütçe Analizi sayfaları.
 
+### Phase 4 — Yapay zekâ analizi (ilk adım)
+- Sağlayıcıdan bağımsız AI arayüzü, Anthropic Claude uygulaması (ADR-020), yapılandırılmış çıktı ve doğrulama.
+- Veri minimizasyonu / maskeleme, gönderilecek metnin önizlemesi, aylık maliyet sınırı, analiz geçmişi.
+- Yapay Zekâ Analizi sayfası ve Ayarlar → Yapay zekâ sekmesi. Varsayılan kapalı; gerçek çağrı kullanıcının anahtarı ve onayıyla.
+- Kalan Phase 4 işleri: sohbet asistanı, sektör profilleri (anahtar kelime/negatif şablonları), AI çıktısının gerçek hesap verisiyle kalite değerlendirmesi.
+
 ## Devam eden (Phase 2 kalan)
 - Adım 8: GAQL sorgularının gerçek test hesabıyla canlı doğrulaması (kullanıcının API bilgilerini girmesini bekliyor).
 
 ## Bekleyen (sıradaki)
 - Phase 3 kalibrasyonu: eşiklerin gerçek hesap verisiyle gözden geçirilmesi (canlı erişim gerekiyor).
-- Phase 4: yapay zekâ destekli analiz (yalnızca öneri; ücretli API kullanımı için kullanıcı onayı gerekir).
+- Phase 4 kalanı: sohbet asistanı, sektör profilleri. AI sağlayıcı seçimi kullanıcı onayı bekliyor (önerilen: Anthropic Claude).
+- Phase 5: onaylı değişiklik uygulama (validate_only, anlık durum kontrolü, geri alma).
 
 ## Dış bağımlılıklar nedeniyle bloke / doğrulanmamış
 | Konu | Neden | Gereken |
@@ -57,6 +64,7 @@ Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 3 tamam (can
 | Phase 2 canlı testleri ve Phase 3 yeni GAQL alanları (gösterim payı, saat/cihaz, konum görünümleri) | API bilgileri yok | Developer token (≥ Explorer), Desktop OAuth istemcisi, test hesabı |
 | OAuth yayın durumu kararı | Kullanıcı kararı | Testing (7 gün) vs In production doğrulanmamış (önerilen) |
 | Kod imzalama | Ücretli sertifika | Phase 7'de karar |
+| Gerçek AI analizi | Kullanıcının Anthropic API anahtarı ve ücretli kullanım onayı | Ayarlar → Yapay zekâ'da anahtar + AI'ı açma |
 
 ## Riskler
 | Risk | Etki | Azaltma |

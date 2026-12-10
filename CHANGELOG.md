@@ -2,7 +2,17 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: SemVer.
 
-## [Unreleased] — Phase 3 (Denetim motoru)
+## [Unreleased] — Phase 4 (Yapay zekâ analizi)
+### Eklendi
+- AI analizi (ADR-020): son denetimin bulgularını Anthropic Claude (`claude-opus-5-5`) ile yorumlar; özet, öncelikler (bulgu referanslı, etki/zahmet), öneriler (risk etiketli) ve eksik veriler. Yalnızca öneri; hesapta değişiklik yok.
+- Yapılandırılmış çıktı + Pydantic doğrulama, geçersiz referans temizliği, ret/kesilme/bağlantı hatalarının kodlu kaydı, sunucu tarafı ret yedeği.
+- Veri minimizasyonu ve maskeleme; gönderilecek metnin önizlemesi (`GET /ai/preview/{account}`).
+- Maliyet kontrolü: aylık USD sınırı (varsayılan 10), en kötü durum ön kontrolü, token ve maliyet kaydı; `GET /ai/status`, `POST /ai/analyses`, `GET /ai/analyses`.
+- Ayarlar → Yapay zekâ sekmesi: AI açma/kapama (varsayılan kapalı), aylık sınır, Anthropic API anahtarı (yalnızca Windows Credential Manager).
+- Yapay Zekâ Analizi sayfası: durum, gönderilecek veri ve en kötü durum maliyeti, onaylı analiz, sonuç (kampanya takma adları yerelde gerçek adlara çevrilir), geçmiş analizler.
+- Migration `0009_ai_analyses`. Bağımlılık: `anthropic` 1.x (sidecar öz denetimi SDK'nın yüklendiğini doğrular).
+
+## [Phase 3] — Denetim motoru
 ### Düzeltildi
 - BUD-006: karşılaştırma dönemindeki gün sayısı, metrik satırı olmayan günleri de sayar (sıfıra bölme hatası giderildi).
 

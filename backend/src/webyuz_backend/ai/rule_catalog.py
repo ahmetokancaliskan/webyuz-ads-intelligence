@@ -1,0 +1,56 @@
+"""Short Turkish rule titles sent to the AI model (from AUDIT_RULES.md).
+
+The UI renders its own localized texts; this catalog only tells the model what
+each rule ID means. tests/test_ai.py checks every registered rule has a title.
+"""
+
+from __future__ import annotations
+
+RULE_TITLES: dict[str, str] = {
+    "AD-001": "Reddedilmiş reklam",
+    "AD-002": "Kısıtlı onaylanmış reklam",
+    "AD-003": "RSA başlık sayısı yetersiz",
+    "AD-004": "RSA açıklama sayısı yetersiz",
+    "AD-005": "Reklam gücü düşük",
+    "AD-006": "Tekrarlanan reklam metinleri",
+    "AD-015": "Zayıf CTA",
+    "AD-016": "Düşük performanslı reklam",
+    "BUD-001": "Ay sonu bütçe aşımı riski",
+    "BUD-002": "Bütçe altında harcama",
+    "BUD-003": "Günlük harcama anomalisi",
+    "BUD-004": "Ani CPC artışı",
+    "BUD-005": "Ani CTR düşüşü",
+    "BUD-006": "Ani dönüşüm düşüşü",
+    "BUD-007": "CPA kayması",
+    "CMP-001": "Bütçe nedeniyle kaybedilen gösterim payı",
+    "CMP-002": "Sıralama nedeniyle kaybedilen gösterim payı",
+    "CMP-004": "Arama kampanyasında Display genişlemesi açık",
+    "CMP-005": "Lokasyon seçeneği 'ilgi' içeriyor",
+    "CMP-007": "Akıllı teklif + dönüşüm izleme yok",
+    "CMP-008": "Teklif stratejisi için yetersiz dönüşüm",
+    "CNV-001": "Dönüşüm işlemi yok",
+    "CNV-002": "Uzun süredir dönüşüm yok",
+    "CNV-003": "Birincil dönüşüm yanlış",
+    "CNV-004": "Mükerrer dönüşüm riski",
+    "CNV-005": "Değer ayarı tutarsız",
+    "DT-001": "Mobil CPA yüksek",
+    "DT-002": "Tablet verimsiz",
+    "DT-003": "Verimsiz saat dilimi",
+    "DT-006": "Kapalı saatlerde harcama",
+    "KW-001": "Yüksek maliyetli, dönüşümsüz anahtar kelime",
+    "KW-002": "Hedef CPA'nın çok üzerinde CPA",
+    "KW-004": "Düşük kalite puanı",
+    "KW-008": "Yinelenen anahtar kelime",
+    "KW-009": "Kampanyalar arası çakışan anahtar kelime",
+    "KW-014": "Gösterim almayan anahtar kelimeler",
+    "LOC-001": "Hedef bölge dışı trafik",
+    "LOC-005": "Fiziksel vs ilgi ayrımı",
+    "ST-001": "İş ilanı amaçlı aramalar",
+    "ST-002": "Ücretsiz/bedava amaçlı aramalar",
+    "ST-003": "Bilgi amaçlı aramalar",
+    "ST-006": "Yüksek maliyetli dönüşümsüz terim",
+    "ST-007": "Pozitif anahtar kelime fırsatı",
+    "ST-009": "Negatif önerisinin değerli trafiği engelleme riski",
+    "ST-010": "Paylaşılmayan terim oranı yüksek",
+    "TEC-001": "Otomatik etiketleme kapalı",
+}

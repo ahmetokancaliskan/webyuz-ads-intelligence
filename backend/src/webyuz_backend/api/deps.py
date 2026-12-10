@@ -8,6 +8,7 @@ from fastapi import Depends, Request
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from webyuz_backend.ai.provider import ProviderFactory
 from webyuz_backend.config import Settings
 from webyuz_backend.integrations.google_auth.runtime import GoogleRuntime
 from webyuz_backend.services.scheduler import AutoSyncScheduler
@@ -25,6 +26,7 @@ class AppState:
     google: GoogleRuntime
     sync: SyncWorker
     scheduler: AutoSyncScheduler
+    ai_provider_factory: ProviderFactory
 
 
 def get_state(request: Request) -> AppState:

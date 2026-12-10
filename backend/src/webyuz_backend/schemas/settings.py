@@ -29,6 +29,10 @@ class AppSettings(ApiModel):
     # Background sync of every reachable account. Off until the user turns it on.
     auto_sync_enabled: bool = False
     auto_sync_interval_hours: int = Field(default=24, ge=6, le=168)
+    # AI analysis (Phase 4): off until the user turns it on; every call is still
+    # started by the user, and blocked once this month's spend would pass the cap.
+    ai_enabled: bool = False
+    ai_monthly_budget_usd: int = Field(default=10, ge=1, le=1000)
 
 
 class AppSettingsPatch(ApiModel):
@@ -40,6 +44,8 @@ class AppSettingsPatch(ApiModel):
     sync_backfill_days: int | None = Field(default=None, ge=7, le=90)
     auto_sync_enabled: bool | None = None
     auto_sync_interval_hours: int | None = Field(default=None, ge=6, le=168)
+    ai_enabled: bool | None = None
+    ai_monthly_budget_usd: int | None = Field(default=None, ge=1, le=1000)
 
     @field_validator("operating_mode")
     @classmethod

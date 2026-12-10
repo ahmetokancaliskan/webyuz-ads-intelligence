@@ -9,7 +9,7 @@ describe("module registry", () => {
   it("has the 18 navigation entries from the product spec, in order", () => {
     expect(MODULES.map((m) => tr.nav[m.id as keyof typeof tr.nav])).toEqual([
       "Genel Bakış", "Müşteriler", "Google Hesapları", "Kampanyalar", "Anahtar Kelimeler", "Arama Terimleri", "Reklamlar",
-      "Dönüşümler", "Denetim Merkezi", "Optimizasyon Önerileri", "Bütçe Analizi", "Yapay Zekâ Asistanı", "Web Sitesi Denetimi",
+      "Dönüşümler", "Denetim Merkezi", "Optimizasyon Önerileri", "Bütçe Analizi", "Yapay Zekâ Analizi", "Web Sitesi Denetimi",
       "Click Fraud", "Raporlar", "İşlem Geçmişi", "Bildirimler", "Ayarlar",
     ]);
   });

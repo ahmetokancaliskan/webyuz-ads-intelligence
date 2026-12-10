@@ -12,6 +12,7 @@ class CredentialKind(StrEnum):
     GOOGLE_ADS_DEVELOPER_TOKEN = "google_ads_developer_token"  # noqa: S105  # nosec B105 (slot name, not a secret)
     GOOGLE_OAUTH_CLIENT_ID = "google_oauth_client_id"
     GOOGLE_OAUTH_CLIENT_SECRET = "google_oauth_client_secret"  # noqa: S105  # nosec B105 (slot name, not a secret)
+    ANTHROPIC_API_KEY = "anthropic_api_key"
 
 
 _VALIDATORS: dict[CredentialKind, re.Pattern[str]] = {
@@ -20,6 +21,7 @@ _VALIDATORS: dict[CredentialKind, re.Pattern[str]] = {
         r"^[0-9]{6,30}-[a-z0-9]{10,64}\.apps\.googleusercontent\.com$"
     ),
     CredentialKind.GOOGLE_OAUTH_CLIENT_SECRET: re.compile(r"^[A-Za-z0-9_\-]{10,200}$"),
+    CredentialKind.ANTHROPIC_API_KEY: re.compile(r"^sk-ant-[A-Za-z0-9_\-]{20,300}$"),
 }
 
 

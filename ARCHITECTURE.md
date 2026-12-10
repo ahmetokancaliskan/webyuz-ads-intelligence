@@ -87,11 +87,15 @@ Kural = bağımsız Python modülü, `Rule` protokolü: `id`, `version`, `catego
 `severity`, `evaluate(ctx) -> list[Finding]`. Finding: kanıt (sorgu + değerler), güven, tahmini etki (aralık, "tahmini" etiketiyle),
 önerilen aksiyon, risk, auto-fix ve rollback yeteneği. Deterministik kurallar önce çalışır; AI yalnızca bulguları yorumlar. Bkz. `AUDIT_RULES.md`.
 
-## 7. AI gateway (Phase 4 tasarımı)
+## 7. AI gateway (Phase 4 — uygulandı, ADR-020)
 
 Sağlayıcıdan bağımsız arayüz (Anthropic, OpenAI, Gemini, Ollama). Yapılandırılmış çıktı + JSON Schema doğrulaması, başarısızsa reddedilir.
 Gönderilen veri minimize edilir (müşteri adı/telefon gönderilmez, takma kimlik). Arama terimleri ve web içeriği güvenilmeyen veri olarak
 ayrı bir blokta işaretlenir; modelin çıktısı araç çağıramaz, mutasyon yetkisi yoktur. Maliyet bütçesi ve token sayacı.
+
+Uygulama: `ai/provider.py` (arayüz + Anthropic), `ai/payload.py` (küçültme, maskeleme, istem), `ai/analysis.py` (çıktı şeması,
+temizleme), `ai/pricing.py` (USD mikro birim maliyet), `services/ai.py` (kapılar: açık mı → anahtar → denetim var mı → aylık
+sınır → tek analiz), `api/routes/ai.py`. Test ortamında sağlayıcı `create_app(ai_provider_factory=...)` ile sahtesiyle değiştirilir.
 
 ## 8. UI sistemi
 

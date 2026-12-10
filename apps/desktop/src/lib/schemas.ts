@@ -26,6 +26,8 @@ export const appSettingsSchema = z.object({
   sync_backfill_days: z.number().int().default(30),
   auto_sync_enabled: z.boolean().default(false),
   auto_sync_interval_hours: z.number().int().default(24),
+  ai_enabled: z.boolean().default(false),
+  ai_monthly_budget_usd: z.number().int().default(10),
 });
 export type AppSettings = z.infer<typeof appSettingsSchema>;
 
@@ -33,6 +35,7 @@ export const credentialKinds = [
   "google_ads_developer_token",
   "google_oauth_client_id",
   "google_oauth_client_secret",
+  "anthropic_api_key",
 ] as const;
 export type CredentialKind = (typeof credentialKinds)[number];
 
@@ -533,3 +536,64 @@ export const budgetOverviewSchema = z.object({
   ),
 });
 export type BudgetOverview = z.infer<typeof budgetOverviewSchema>;
+
+// ---- AI analysis (Phase 4) --------------------------------------------------
+
+const level = z.enum(["low", "medium", "high"]);
+export type Level = z.infer<typeof level>;
+
+export const aiStatusSchema = z.object({
+  provider: z.string(),
+  model: z.string(),
+  enabled: z.boolean(),
+  key_configured: z.boolean(),
+  secure_store_available: z.boolean(),
+  monthly_budget_usd_micros: z.number().int(),
+  month_spent_usd_micros: z.number().int(),
+  month_analyses: z.number().int(),
+});
+export type AIStatus = z.infer<typeof aiStatusSchema>;
+
+export const aiPreviewSchema = z.object({
+  account_id: z.string(),
+  audit_run_id: z.string(),
+  audited_at: z.string(),
+  system: z.string(),
+  user: z.string(),
+  estimated_input_tokens: z.number().int(),
+  max_output_tokens: z.number().int(),
+  worst_case_usd_micros: z.number().int(),
+  remaining_budget_usd_micros: z.number().int(),
+});
+export type AIPreview = z.infer<typeof aiPreviewSchema>;
+
+export const accountAnalysisSchema = z.object({
+  summary: z.string(),
+  priorities: z.array(z.object({ finding_ref: z.string(), why: z.string(), expected_effect: level, effort: level })),
+  suggestions: z.array(z.object({ title: z.string(), detail: z.string(), related_findings: z.array(z.string()), risk: level })),
+  data_gaps: z.array(z.string()),
+});
+export type AccountAnalysis = z.infer<typeof accountAnalysisSchema>;
+
+export const aiAnalysisSchema = z.object({
+  id: z.string(),
+  account_id: z.string(),
+  audit_run_id: z.string().nullable(),
+  created_at: z.string(),
+  provider: z.string(),
+  model: z.string(),
+  status: z.enum(["succeeded", "failed"]),
+  error_code: z.string().nullable(),
+  input_tokens: z.number().int(),
+  output_tokens: z.number().int(),
+  cost_usd_micros: z.number().int(),
+  analysis: accountAnalysisSchema.nullable(),
+  dropped_refs: z.number().int(),
+  findings: z.record(
+    z.string(),
+    z.object({ fingerprint: z.string(), rule_id: z.string(), entity_label: z.string(), severity: z.string().nullable() }),
+  ),
+  campaigns: z.record(z.string(), z.string()),
+});
+export type AIAnalysis = z.infer<typeof aiAnalysisSchema>;
+export const aiAnalysisListSchema = z.object({ items: z.array(aiAnalysisSchema) });

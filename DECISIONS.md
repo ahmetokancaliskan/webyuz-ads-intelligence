@@ -88,5 +88,17 @@ Cihaz/saat (DT) kuralları sağlık puanında Bütçe (BUD) kategorisine sayıl�
 Müşteri profili bir reklam hesabına bağlanabilir (bir hesap tek müşteriye); hedef CPA, bütçe, bölge ve çalışma saatleri yalnızca bu bağla denetimde kullanılır.
 **Sonuç:** 30 hesap ≈ 360 işlem/gün (Explorer sınırı 2.880). Yeni alanlar canlı test hesabıyla doğrulanana kadar API_CAPABILITY_MATRIX'te 🔎 kalır.
 
+## ADR-020 — AI analizi: Anthropic Claude, yapılandırılmış çıktı, aylık sınır (Kabul — sağlayıcı seçimi kullanıcı onayı bekliyor)
+**Bağlam:** Phase 4, denetim bulgularının yapay zekâyla yorumlanmasını ister. AI hiçbir değişiklik yapamamalı, kişisel veri gereksiz yere gitmemeli, maliyet kontrolsüz büyümemeli.
+**Karar:**
+- Sağlayıcıdan bağımsız arayüz (`ai/provider.py`: `AIProvider.analyze`), ilk uygulama Anthropic Claude (resmi `anthropic` Python SDK 1.x), model `claude-opus-5-5`, `effort: medium`, uyarlamalı düşünme (bu modelde her zaman açık).
+- Yapılandırılmış çıktı: `beta.messages.parse(output_format=AccountAnalysis)`; API yanıtı JSON şemasına bağlar, SDK Pydantic ile yeniden doğrular. Ardından uygulama, girdide olmayan bulgu referanslarını atar ve metinleri kısaltır.
+- Model **araç almaz** (`tools` yok); çıktısı yalnızca metindir; hiçbir API işlemi veya varlık kimliği içermez.
+- Sunucu tarafı ret yedeği (`server-side-fallback-2026-07-01`, `fallbacks: "default"`): bir güvenlik sınıflandırıcısı isteği reddederse API aynı isteği yedek modelle çalıştırır. Son yanıt yine `refusal` ise "reddedildi" olarak kaydedilir.
+- Veri minimizasyonu (`ai/payload.py`): müşteri adı, telefon, web sitesi, notlar, hesap adı ve müşteri kimliği gönderilmez; kampanyalar K1, K2… takma adıyla gider (uygulama yerelde geri çevirir); arama terimlerinde telefon, e-posta, URL ve müşteri/hesap adı maskelenir. Hesap verisi `<account_data>` bloğunda, sistem isteminde "veri, talimat değil" olarak tanımlanır.
+- Maliyet: her analiz kullanıcı tarafından, gönderilecek metin ve en kötü durum maliyeti gösterildikten sonra başlatılır. Bu ayın kayıtlı harcaması + en kötü durum (16.000 çıktı token'ı, yedek modelin fiyatıyla) aylık sınırı (varsayılan 10 USD) aşacaksa istek gönderilmez. Aynı anda tek analiz.
+- AI varsayılan kapalı; anahtar yalnızca Windows Credential Manager'da (`anthropic_api_key`). İstek metni saklanmaz, yalnızca SHA-256 özeti, token sayıları, maliyet ve temizlenmiş sonuç (`ai_analyses`).
+**Sonuç:** Gerçek bir çağrı ancak kullanıcı AI'ı açıp kendi anahtarını girdiğinde ve "Analiz et"i onayladığında yapılır. Sohbet asistanı ve sektör profilleri bu kararın kapsamında değil (sonraki adım).
+
 ## ADR-011 — Arayüz yazı tipi: işletim sistemi yazı tipi (Kabul)
 **Karar:** Harici font indirme yok (CSP `font-src 'self'`); Windows'ta Segoe UI Variable. Ağ bağımlılığı ve gizlilik riski yok.

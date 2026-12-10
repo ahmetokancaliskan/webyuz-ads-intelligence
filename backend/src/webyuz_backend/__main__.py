@@ -42,7 +42,7 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument(
         "--self-check",
         action="store_true",
-        help="verify bundled dependencies (Google Ads client) load, then exit",
+        help="verify bundled dependencies (Google Ads client, AI SDK) load, then exit",
     )
     return p.parse_args(argv)
 
@@ -78,6 +78,10 @@ def _self_check() -> None:
     client = gw._client(None)
     for name in ("CustomerService", "GoogleAdsService"):
         client.get_service(name)
+    # The AI SDK must load too (no request is made; the key is a dummy).
+    from webyuz_backend.ai.provider import AnthropicProvider
+
+    AnthropicProvider("sk-ant-self-check")
     print(json.dumps({"self_check": "ok", "ads_api": client.version}), flush=True)
 
 

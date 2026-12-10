@@ -46,6 +46,17 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 - 1000 müşteri profili: ilk 100'ün listesi **33,5 ms**, Türkçe katlanmış arama **11,4 ms** (TestClient, aynı süreç, Linux konteyner).
 - Bu değerler düşük/orta seviye Windows donanımı için kanıt değildir; Windows ölçümü Phase 1 kabulünde ve Phase 7'de tekrarlanacaktır.
 
+## Phase 4 sonuçları (2026-12-10, ilk adım)
+| Kontrol | Sonuç |
+|---|---|
+| ruff, ruff format, mypy --strict (102 dosya), bandit, pip-audit | Temiz |
+| pytest | **157 geçti**, 2 atlandı (yalnız Windows); `test_ai.py` (15): AI varsayılan kapalı ve dışarı çağrı yok, anahtar biçimi ve API'den dönmemesi, önizlemede müşteri adı/telefon/hesap adı/müşteri kimliği olmaması ve etiketli veri bloğu, sonuç temizliği (uydurma referanslar atılır) ve maliyet, aylık sınırın istekten önce uygulanması, sağlayıcı hatasının sırsız kaydı, denetimsiz analiz reddi, maskeleme, Anthropic adaptörünün araçsız yapılandırılmış istek göndermesi, ret/kesilme/bağlantı hatası eşlemesi |
+| tsc, ESLint, pnpm audit | Temiz |
+| Vitest | **56 geçti** (`AIAssistant.test`: takma ad çevirisi, engel sırası, sonuç görünümü, başarısız analiz) |
+| Playwright e2e | **15/15 geçti** (Ayarlar → Yapay zekâ: AI kapalı, anahtar alanı parola türünde) |
+| Vite build | Başarılı |
+| Gerçek Anthropic API çağrısı | **Yapılmadı** (kullanıcı anahtarı ve onayı gerekiyor) |
+
 ## Phase 3 sonuçları (2026-12-10)
 | Kontrol | Sonuç |
 |---|---|
