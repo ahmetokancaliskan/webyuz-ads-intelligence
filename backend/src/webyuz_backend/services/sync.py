@@ -1,0 +1,382 @@
+"""Google Ads read-only sync: job queue, operation budget, retries, upserts.
+
+* One job = one account, one date window. A job is never run twice at once
+  for the same account (enqueue skips accounts with an open job).
+* Every API request is counted; a job will not start if it would exceed the
+  rolling 24 h operation budget (``ads_daily_operation_budget``).
+* Daily metrics in the window are replaced atomically, so re-running a sync
+  is idempotent. The last 3 days are always re-read (conversion lag).
+"""
+
+from __future__ import annotations
+
+import random
+import threading
+import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from webyuz_backend.db.base import utcnow
+from webyuz_backend.db.models import (
+    AccountAccess,
+    Campaign,
+    CampaignDailyMetric,
+    GoogleAdsAccount,
+    GoogleConnection,
+    SyncJob,
+)
+from webyuz_backend.integrations.google_ads.gateway import AdsCredentials, AdsError, AdsGateway
+from webyuz_backend.integrations.google_auth.runtime import GoogleRuntime
+from webyuz_backend.logging_setup import get_logger
+from webyuz_backend.repositories.audit import AuditLogRepository
+from webyuz_backend.repositories.secret_refs import SecretRefRepository
+from webyuz_backend.schemas.credentials import CredentialKind
+from webyuz_backend.services.credentials import CredentialService
+from webyuz_backend.services.errors import ConflictError, NotFoundError
+from webyuz_backend.services.settings import load_settings
+from webyuz_backend.vault.store import SecretStore
+
+log = get_logger("webyuz.sync")
+
+CONVERSION_LAG_DAYS = 3
+OPS_PER_ACCOUNT_SYNC = 2  # campaigns + daily metrics
+MAX_ATTEMPTS = 3
+OPEN_STATUSES = ("queued", "running")
+
+
+class BudgetExceededError(Exception):
+    pass
+
+
+def operations_used_24h(session: Session, now: datetime | None = None) -> int:
+    since = (now or utcnow()) - timedelta(hours=24)
+    used = session.scalar(
+        select(func.coalesce(func.sum(SyncJob.operations_used), 0)).where(
+            (SyncJob.finished_at >= since) | (SyncJob.status == "running")
+        )
+    )
+    return int(used or 0)
+
+
+def ensure_budget(session: Session, needed: int) -> None:
+    budget = load_settings(session).ads_daily_operation_budget
+    if operations_used_24h(session) + needed > budget:
+        raise BudgetExceededError
+
+
+def account_today(account: GoogleAdsAccount, now: datetime) -> date:
+    try:
+        tz = ZoneInfo(account.time_zone or "UTC")
+    except (ZoneInfoNotFoundError, ValueError):
+        tz = ZoneInfo("UTC")
+    return now.astimezone(tz).date()
+
+
+def plan_window(session: Session, account: GoogleAdsAccount, now: datetime) -> tuple[date, date]:
+    backfill = load_settings(session).sync_backfill_days
+    today = account_today(account, now)
+    earliest = today - timedelta(days=backfill - 1)
+    last_to = session.scalar(
+        select(func.max(SyncJob.date_to)).where(
+            SyncJob.ads_account_id == account.id,
+            SyncJob.kind == "account_sync",
+            SyncJob.status == "succeeded",
+        )
+    )
+    start = (
+        earliest
+        if last_to is None
+        else max(earliest, last_to - timedelta(days=CONVERSION_LAG_DAYS))
+    )
+    return start, today
+
+
+def pick_access_path(account: GoogleAdsAccount) -> AccountAccess | None:
+    """Prefer direct access, then any manager path, through an active connection."""
+    paths = [p for p in account.access if p.connection.status == "active"]
+    paths.sort(key=lambda p: (p.login_customer_id is not None, p.login_customer_id or ""))
+    return paths[0] if paths else None
+
+
+@dataclass(frozen=True, slots=True)
+class EnqueueResult:
+    queued: list[str]
+    skipped_open: int
+    skipped_no_access: int
+
+
+class SyncService:
+    def __init__(self, session: Session, worker: SyncWorker) -> None:
+        self.session = session
+        self.worker = worker
+
+    def _syncable_accounts(self) -> list[GoogleAdsAccount]:
+        return [
+            a
+            for a in self.session.scalars(
+                select(GoogleAdsAccount).where(GoogleAdsAccount.is_manager.is_(False))
+            )
+            if a.access
+        ]
+
+    def enqueue(self, account_ids: list[str] | None = None) -> EnqueueResult:
+        if account_ids is None:
+            accounts = self._syncable_accounts()
+        else:
+            accounts = []
+            for aid in account_ids:
+                acc = self.session.get(GoogleAdsAccount, aid)
+                if acc is None:
+                    raise NotFoundError("Reklam hesabı bulunamadı.", code="account_not_found")
+                if acc.is_manager:
+                    raise ConflictError(
+                        "MCC hesaplarında kampanya verisi yoktur; alt hesapları senkronize edin.",
+                        code="manager_account",
+                    )
+                accounts.append(acc)
+        open_ids = set(
+            self.session.scalars(
+                select(SyncJob.ads_account_id).where(SyncJob.status.in_(OPEN_STATUSES))
+            )
+        )
+        queued: list[str] = []
+        skipped_open = skipped_no_access = 0
+        for acc in accounts:
+            if acc.id in open_ids:
+                skipped_open += 1
+                continue
+            if pick_access_path(acc) is None:
+                skipped_no_access += 1
+                continue
+            job = SyncJob(kind="account_sync", ads_account_id=acc.id)
+            self.session.add(job)
+            self.session.flush()
+            queued.append(job.id)
+        if queued:
+            AuditLogRepository(self.session).record(
+                "sync.enqueued", entity_type="sync", details={"jobs": len(queued)}
+            )
+        # Jobs must be visible to worker threads before they start.
+        self.session.commit()
+        for job_id in queued:
+            self.worker.submit(job_id)
+        return EnqueueResult(queued, skipped_open, skipped_no_access)
+
+    def recent_jobs(self, limit: int = 50) -> list[SyncJob]:
+        return list(
+            self.session.scalars(select(SyncJob).order_by(SyncJob.queued_at.desc()).limit(limit))
+        )
+
+
+class SyncWorker:
+    """Runs sync jobs on a small thread pool (or inline, for tests)."""
+
+    def __init__(
+        self,
+        session_factory: Callable[[], Session],
+        store: SecretStore | None,
+        service_name: str,
+        runtime: GoogleRuntime,
+        *,
+        max_workers: int = 3,
+        inline: bool = False,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self._session_factory = session_factory
+        self._store = store
+        self._service_name = service_name
+        self._runtime = runtime
+        self._inline = inline
+        self._sleep = sleep
+        self._executor = (
+            None
+            if inline
+            else ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="sync")
+        )
+        self._budget_lock = threading.Lock()
+
+    def submit(self, job_id: str) -> None:
+        if self._executor is None:
+            self.run(job_id)
+        else:
+            self._executor.submit(self.run, job_id)
+
+    def shutdown(self) -> None:
+        if self._executor is not None:
+            self._executor.shutdown(wait=False, cancel_futures=True)
+
+    @staticmethod
+    def mark_interrupted(session_factory: Callable[[], Session]) -> int:
+        """Jobs left open by a previous process can never finish: close them."""
+        session = session_factory()
+        try:
+            jobs = list(session.scalars(select(SyncJob).where(SyncJob.status.in_(OPEN_STATUSES))))
+            for job in jobs:
+                job.status = "failed"
+                job.error_code = "interrupted"
+                job.finished_at = utcnow()
+            session.commit()
+            return len(jobs)
+        finally:
+            session.close()
+
+    # ------------------------------------------------------------------
+    def run(self, job_id: str) -> None:
+        session = self._session_factory()
+        try:
+            self._run(session, job_id)
+        except Exception as exc:
+            session.rollback()
+            log.error("sync.job_crashed", job_id=job_id, error_type=type(exc).__name__)
+            job = session.get(SyncJob, job_id)
+            if job is not None and job.status in OPEN_STATUSES:
+                job.status, job.error_code, job.finished_at = "failed", "internal_error", utcnow()
+                session.commit()
+        finally:
+            session.close()
+
+    def _fail(self, session: Session, job: SyncJob, code: str) -> None:
+        job.status, job.error_code, job.finished_at = "failed", code[:120], utcnow()
+        session.commit()
+        log.info("sync.job_failed", job_id=job.id, error=code)
+
+    def _credentials(self, session: Session, conn: GoogleConnection) -> AdsCredentials | None:
+        if self._store is None:
+            return None
+        creds = CredentialService(session, self._store, self._service_name)
+        dev = creds.read_for_internal_use(CredentialKind.GOOGLE_ADS_DEVELOPER_TOKEN)
+        cid = creds.read_for_internal_use(CredentialKind.GOOGLE_OAUTH_CLIENT_ID)
+        secret = creds.read_for_internal_use(CredentialKind.GOOGLE_OAUTH_CLIENT_SECRET)
+        ref = SecretRefRepository(session).get("google_refresh_token", f"connection:{conn.id}")
+        refresh = self._store.get(ref.vault_service, ref.vault_username) if ref else None
+        if not (dev and cid and secret and refresh):
+            return None
+        return AdsCredentials(dev, cid, secret, refresh)
+
+    def _run(self, session: Session, job_id: str) -> None:
+        job = session.get(SyncJob, job_id)
+        if job is None or job.status != "queued" or job.ads_account_id is None:
+            return
+        account = session.get(GoogleAdsAccount, job.ads_account_id)
+        if account is None:
+            return self._fail(session, job, "account_not_found")
+        path = pick_access_path(account)
+        if path is None:
+            return self._fail(session, job, "no_active_access")
+        creds = self._credentials(session, path.connection)
+        if creds is None:
+            return self._fail(session, job, "credentials_missing")
+
+        now = utcnow()
+        job.date_from, job.date_to = plan_window(session, account, now)
+        job.connection_id = path.connection_id
+        with self._budget_lock:  # budget check + start must be atomic across workers
+            try:
+                ensure_budget(session, OPS_PER_ACCOUNT_SYNC)
+            except BudgetExceededError:
+                return self._fail(session, job, "operation_budget_exceeded")
+            job.status, job.started_at = "running", now
+            # Reserve the operations so parallel jobs see them.
+            job.operations_used = OPS_PER_ACCOUNT_SYNC
+            session.commit()
+
+        gateway = self._runtime.gateway_factory(creds)
+        login = path.login_customer_id
+        error: AdsError | None = None
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            job.attempts = attempt
+            try:
+                campaigns = gateway.list_campaigns(account.customer_id, login)
+                days = gateway.campaign_daily_metrics(
+                    account.customer_id, login, job.date_from, job.date_to
+                )
+                error = None
+                break
+            except AdsError as exc:
+                error = exc
+                if not exc.retryable or attempt == MAX_ATTEMPTS:
+                    break
+                self._sleep(2 ** (attempt - 1) + random.random())  # noqa: S311  # nosec B311 (jitter)
+        job.operations_used = gateway.operations_used
+        if error is not None:
+            if error.needs_reauth:
+                conn = session.get(GoogleConnection, path.connection_id)
+                if conn is not None:
+                    conn.status, conn.last_error_code = "needs_reauth", error.code
+            return self._fail(session, job, f"ads:{error.code}")
+
+        existing = {
+            c.campaign_id: c
+            for c in session.scalars(select(Campaign).where(Campaign.ads_account_id == account.id))
+        }
+        for row in campaigns:
+            c = existing.get(row.campaign_id)
+            if c is None:
+                c = Campaign(ads_account_id=account.id, campaign_id=row.campaign_id)
+                session.add(c)
+            c.name = row.name
+            c.status = row.status
+            c.primary_status = row.primary_status
+            c.channel_type = row.channel_type
+            c.bidding_strategy_type = row.bidding_strategy_type
+            c.budget_amount_micros = row.budget_amount_micros
+            c.start_date_time = row.start_date_time
+            c.end_date_time = row.end_date_time
+            c.synced_at = now
+        session.execute(
+            delete(CampaignDailyMetric).where(
+                CampaignDailyMetric.ads_account_id == account.id,
+                CampaignDailyMetric.date >= job.date_from,
+                CampaignDailyMetric.date <= job.date_to,
+            )
+        )
+        for d in days:
+            session.add(
+                CampaignDailyMetric(
+                    ads_account_id=account.id,
+                    campaign_id=d.campaign_id,
+                    date=d.date,
+                    impressions=d.impressions,
+                    clicks=d.clicks,
+                    cost_micros=d.cost_micros,
+                    conversions=d.conversions,
+                    conversions_value_micros=round(d.conversions_value * 1_000_000),
+                    all_conversions=d.all_conversions,
+                )
+            )
+        account.last_synced_at = utcnow()
+        job.status, job.finished_at = "succeeded", utcnow()
+        job.rows_written = len(campaigns) + len(days)
+        session.commit()
+        log.info(
+            "sync.job_succeeded",
+            job_id=job.id,
+            campaigns=len(campaigns),
+            days=len(days),
+            ops=job.operations_used,
+        )
+        return None
+
+
+def record_discovery_job(
+    session: Session, connection_id: str, gateway: AdsGateway, error_code: str | None
+) -> None:
+    now = utcnow()
+    session.add(
+        SyncJob(
+            kind="discovery",
+            connection_id=connection_id,
+            status="failed" if error_code else "succeeded",
+            started_at=now,
+            finished_at=now,
+            attempts=1,
+            operations_used=gateway.operations_used,
+            error_code=error_code,
+        )
+    )

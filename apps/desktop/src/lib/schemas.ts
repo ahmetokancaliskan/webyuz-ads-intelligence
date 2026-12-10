@@ -22,6 +22,8 @@ export const appSettingsSchema = z.object({
   theme: z.enum(["system", "light", "dark"]),
   operating_mode: z.enum(operatingModes),
   table_density: z.enum(["compact", "comfortable"]),
+  ads_daily_operation_budget: z.number().int().default(2000),
+  sync_backfill_days: z.number().int().default(30),
 });
 export type AppSettings = z.infer<typeof appSettingsSchema>;
 
@@ -193,6 +195,7 @@ export const adsAccountSchema = z.object({
   is_manager: z.boolean(),
   is_test_account: z.boolean(),
   status: z.string().nullable(),
+  last_synced_at: z.string().nullable().default(null),
   access: z.array(
     z.object({
       connection_id: z.string(),
@@ -204,3 +207,75 @@ export const adsAccountSchema = z.object({
   ),
 });
 export type AdsAccount = z.infer<typeof adsAccountSchema>;
+
+/* ---------------- Sync & reports (Phase 2) ---------------- */
+export const syncJobSchema = z.object({
+  id: z.string(),
+  kind: z.enum(["account_sync", "discovery"]),
+  ads_account_id: z.string().nullable(),
+  status: z.enum(["queued", "running", "succeeded", "failed"]),
+  date_from: z.string().nullable(),
+  date_to: z.string().nullable(),
+  queued_at: z.string(),
+  started_at: z.string().nullable(),
+  finished_at: z.string().nullable(),
+  attempts: z.number().int(),
+  operations_used: z.number().int(),
+  rows_written: z.number().int(),
+  error_code: z.string().nullable(),
+});
+export type SyncJob = z.infer<typeof syncJobSchema>;
+
+export const syncEnqueueSchema = z.object({
+  queued: z.number().int(),
+  job_ids: z.array(z.string()),
+  skipped_open: z.number().int(),
+  skipped_no_access: z.number().int(),
+});
+export const syncUsageSchema = z.object({ operations_used_24h: z.number().int(), daily_budget: z.number().int() });
+
+export const metricsSchema = z.object({
+  impressions: z.number(),
+  clicks: z.number(),
+  cost_micros: z.number(),
+  conversions: z.number(),
+  conversions_value_micros: z.number(),
+  all_conversions: z.number(),
+  ctr: z.number().nullable(),
+  average_cpc_micros: z.number().nullable(),
+  conversion_rate: z.number().nullable(),
+  cost_per_conversion_micros: z.number().nullable(),
+  roas: z.number().nullable(),
+});
+export type Metrics = z.infer<typeof metricsSchema>;
+
+export const campaignReportSchema = z.object({
+  account_id: z.string(),
+  customer_id: z.string(),
+  account_name: z.string().nullable(),
+  currency_code: z.string().nullable(),
+  time_zone: z.string().nullable(),
+  date_from: z.string(),
+  date_to: z.string(),
+  previous_from: z.string(),
+  previous_to: z.string(),
+  synced_from: z.string().nullable(),
+  synced_to: z.string().nullable(),
+  coverage_complete: z.boolean(),
+  last_synced_at: z.string().nullable(),
+  totals: metricsSchema,
+  previous_totals: metricsSchema,
+  campaigns: z.array(
+    z.object({
+      campaign_id: z.string(),
+      name: z.string().nullable(),
+      status: z.string().nullable(),
+      primary_status: z.string().nullable(),
+      channel_type: z.string().nullable(),
+      bidding_strategy_type: z.string().nullable(),
+      budget_amount_micros: z.number().nullable(),
+      metrics: metricsSchema,
+    }),
+  ),
+});
+export type CampaignReport = z.infer<typeof campaignReportSchema>;

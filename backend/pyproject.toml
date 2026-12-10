@@ -13,6 +13,7 @@ dependencies = [
   "structlog>=25.0",
   "httpx>=0.28,<1",
   "google-ads>=35.2,<36",
+  "tzdata>=2025.2",
 ]
 
 

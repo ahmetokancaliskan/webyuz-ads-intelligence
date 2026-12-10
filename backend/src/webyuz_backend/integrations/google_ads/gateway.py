@@ -4,6 +4,7 @@ tests use a fake. Nothing here can mutate an Ads account."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Protocol
 
 
@@ -36,6 +37,31 @@ class ClientNode:
     hidden: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class CampaignRow:
+    campaign_id: str
+    name: str
+    status: str
+    primary_status: str | None
+    channel_type: str | None
+    bidding_strategy_type: str | None
+    budget_amount_micros: int | None
+    start_date_time: str | None
+    end_date_time: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class CampaignDayRow:
+    campaign_id: str
+    date: date
+    impressions: int
+    clicks: int
+    cost_micros: int
+    conversions: float
+    conversions_value: float  # account currency units, as the API returns it
+    all_conversions: float
+
+
 class AdsError(Exception):
     """Classified Google Ads / transport failure. ``code`` is safe to store and show."""
 
@@ -55,6 +81,14 @@ class AdsGateway(Protocol):
     def get_customer(self, customer_id: str) -> CustomerInfo: ...
 
     def list_customer_clients(self, manager_id: str) -> list[ClientNode]: ...
+
+    def list_campaigns(
+        self, customer_id: str, login_customer_id: str | None
+    ) -> list[CampaignRow]: ...
+
+    def campaign_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[CampaignDayRow]: ...
 
 
 def normalize_customer_id(value: str) -> str:

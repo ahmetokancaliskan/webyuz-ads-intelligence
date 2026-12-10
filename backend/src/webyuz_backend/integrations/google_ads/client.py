@@ -7,12 +7,15 @@ are called. Every call counts as one operation toward the daily budget.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from datetime import date
 from typing import Any
 
 from webyuz_backend.integrations.google_ads import API_VERSION
 from webyuz_backend.integrations.google_ads.gateway import (
     AdsCredentials,
     AdsError,
+    CampaignDayRow,
+    CampaignRow,
     ClientNode,
     CustomerInfo,
     normalize_customer_id,
@@ -31,6 +34,32 @@ CUSTOMER_CLIENT_QUERY = (
     "customer_client.test_account, customer_client.status, customer_client.level, "
     "customer_client.hidden FROM customer_client"
 )
+
+CAMPAIGNS_QUERY = (
+    "SELECT campaign.id, campaign.name, campaign.status, campaign.primary_status, "
+    "campaign.advertising_channel_type, campaign.bidding_strategy_type, "
+    "campaign.start_date_time, campaign.end_date_time, campaign_budget.amount_micros "
+    "FROM campaign"
+)
+
+
+CAMPAIGN_METRICS_SELECT = (
+    "SELECT campaign.id, segments.date, metrics.impressions, metrics.clicks, "
+    "metrics.cost_micros, metrics.conversions, metrics.conversions_value, "
+    "metrics.all_conversions FROM campaign"
+)
+
+
+def campaign_metrics_query(date_from: date, date_to: date) -> str:
+    # Dates come from date objects (isoformat), never from user text.
+    where = f" WHERE segments.date BETWEEN '{date_from.isoformat()}' AND '{date_to.isoformat()}'"
+    return CAMPAIGN_METRICS_SELECT + where
+
+
+def _enum_name(value: Any) -> str | None:
+    name = getattr(value, "name", None)
+    return str(name) if name else None
+
 
 _RETRYABLE = {
     "quota_error:RESOURCE_EXHAUSTED",
@@ -101,6 +130,47 @@ class GoogleAdsGateway:
             raise AdsError("network_error", retryable=True) from None
         except Exception as exc:  # grpc errors without a GoogleAdsFailure
             raise AdsError(f"transport:{type(exc).__name__}", retryable=True) from None
+
+    def list_campaigns(self, customer_id: str, login_customer_id: str | None) -> list[CampaignRow]:
+        rows = self._search(customer_id, CAMPAIGNS_QUERY, login_customer_id)
+        out: list[CampaignRow] = []
+        for row in rows:
+            c = row.campaign
+            budget = row.campaign_budget.amount_micros if row.campaign_budget else None
+            out.append(
+                CampaignRow(
+                    campaign_id=str(c.id),
+                    name=c.name,
+                    status=_enum_name(c.status) or "UNKNOWN",
+                    primary_status=_enum_name(c.primary_status),
+                    channel_type=_enum_name(c.advertising_channel_type),
+                    bidding_strategy_type=_enum_name(c.bidding_strategy_type),
+                    budget_amount_micros=int(budget) if budget else None,
+                    start_date_time=c.start_date_time or None,
+                    end_date_time=c.end_date_time or None,
+                )
+            )
+        return out
+
+    def campaign_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[CampaignDayRow]:
+        rows = self._search(
+            customer_id, campaign_metrics_query(date_from, date_to), login_customer_id
+        )
+        return [
+            CampaignDayRow(
+                campaign_id=str(row.campaign.id),
+                date=date.fromisoformat(row.segments.date),
+                impressions=int(row.metrics.impressions),
+                clicks=int(row.metrics.clicks),
+                cost_micros=int(row.metrics.cost_micros),
+                conversions=float(row.metrics.conversions),
+                conversions_value=float(row.metrics.conversions_value),
+                all_conversions=float(row.metrics.all_conversions),
+            )
+            for row in rows
+        ]
 
     def _search(self, customer_id: str, query: str, login: str | None) -> Iterable[Any]:
         service = self._client(login).get_service("GoogleAdsService")

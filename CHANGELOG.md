@@ -13,6 +13,11 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: S
 - Arayüz: Google Hesapları sayfası (bağlanma penceresi, durum rozetleri, kontrol/keşif/kaldırma, reklam hesapları tablosu), Genel Bakış'ta gerçek bağlantı/hesap sayıları.
 - Migration `0002_google_discovery` (`last_discovered_at`, `account_access.hidden`).
 - Sidecar `--self-check`: paketlenmiş Google Ads istemcisinin yüklenebildiğini çevrimdışı doğrular; derleme betiği her derlemede çalıştırır.
+- Senkronizasyon motoru: hesap bazlı iş kuyruğu (3 eşzamanlı), aynı hesap için çift iş engeli, 24 saatlik Google Ads API işlem bütçesi (keşif dahil), geçici hatalarda üstel yeniden deneme, yeniden başlatmada yarım kalan işlerin kapatılması.
+- Kampanyalar + günlük kampanya metrikleri (v26 GAQL), hesap saat diliminde tarih, para micros + hesap para birimi; pencere bazlı idempotent yazma, son 3 günün yeniden okunması.
+- Kampanya raporu API'si: tarih aralığı, önceki dönem, toplamlardan oranlar (sıfıra bölme yerine boş), senkronize kapsam göstergesi.
+- Kampanyalar sayfası (hesap ve aralık seçimi, özet + önceki dönem değişimi, kampanya tablosu, senkronizasyon durumu, API işlemi sayacı); Ayarlar'da işlem bütçesi ve geçmiş gün sayısı.
+- Migration `0003_sync_campaigns`.
 ### Düzeltildi
 - Kasa: keyring'in zincir arka ucu (ChainerBackend) güvensiz üyeleri de içerebilirken kabul ediliyordu. Artık zincirin güvenli üyesi (Windows'ta WinVaultKeyring) doğrudan kullanılıyor; güvenli üye yoksa fail-closed.
 - Windows: veritabanı yolu URL'de `C%3A` olarak kodlandığında Alembic'in configparser'ı çöküyordu (ilk Windows CI çalışmasında bulundu). URL artık yapılandırmaya yazılmıyor.

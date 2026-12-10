@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 
 from webyuz_backend.schemas.common import ApiModel
 
@@ -22,6 +22,10 @@ class AppSettings(ApiModel):
     theme: Literal["system", "light", "dark"] = "system"
     operating_mode: OperatingMode = OperatingMode.AUDIT
     table_density: Literal["compact", "comfortable"] = "compact"
+    # Google Ads API operations the app may spend in any rolling 24 h. Explorer
+    # access allows 2,880/day on production accounts; keep headroom.
+    ads_daily_operation_budget: int = Field(default=2000, ge=50, le=1_000_000)
+    sync_backfill_days: int = Field(default=30, ge=7, le=90)
 
 
 class AppSettingsPatch(ApiModel):
@@ -29,6 +33,8 @@ class AppSettingsPatch(ApiModel):
     theme: Literal["system", "light", "dark"] | None = None
     operating_mode: OperatingMode | None = None
     table_density: Literal["compact", "comfortable"] | None = None
+    ads_daily_operation_budget: int | None = Field(default=None, ge=50, le=1_000_000)
+    sync_backfill_days: int | None = Field(default=None, ge=7, le=90)
 
     @field_validator("operating_mode")
     @classmethod

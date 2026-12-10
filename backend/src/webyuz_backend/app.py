@@ -13,7 +13,7 @@ from sqlalchemy import Engine
 
 from webyuz_backend import __version__
 from webyuz_backend.api.deps import AppState
-from webyuz_backend.api.routes import clients, credentials, google, maintenance, system
+from webyuz_backend.api.routes import clients, credentials, google, maintenance, sync, system
 from webyuz_backend.api.routes import settings as settings_routes
 from webyuz_backend.config import Environment, Settings
 from webyuz_backend.db import maintenance as db_maintenance
@@ -24,6 +24,7 @@ from webyuz_backend.logging_setup import get_logger
 from webyuz_backend.security.auth import LocalAuthMiddleware, allowed_hosts_for
 from webyuz_backend.security.redaction import redact_text
 from webyuz_backend.services.errors import ServiceError
+from webyuz_backend.services.sync import SyncWorker
 from webyuz_backend.vault.store import KeyringSecretStore, SecretStore, SecretStoreError
 
 log = get_logger("webyuz.app")
@@ -66,6 +67,7 @@ def create_app(
     engine: Engine | None = None,
     secret_store: SecretStore | None = None,
     google_runtime: GoogleRuntime | None = None,
+    sync_inline: bool = False,
 ) -> FastAPI:
     if engine is None:
         engine = bootstrap_database(settings)
@@ -83,13 +85,21 @@ def create_app(
         redoc_url=None,
         openapi_url="/openapi.json" if settings.is_dev else None,
     )
+    session_factory = make_session_factory(engine)
+    runtime = google_runtime or GoogleRuntime()
+    interrupted = SyncWorker.mark_interrupted(session_factory)
+    if interrupted:
+        log.info("sync.interrupted_jobs_closed", count=interrupted)
     app.state.webyuz = AppState(
         settings=settings,
         engine=engine,
-        session_factory=make_session_factory(engine),
+        session_factory=session_factory,
         secret_store=secret_store,
         secret_store_error=store_error,
-        google=google_runtime or GoogleRuntime(),
+        google=runtime,
+        sync=SyncWorker(
+            session_factory, secret_store, settings.keyring_service, runtime, inline=sync_inline
+        ),
     )
 
     for r in (
@@ -99,6 +109,7 @@ def create_app(
         clients.router,
         maintenance.router,
         google.router,
+        sync.router,
     ):
         app.include_router(r, prefix=API_PREFIX)
 

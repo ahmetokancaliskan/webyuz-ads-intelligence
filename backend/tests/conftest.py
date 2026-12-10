@@ -40,3 +40,7 @@ def anon_client(settings: Settings, store: InMemorySecretStore) -> Iterator[Test
     with TestClient(app) as c:
         yield c
     engine.dispose()
+
+
+# Imported last: the harness uses TOKEN from this module.
+from tests.google_harness import h  # noqa: E402, F401  (shared fixture)

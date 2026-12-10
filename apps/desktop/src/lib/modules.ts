@@ -38,7 +38,7 @@ export const MODULES: AppModule[] = [
   { id: "overview", path: "/", icon: LayoutDashboard, status: "available", shortcut: "G O" },
   { id: "clients", path: "/clients", icon: Building2, status: "available", shortcut: "G C" },
   { id: "googleAccounts", path: "/google-accounts", icon: KeyRound, status: "available", shortcut: "G G" },
-  { id: "campaigns", path: "/campaigns", icon: Megaphone, status: "planned", phase: 2 },
+  { id: "campaigns", path: "/campaigns", icon: Megaphone, status: "available", shortcut: "G K" },
   { id: "keywords", path: "/keywords", icon: Target, status: "planned", phase: 2 },
   { id: "searchTerms", path: "/search-terms", icon: Search, status: "planned", phase: 2 },
   { id: "ads", path: "/ads", icon: FileBarChart2, status: "planned", phase: 2 },

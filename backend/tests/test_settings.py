@@ -11,6 +11,8 @@ def test_defaults(client: TestClient) -> None:
         "theme": "system",
         "operating_mode": "audit",
         "table_density": "compact",
+        "ads_daily_operation_budget": 2000,
+        "sync_backfill_days": 30,
     }
 
 

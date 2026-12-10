@@ -1,0 +1,85 @@
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from webyuz_backend.schemas.common import ApiModel, OutModel
+
+
+class SyncRequest(ApiModel):
+    # None = every non-manager account with an access path.
+    account_ids: list[str] | None = Field(default=None, max_length=1000)
+
+
+class SyncEnqueueOut(BaseModel):
+    queued: int
+    job_ids: list[str]
+    skipped_open: int
+    skipped_no_access: int
+
+
+class SyncJobOut(OutModel):
+    id: str
+    kind: Literal["account_sync", "discovery"]
+    ads_account_id: str | None
+    status: Literal["queued", "running", "succeeded", "failed"]
+    date_from: date | None
+    date_to: date | None
+    queued_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+    attempts: int
+    operations_used: int
+    rows_written: int
+    error_code: str | None
+
+
+class SyncUsageOut(BaseModel):
+    operations_used_24h: int
+    daily_budget: int
+
+
+class MetricsOut(BaseModel):
+    impressions: int
+    clicks: int
+    cost_micros: int
+    conversions: float
+    conversions_value_micros: int
+    all_conversions: float
+    ctr: float | None
+    average_cpc_micros: int | None
+    conversion_rate: float | None
+    cost_per_conversion_micros: int | None
+    roas: float | None
+
+
+class CampaignRowOut(BaseModel):
+    campaign_id: str
+    name: str | None
+    status: str | None
+    primary_status: str | None
+    channel_type: str | None
+    bidding_strategy_type: str | None
+    budget_amount_micros: int | None
+    metrics: MetricsOut
+
+
+class CampaignReportOut(BaseModel):
+    account_id: str
+    customer_id: str
+    account_name: str | None
+    currency_code: str | None
+    time_zone: str | None
+    date_from: date
+    date_to: date
+    previous_from: date
+    previous_to: date
+    synced_from: date | None
+    synced_to: date | None
+    coverage_complete: bool
+    last_synced_at: datetime | None
+    totals: MetricsOut
+    previous_totals: MetricsOut
+    campaigns: list[CampaignRowOut]

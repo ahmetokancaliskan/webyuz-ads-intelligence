@@ -42,6 +42,11 @@ from webyuz_backend.services.errors import (
     ServiceError,
     UnavailableError,
 )
+from webyuz_backend.services.sync import (
+    BudgetExceededError,
+    ensure_budget,
+    record_discovery_job,
+)
 from webyuz_backend.vault.store import SecretStore, SecretStoreError
 
 log = get_logger("webyuz.google")
@@ -260,8 +265,16 @@ class GoogleConnectionService:
             raise ConflictError(
                 "Önce OAuth istemcisini kaydedin.", code="oauth_client_not_configured"
             )
+        refresh_token = self._refresh_token(conn)
+        try:
+            ensure_budget(self.session, 1)
+        except BudgetExceededError:
+            raise ConflictError(
+                "Günlük Google Ads API işlem bütçesi doldu. Ayarlar'dan bütçeyi kontrol edin.",
+                code="operation_budget_exceeded",
+            ) from None
         gateway = self.runtime.gateway_factory(
-            AdsCredentials(dev_token, client_id, secret, self._refresh_token(conn))
+            AdsCredentials(dev_token, client_id, secret, refresh_token)
         )
         try:
             accessible = gateway.list_accessible_customers()
@@ -269,6 +282,7 @@ class GoogleConnectionService:
             conn.last_error_code = exc.code
             if exc.needs_reauth:
                 conn.status = "needs_reauth"
+            record_discovery_job(self.session, conn.id, gateway, f"ads:{exc.code}")
             self.session.commit()  # keep the status even though the request fails
             raise ServiceError(
                 "Google Ads hesap listesi alınamadı.", code=f"ads:{exc.code}"
@@ -285,6 +299,7 @@ class GoogleConnectionService:
                 if exc.needs_reauth:
                     conn.status = "needs_reauth"
                     conn.last_error_code = exc.code
+                    record_discovery_job(self.session, conn.id, gateway, f"ads:{exc.code}")
                     self.session.commit()
                     raise ServiceError("Google yetkisi geçersiz.", code=f"ads:{exc.code}") from None
                 failed.append((cid, exc.code))
@@ -359,6 +374,7 @@ class GoogleConnectionService:
 
         conn.last_discovered_at = now
         conn.last_error_code = None if not failed else "partial_discovery"
+        record_discovery_job(self.session, conn.id, gateway, None)
         if conn.status != "needs_reauth":
             conn.status = "active"
         self.audit.record(

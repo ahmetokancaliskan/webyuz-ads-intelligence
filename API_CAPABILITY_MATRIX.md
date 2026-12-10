@@ -11,10 +11,11 @@ canlı test hesabıyla yeniden doğrulanacak · ⚠️ kısıt/şüphe · ❌ AP
 | Python istemcisi | `google-ads` 35.2.0; paket içinde v23–v26 modülleri; Python 3.10–3.14 | ✅ (wheel incelendi) | PyPI |
 | Developer token erişim seviyeleri | Test (yalnız test hesapları, 15.000 op/gün) · **Explorer** (üretim 2.880 op/gün, test 15.000; hesap oluşturma/bağlama, kullanıcı yönetimi, planlama, faturalama ve multi-party approval kısıtlı) · Basic (15.000/gün) · Standard (sınırsız) | ✅ | [Access levels](https://developers.google.com/google-ads/api/docs/api-policy/access-levels) |
 | OAuth kapsamı | `https://www.googleapis.com/auth/adwords` | 🔎 | OAuth overview |
-| Hesap keşfi | `CustomerService.ListAccessibleCustomers` (doğrudan erişilen hesaplar, login-customer-id gerekmez) | 🔎 | |
-| MCC alt ağacı | GAQL `FROM customer_client` (level, manager, status, currency, time_zone) + `login-customer-id` başlığı | 🔎 | |
-| Raporlama | `GoogleAdsService.Search` / `SearchStream`, GAQL | 🔎 | |
-| Kampanya metrikleri | impressions, clicks, cost_micros, ctr, average_cpc, conversions, conversions_value, cost_per_conversion, all_conversions | 🔎 | |
+| Hesap keşfi | `CustomerService.ListAccessibleCustomers` (doğrudan erişilen hesaplar, login-customer-id gerekmez) | ✅ (v26 istemcisinde doğrulandı; canlı test bekliyor) | google-ads 35.2 `CustomerServiceClient` |
+| MCC alt ağacı | GAQL `FROM customer_client` (id, level, manager, hidden, status, currency_code, time_zone, test_account) + `login-customer-id` başlığı | ✅ alanlar v26 proto tanımında | `v26/resources/customer_client` |
+| Raporlama | `GoogleAdsService.Search` / `SearchStream`, GAQL. Her Search/SearchStream isteği 1 işlem; geçerli `next_page_token` ile sayfa istekleri işlem sayılmaz | ✅ | [Quotas](https://developers.google.com/google-ads/api/docs/best-practices/quotas) |
+| Kampanya özellikleri | `campaign.id, name, status, primary_status, advertising_channel_type, bidding_strategy_type, start_date_time, end_date_time` + `campaign_budget.amount_micros`. **v26'da `start_date`/`end_date` yerine `start_date_time`/`end_date_time`** ("yyyy-MM-dd HH:mm:ss", hesap saat dilimi) | ✅ v26 proto tanımı | `v26/resources/campaign`, [fields](https://developers.google.com/google-ads/api/fields/v26/campaign) |
+| Kampanya metrikleri | Senkronize edilen: `segments.date` + `metrics.impressions, clicks, cost_micros, conversions, conversions_value, all_conversions`. CTR, ort. TBM, dönüşüm başı maliyet, ROAS toplamlardan uygulamada hesaplanır (oranların ortalaması alınmaz). `conversions` yalnızca `include_in_conversions_metric` olan işlemleri içerir | ✅ v26 proto tanımı; canlı test bekliyor | `v26/common/metrics` |
 | Gösterim payı | `metrics.search_impression_share`, `search_budget_lost_impression_share`, `search_rank_lost_impression_share` (Search kampanyaları) | 🔎 | |
 | Kalite puanı | `ad_group_criterion.quality_info.quality_score`, `creative_quality_score`, `post_click_quality_score`, `search_predicted_ctr` (keyword_view / ad_group_criterion) | 🔎 | |
 | Arama terimleri | `search_term_view` (Search/Shopping); gizlilik eşiği altındaki terimler raporlanmaz — eksik veri "paylaşılmadı" olarak gösterilir | 🔎 ⚠️ | |

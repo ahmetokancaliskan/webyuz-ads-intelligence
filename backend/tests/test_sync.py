@@ -1,0 +1,297 @@
+"""Phase 2: read-only sync engine and campaign reports (fake Google Ads)."""
+
+from __future__ import annotations
+
+import time
+from datetime import date, datetime, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from tests.google_harness import TREE, Harness, configure, connect
+from webyuz_backend.db.base import utcnow
+from webyuz_backend.db.models import CampaignDailyMetric, SyncJob
+from webyuz_backend.integrations.google_ads.gateway import AdsError, CampaignDayRow, CampaignRow
+from webyuz_backend.services.sync import SyncWorker
+
+TODAY = datetime.now(ZoneInfo("Europe/Istanbul")).date()
+
+
+def camp(cid: str, name: str, status: str = "ENABLED") -> CampaignRow:
+    return CampaignRow(
+        cid,
+        name,
+        status,
+        "ELIGIBLE",
+        "SEARCH",
+        "MAXIMIZE_CONVERSIONS",
+        500_000_000,
+        "2026-01-01 00:00:00",
+        None,
+    )
+
+
+def day(
+    cid: str, d: date, *, impr: int, clicks: int, cost_tl: float, conv: float, value: float
+) -> CampaignDayRow:
+    return CampaignDayRow(cid, d, impr, clicks, round(cost_tl * 1_000_000), conv, value, conv)
+
+
+def sync_tree() -> dict[str, Any]:
+    d0, d1 = TODAY, TODAY - timedelta(days=1)
+    old = TODAY - timedelta(days=40)  # outside the 30-day backfill
+    return {
+        **TREE,
+        "campaigns": {
+            "2222222222": [camp("11", "Diş Implant Arama"), camp("12", "Marka", "PAUSED")],
+            "3333333333": [camp("21", "Avukat Arama")],
+        },
+        "metrics": {
+            "2222222222": [
+                day("11", d0, impr=1000, clicks=50, cost_tl=250.0, conv=5, value=5000.0),
+                day("11", d1, impr=500, clicks=25, cost_tl=125.5, conv=0, value=0.0),
+                day("11", old, impr=9, clicks=9, cost_tl=9.0, conv=9, value=9.0),
+            ],
+            "3333333333": [day("21", d0, impr=0, clicks=0, cost_tl=0.0, conv=0, value=0.0)],
+        },
+        "fail_queue": {},
+    }
+
+
+def ready(h: Harness) -> dict[str, str]:
+    """Connect, discover and return customer_id -> internal account id."""
+    configure(h)
+    h.tree = sync_tree()
+    cid = connect(h)
+    assert h.client.post(f"/api/v1/google/connections/{cid}/discover").status_code == 200
+    h.client.app.state.webyuz.sync._sleep = lambda _s: None  # type: ignore[attr-defined]
+    return {a["customer_id"]: a["id"] for a in h.client.get("/api/v1/google/ads-accounts").json()}
+
+
+def jobs(h: Harness) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = h.client.get("/api/v1/sync/jobs").json()
+    return out
+
+
+def report(h: Harness, account_id: str, d1: date, d2: date) -> dict[str, Any]:
+    r = h.client.get(
+        "/api/v1/reports/campaigns",
+        params={"account_id": account_id, "date_from": d1.isoformat(), "date_to": d2.isoformat()},
+    )
+    assert r.status_code == 200, r.text
+    body: dict[str, Any] = r.json()
+    return body
+
+
+def session(h: Harness) -> Any:
+    return h.client.app.state.webyuz.session_factory()  # type: ignore[attr-defined]
+
+
+def test_nothing_to_sync_before_discovery(h: Harness) -> None:
+    configure(h)
+    r = h.client.post("/api/v1/sync", json={})
+    assert r.status_code == 202
+    assert r.json()["queued"] == 0
+
+
+def test_sync_all_uses_right_login_and_window(h: Harness) -> None:
+    ids = ready(h)
+    r = h.client.post("/api/v1/sync", json={}).json()
+    assert r["queued"] == 3  # 2222, 3333, 4444; the MCC itself is skipped
+    done = [j for j in jobs(h) if j["kind"] == "account_sync"]
+    assert {j["status"] for j in done} == {"succeeded"}
+    by_account = {j["ads_account_id"]: j for j in done}
+    j = by_account[ids["2222222222"]]
+    assert j["date_to"] == TODAY.isoformat()
+    assert j["date_from"] == (TODAY - timedelta(days=29)).isoformat()
+    assert j["operations_used"] == 2
+    assert j["rows_written"] == 2 + 2  # 2 campaigns + 2 day rows in the window
+
+    calls = [c for gw in h.gateways for c in gw.calls if c[0] == "campaigns"]
+    logins = {c[1]: c[2] for c in calls}
+    assert logins["2222222222"] is None  # direct access preferred
+    assert logins["3333333333"] == "1111111111"  # only reachable through the MCC
+
+
+def test_report_totals_ratios_and_previous_period(h: Harness) -> None:
+    ids = ready(h)
+    h.client.post("/api/v1/sync", json={"account_ids": [ids["2222222222"]]})
+    rep = report(h, ids["2222222222"], TODAY - timedelta(days=6), TODAY)
+    assert rep["currency_code"] == "TRY"
+    assert rep["coverage_complete"] is True
+    t = rep["totals"]
+    assert t["impressions"] == 1500
+    assert t["clicks"] == 75
+    assert t["cost_micros"] == 375_500_000
+    assert t["conversions"] == 5
+    assert t["conversions_value_micros"] == 5_000_000_000
+    assert t["ctr"] == pytest.approx(0.05)
+    assert t["average_cpc_micros"] == round(375_500_000 / 75)
+    assert t["cost_per_conversion_micros"] == 75_100_000
+    assert t["roas"] == pytest.approx(5000 / 375.5)
+    assert rep["previous_to"] == (TODAY - timedelta(days=7)).isoformat()
+    assert rep["previous_totals"]["impressions"] == 0
+    assert rep["previous_totals"]["ctr"] is None  # no division by zero, no fake 0 %
+
+    names = [c["name"] for c in rep["campaigns"]]
+    assert names == ["Diş Implant Arama", "Marka"]  # by spend, zero-spend campaigns kept
+    marka = rep["campaigns"][1]
+    assert marka["status"] == "PAUSED"
+    assert marka["metrics"]["clicks"] == 0
+    assert marka["metrics"]["average_cpc_micros"] is None
+
+
+def test_report_flags_unsynced_ranges(h: Harness) -> None:
+    ids = ready(h)
+    assert report(h, ids["2222222222"], TODAY, TODAY)["coverage_complete"] is False
+    h.client.post("/api/v1/sync", json={"account_ids": [ids["2222222222"]]})
+    long_ago = report(h, ids["2222222222"], TODAY - timedelta(days=60), TODAY)
+    assert long_ago["coverage_complete"] is False
+    assert long_ago["totals"]["impressions"] == 1500  # data outside the window was never fetched
+
+
+def test_resync_is_idempotent_and_rereads_conversion_lag(h: Harness) -> None:
+    ids = ready(h)
+    acc = ids["2222222222"]
+    h.client.post("/api/v1/sync", json={"account_ids": [acc]})
+    # Google restates yesterday (late conversions).
+    h.tree["metrics"]["2222222222"][1] = day(
+        "11", TODAY - timedelta(days=1), impr=500, clicks=25, cost_tl=125.5, conv=2, value=900.0
+    )
+    h.client.post("/api/v1/sync", json={"account_ids": [acc]})
+    second = next(j for j in jobs(h) if j["ads_account_id"] == acc)
+    assert second["date_from"] == (TODAY - timedelta(days=3)).isoformat()
+    rep = report(h, acc, TODAY - timedelta(days=6), TODAY)
+    assert rep["totals"]["impressions"] == 1500  # not doubled
+    assert rep["totals"]["conversions"] == 7
+    with session(h) as s:
+        assert s.query(CampaignDailyMetric).filter_by(ads_account_id=acc).count() == 2
+
+
+def test_operation_budget_is_enforced(h: Harness) -> None:
+    ids = ready(h)
+    h.client.patch("/api/v1/settings", json={"ads_daily_operation_budget": 50})
+    usage = h.client.get("/api/v1/sync/usage").json()
+    assert usage == {"operations_used_24h": 4, "daily_budget": 50}  # the discovery run
+    with session(h) as s:
+        s.add(
+            SyncJob(kind="discovery", status="succeeded", finished_at=utcnow(), operations_used=46)
+        )
+        s.commit()
+    h.client.post("/api/v1/sync", json={"account_ids": [ids["2222222222"]]})
+    assert jobs(h)[0]["status"] == "failed"
+    assert jobs(h)[0]["error_code"] == "operation_budget_exceeded"
+    # Discovery is blocked too.
+    conn = h.client.get("/api/v1/google/connections").json()[0]["id"]
+    r = h.client.post(f"/api/v1/google/connections/{conn}/discover")
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "operation_budget_exceeded"
+
+
+def test_retryable_errors_are_retried(h: Harness) -> None:
+    ids = ready(h)
+    h.tree["fail_queue"]["campaigns"] = [
+        AdsError("quota_error:RESOURCE_TEMPORARILY_EXHAUSTED", retryable=True)
+    ]
+    h.client.post("/api/v1/sync", json={"account_ids": [ids["2222222222"]]})
+    job = jobs(h)[0]
+    assert job["status"] == "succeeded"
+    assert job["attempts"] == 2
+    assert job["operations_used"] == 3  # the failed request counts too
+
+
+def test_permission_error_fails_without_retry(h: Harness) -> None:
+    ids = ready(h)
+    h.tree["fail_queue"]["campaigns"] = [AdsError("authorization_error:USER_PERMISSION_DENIED")]
+    h.client.post("/api/v1/sync", json={"account_ids": [ids["2222222222"]]})
+    job = jobs(h)[0]
+    assert job["status"] == "failed"
+    assert job["attempts"] == 1
+    assert job["error_code"] == "ads:authorization_error:USER_PERMISSION_DENIED"
+
+
+def test_auth_error_marks_connection(h: Harness) -> None:
+    ids = ready(h)
+    h.tree["fail_queue"]["campaigns"] = [
+        AdsError("authentication_error:OAUTH_TOKEN_REVOKED", needs_reauth=True)
+    ]
+    h.client.post("/api/v1/sync", json={"account_ids": [ids["2222222222"]]})
+    assert h.client.get("/api/v1/google/connections").json()[0]["status"] == "needs_reauth"
+    # No active path left: further syncs are skipped, not attempted.
+    r = h.client.post("/api/v1/sync", json={}).json()
+    assert r["queued"] == 0
+    assert r["skipped_no_access"] == 3
+
+
+def test_enqueue_validation(h: Harness) -> None:
+    ids = ready(h)
+    r = h.client.post("/api/v1/sync", json={"account_ids": [ids["1111111111"]]})
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "manager_account"
+    assert h.client.post("/api/v1/sync", json={"account_ids": ["nope"]}).status_code == 404
+
+
+def test_open_job_is_not_duplicated(h: Harness) -> None:
+    ids = ready(h)
+    with session(h) as s:
+        s.add(SyncJob(kind="account_sync", ads_account_id=ids["2222222222"], status="running"))
+        s.commit()
+    r = h.client.post("/api/v1/sync", json={"account_ids": [ids["2222222222"]]}).json()
+    assert r == {"queued": 0, "job_ids": [], "skipped_open": 1, "skipped_no_access": 0}
+
+
+def test_interrupted_jobs_are_closed_on_start(h: Harness) -> None:
+    ready(h)
+    factory = h.client.app.state.webyuz.session_factory  # type: ignore[attr-defined]
+    with factory() as s:
+        s.add(SyncJob(kind="account_sync", status="running"))
+        s.commit()
+    assert SyncWorker.mark_interrupted(factory) == 1
+    assert jobs(h)[0]["error_code"] == "interrupted"
+
+
+def test_threaded_worker(h: Harness) -> None:
+    ready(h)
+    state = h.client.app.state.webyuz  # type: ignore[attr-defined]
+    worker = SyncWorker(
+        state.session_factory,
+        state.secret_store,
+        state.settings.keyring_service,
+        state.google,
+        max_workers=2,
+    )
+    state.sync = worker
+    try:
+        r = h.client.post("/api/v1/sync", json={}).json()
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            statuses = {j["status"] for j in jobs(h) if j["id"] in r["job_ids"]}
+            if statuses == {"succeeded"}:
+                break
+            time.sleep(0.05)
+        assert statuses == {"succeeded"}
+    finally:
+        worker.shutdown()
+
+
+def test_report_validation(h: Harness) -> None:
+    ids = ready(h)
+    acc = ids["2222222222"]
+    bad = h.client.get(
+        "/api/v1/reports/campaigns",
+        params={"account_id": acc, "date_from": "2026-12-10", "date_to": "2026-12-01"},
+    )
+    assert bad.json()["error"]["code"] == "invalid_range"
+    long = h.client.get(
+        "/api/v1/reports/campaigns",
+        params={"account_id": acc, "date_from": "2024-01-01", "date_to": "2026-12-01"},
+    )
+    assert long.json()["error"]["code"] == "range_too_long"
+    assert (
+        h.client.get(
+            "/api/v1/reports/campaigns",
+            params={"account_id": "x", "date_from": "2026-12-01", "date_to": "2026-12-01"},
+        ).status_code
+        == 404
+    )

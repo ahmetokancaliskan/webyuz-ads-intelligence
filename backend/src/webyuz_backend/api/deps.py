@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from webyuz_backend.config import Settings
 from webyuz_backend.integrations.google_auth.runtime import GoogleRuntime
+from webyuz_backend.services.sync import SyncWorker
 from webyuz_backend.vault.store import SecretStore
 
 
@@ -21,6 +22,7 @@ class AppState:
     secret_store: SecretStore | None
     secret_store_error: str | None
     google: GoogleRuntime
+    sync: SyncWorker
 
 
 def get_state(request: Request) -> AppState:

@@ -10,7 +10,7 @@ Conventions
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
@@ -18,7 +18,9 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     String,
@@ -103,6 +105,7 @@ class GoogleAdsAccount(TimestampMixin, Base):
     is_manager: Mapped[bool] = mapped_column(Boolean, default=False)
     is_test_account: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str | None] = mapped_column(String(32))
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     access: Mapped[list[AccountAccess]] = relationship(back_populates="account")
 
@@ -210,6 +213,81 @@ class ClientTag(Base):
         ForeignKey("clients.id", ondelete="CASCADE"), primary_key=True
     )
     tag_id: Mapped[str] = mapped_column(ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True)
+
+
+class SyncJob(Base):
+    """One unit of Google Ads API work (account sync or discovery).
+
+    ``operations_used`` feeds the rolling 24 h operation budget.
+    """
+
+    __tablename__ = "sync_jobs"
+    __table_args__ = (
+        CheckConstraint("status IN ('queued','running','succeeded','failed')", name="status_valid"),
+        CheckConstraint("kind IN ('account_sync','discovery')", name="kind_valid"),
+        Index("ix_sync_jobs_account_queued", "ads_account_id", "queued_at"),
+        Index("ix_sync_jobs_finished", "finished_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    kind: Mapped[str] = mapped_column(String(20), default="account_sync")
+    ads_account_id: Mapped[str | None] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE")
+    )
+    connection_id: Mapped[str | None] = mapped_column(
+        ForeignKey("google_connections.id", ondelete="SET NULL")
+    )
+    status: Mapped[str] = mapped_column(String(20), default="queued")
+    date_from: Mapped[date | None] = mapped_column(Date)
+    date_to: Mapped[date | None] = mapped_column(Date)
+    queued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(default=0)
+    operations_used: Mapped[int] = mapped_column(default=0)
+    rows_written: Mapped[int] = mapped_column(default=0)
+    error_code: Mapped[str | None] = mapped_column(String(120))
+
+
+class Campaign(Base):
+    """Latest known campaign attributes (overwritten on every sync)."""
+
+    __tablename__ = "campaigns"
+    __table_args__ = (UniqueConstraint("ads_account_id", "campaign_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE")
+    )
+    campaign_id: Mapped[str] = mapped_column(String(20))
+    name: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(32))
+    primary_status: Mapped[str | None] = mapped_column(String(48))
+    channel_type: Mapped[str | None] = mapped_column(String(48))
+    bidding_strategy_type: Mapped[str | None] = mapped_column(String(48))
+    budget_amount_micros: Mapped[int | None] = mapped_column(BigInteger)
+    # "yyyy-MM-dd HH:mm:ss" in the account's time zone, as the API returns it.
+    start_date_time: Mapped[str | None] = mapped_column(String(19))
+    end_date_time: Mapped[str | None] = mapped_column(String(19))
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CampaignDailyMetric(Base):
+    """Campaign metrics per day (account time zone). Money in account currency micros."""
+
+    __tablename__ = "campaign_daily_metrics"
+
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    campaign_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    impressions: Mapped[int] = mapped_column(BigInteger, default=0)
+    clicks: Mapped[int] = mapped_column(BigInteger, default=0)
+    cost_micros: Mapped[int] = mapped_column(BigInteger, default=0)
+    conversions: Mapped[float] = mapped_column(Float, default=0.0)
+    conversions_value_micros: Mapped[int] = mapped_column(BigInteger, default=0)
+    all_conversions: Mapped[float] = mapped_column(Float, default=0.0)
 
 
 class AuditLogEntry(Base):

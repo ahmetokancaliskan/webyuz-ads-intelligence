@@ -64,6 +64,7 @@ class AdsAccountOut(BaseModel):
     is_manager: bool
     is_test_account: bool
     status: str | None
+    last_synced_at: datetime | None = None
     access: list[AccessPathOut]
 
 

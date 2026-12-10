@@ -4,6 +4,7 @@ import { resolveBackend } from "./backend";
 import {
   adsAccountSchema,
   apiErrorSchema,
+  campaignReportSchema,
   authFlowSchema,
   authStartSchema,
   appSettingsSchema,
@@ -16,6 +17,9 @@ import {
   googleConnectionSchema,
   integritySchema,
   sectorSchema,
+  syncEnqueueSchema,
+  syncJobSchema,
+  syncUsageSchema,
   systemInfoSchema,
   tagSchema,
   type AppSettings,
@@ -104,4 +108,10 @@ export const api = {
   removeConnection: (id: string) =>
     request("DELETE", `/google/connections/${encodeURIComponent(id)}`, z.object({ revoked: z.boolean() })),
   adsAccounts: () => request("GET", "/google/ads-accounts", adsAccountSchema.array()),
+  enqueueSync: (accountIds?: string[]) =>
+    request("POST", "/sync", syncEnqueueSchema, { account_ids: accountIds ?? null }),
+  syncJobs: () => request("GET", "/sync/jobs?limit=100", syncJobSchema.array()),
+  syncUsage: () => request("GET", "/sync/usage", syncUsageSchema),
+  campaignReport: (accountId: string, from: string, to: string) =>
+    request("GET", `/reports/campaigns${qs({ account_id: accountId, date_from: from, date_to: to })}`, campaignReportSchema),
 };

@@ -27,8 +27,11 @@ Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 2 (1–4. ad
 - Sahte Google sunucusuyla uçtan uca testler; gerçek hesapla canlı test kullanıcı bilgileri girince.
 - İlk Windows CI çalışması bir Windows'a özgü hata buldu (veritabanı yolu + Alembic), düzeltildi.
 
+- Senkronizasyon motoru (işlem bütçesi, yeniden deneme, idempotent pencere) ve kampanya + günlük metrik senkronizasyonu; Kampanyalar sayfası.
+- Windows CI ikinci bir Windows'a özgü güvenlik hatası buldu (keyring zincir arka ucu), düzeltildi.
+
 ## Devam eden
-- Phase 2 adım 5–8: senkronizasyon motoru, raporlama tabloları + GAQL, hesap panelleri.
+- Phase 2 adım 6–8: reklam grubu, anahtar kelime, arama terimi, reklam, dönüşüm işlemleri senkronizasyonu; çok hesaplı panel (para birimi ayrımı); otomatik zamanlanmış senkronizasyon.
 
 ## Bekleyen (sıradaki)
 - Phase 3: denetim kural motoru.

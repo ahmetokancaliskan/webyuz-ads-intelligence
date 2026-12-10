@@ -106,6 +106,7 @@ def list_ads_accounts(session: SessionDep) -> list[AdsAccountOut]:
             is_manager=a.is_manager,
             is_test_account=a.is_test_account,
             status=a.status,
+            last_synced_at=a.last_synced_at,
             access=[
                 AccessPathOut(
                     connection_id=p.connection_id,

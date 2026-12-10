@@ -6,6 +6,7 @@ import { BackendGate } from "@/components/layout/BackendGate";
 import { TooltipProvider } from "@/components/ui/overlay";
 import { ApiError } from "@/lib/api";
 import { MODULES } from "@/lib/modules";
+import { CampaignsPage } from "@/pages/Campaigns";
 import { ClientsPage } from "@/pages/Clients";
 import { GoogleAccountsPage } from "@/pages/GoogleAccounts";
 import { OverviewPage } from "@/pages/Overview";
@@ -16,6 +17,7 @@ const AVAILABLE: Record<string, React.ComponentType> = {
   overview: OverviewPage,
   clients: ClientsPage,
   googleAccounts: GoogleAccountsPage,
+  campaigns: CampaignsPage,
   settings: SettingsPage,
 };
 

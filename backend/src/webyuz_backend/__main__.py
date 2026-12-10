@@ -124,7 +124,13 @@ def main(argv: list[str] | None = None) -> None:
     print(json.dumps({"event": "ready", "port": port, "version": __version__}), flush=True)
     log.info("backend.started", port=port, env=env.value, version=__version__)
     server.run(sockets=[sock])
+    app.state.webyuz.sync.shutdown()
     log.info("backend.stopped")
+    # A sync request in flight must not keep the process alive after the shell
+    # quit. SQLite transactions are atomic; the job is marked "interrupted" on
+    # the next start.
+    logging.shutdown()
+    os._exit(0)
 
 
 if __name__ == "__main__":

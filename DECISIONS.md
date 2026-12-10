@@ -60,5 +60,9 @@ Phase 3 başında paket boyutu ve Windows performansı ölçülerek kesinleşece
 ## ADR-014 — Hesap keşfinde kısmi hatada budama yok (Kabul)
 **Karar:** Erişilebilir hesaplardan biri bile okunamazsa, bu bağlantının artık görülmeyen erişim yolları silinmez; bağlantı `partial_discovery` ile işaretlenir. Geçici bir hata yüzünden hesap erişimi "kaybolmaz".
 
+## ADR-015 — Senkronizasyon: pencere değiştirme + işlem bütçesi (Kabul)
+**Karar:** Bir hesap senkronizasyonu tarih penceresindeki günlük metrikleri tek işlemde silip yeniden yazar (idempotent; Google'ın geriye dönük düzeltmeleri yansır). İlk pencere `sync_backfill_days` (varsayılan 30), sonrakiler son başarılı bitişten 3 gün geriden başlar (geç dönüşümler). Her iş başlamadan 24 saatlik işlem bütçesine (`ads_daily_operation_budget`, varsayılan 2.000; Explorer sınırı 2.880) karşı rezerv yapar; bütçe aşılırsa iş başlamaz. Yeniden deneme yalnızca geçici hatalarda (kota/iç hata), en fazla 3 deneme, üstel bekleme + jitter. Yetki hataları bağlantıyı `needs_reauth` yapar.
+**Sonuç:** Rapor ekranı, seçilen aralığın senkronize kapsamını gösterir; kapsanmayan aralıkta "eksik olabilir" uyarısı çıkar, sıfır uydurulmaz.
+
 ## ADR-011 — Arayüz yazı tipi: işletim sistemi yazı tipi (Kabul)
 **Karar:** Harici font indirme yok (CSP `font-src 'self'`); Windows'ta Segoe UI Variable. Ağ bağımlılığı ve gizlilik riski yok.

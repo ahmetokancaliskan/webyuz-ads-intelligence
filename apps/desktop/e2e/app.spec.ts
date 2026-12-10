@@ -106,3 +106,10 @@ test("google accounts page is honest about missing setup", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Google hesabı bağla" })).toBeDisabled();
   await page.screenshot({ path: "test-results/google-accounts.png" });
 });
+
+test("campaigns page needs a synced account and shows no figures without one", async ({ page }) => {
+  await page.goto("/#/campaigns");
+  await expect(page.getByText("Senkronize edilebilecek reklam hesabı yok")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Google Hesapları'na git" })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("₺");
+});

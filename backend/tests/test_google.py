@@ -1,269 +1,34 @@
-"""Phase 2: Google OAuth flow, connection health and account discovery.
-
-Google is replaced by an in-process fake (httpx.MockTransport) and a fake
-Ads gateway, so no network access or real credentials are needed. The loopback
-redirect is real: the fake browser makes an actual HTTP request to it.
-"""
+"""Phase 2: Google OAuth flow, connection health and account discovery."""
 
 from __future__ import annotations
 
 import json
 import logging
-import secrets
-import threading
-import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
-from typing import Any
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import urlencode
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from tests.conftest import TOKEN
+from tests.google_harness import (
+    ENDPOINTS,
+    SERVICE,
+    TREE,
+    Harness,
+    browser_that,
+    configure,
+    connect,
+    hit,
+    wait_flow,
+)
 from webyuz_backend.app import bootstrap_database, create_app
 from webyuz_backend.config import Settings
-from webyuz_backend.integrations.google_ads.gateway import (
-    AdsCredentials,
-    AdsError,
-    ClientNode,
-    CustomerInfo,
-    normalize_customer_id,
-)
-from webyuz_backend.integrations.google_auth.oauth import ADWORDS_SCOPE, OAuthEndpoints
+from webyuz_backend.integrations.google_ads.gateway import normalize_customer_id
+from webyuz_backend.integrations.google_auth.oauth import ADWORDS_SCOPE
 from webyuz_backend.integrations.google_auth.pkce import challenge_s256
-from webyuz_backend.integrations.google_auth.runtime import GoogleRuntime
-from webyuz_backend.vault.store import InMemorySecretStore
-
-CLIENT_ID = "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com"
-CLIENT_SECRET = "GOCSPX-fakeclientsecret0123"  # nosec B105 (fake)
-DEV_TOKEN = "AbCdEfGhIjKlMnOpQrStUv"  # nosec B105 (fake)
-ENDPOINTS = OAuthEndpoints(
-    auth_url="https://auth.fake/o/oauth2/v2/auth",
-    token_url="https://auth.fake/token",  # nosec B106 (fake URL)
-    revoke_url="https://auth.fake/revoke",
-    userinfo_url="https://auth.fake/userinfo",
-)
-SERVICE = "WebYuzAdsIntelligence"
-
-
-@dataclass
-class FakeGoogle:
-    """Fake OAuth server. Remembers issued codes and the PKCE challenge."""
-
-    subject: str = "1000001"
-    email: str = "ajans@example.com"
-    grant_scopes: str = f"openid https://www.googleapis.com/auth/userinfo.email {ADWORDS_SCOPE}"
-    refresh_error: str | None = None
-    issue_refresh_token: bool = True
-    challenges: dict[str, str] = field(default_factory=dict)
-    refresh_tokens: set[str] = field(default_factory=set)
-    revoked: list[str] = field(default_factory=list)
-    last_auth_params: dict[str, str] = field(default_factory=dict)
-
-    def authorize(self, url: str) -> tuple[str, str, str]:
-        q = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
-        self.last_auth_params = q
-        code = secrets.token_urlsafe(8)
-        self.challenges[code] = q["code_challenge"]
-        return q["redirect_uri"], q["state"], code
-
-    def handler(self, request: httpx.Request) -> httpx.Response:
-        url = str(request.url)
-        form = {k: v[0] for k, v in parse_qs(request.content.decode()).items()}
-        if url == ENDPOINTS.token_url:
-            assert form["client_id"] == CLIENT_ID
-            assert form["client_secret"] == CLIENT_SECRET
-            if form["grant_type"] == "authorization_code":
-                challenge = self.challenges.pop(form["code"], None)
-                if challenge is None or challenge_s256(form["code_verifier"]) != challenge:
-                    return httpx.Response(400, json={"error": "invalid_grant"})
-                body: dict[str, Any] = {
-                    "access_token": "ya29.fake-" + secrets.token_hex(4),
-                    "expires_in": 3599,
-                    "scope": self.grant_scopes,
-                    "token_type": "Bearer",
-                }
-                if self.issue_refresh_token:
-                    rt = "1//fake-refresh-" + secrets.token_hex(8)
-                    self.refresh_tokens.add(rt)
-                    body["refresh_token"] = rt
-                return httpx.Response(200, json=body)
-            if form["grant_type"] == "refresh_token":
-                if self.refresh_error or form["refresh_token"] not in self.refresh_tokens:
-                    return httpx.Response(
-                        400, json={"error": self.refresh_error or "invalid_grant"}
-                    )
-                return httpx.Response(
-                    200,
-                    json={"access_token": "ya29.x", "expires_in": 3599, "scope": self.grant_scopes},
-                )
-        if url == ENDPOINTS.revoke_url:
-            self.revoked.append(form["token"])
-            self.refresh_tokens.discard(form["token"])
-            return httpx.Response(200)
-        if url == ENDPOINTS.userinfo_url:
-            assert request.headers["Authorization"].startswith("Bearer ya29.")
-            return httpx.Response(
-                200, json={"sub": self.subject, "email": self.email, "email_verified": True}
-            )
-        return httpx.Response(404)
-
-
-class FakeGateway:
-    def __init__(self, tree: dict[str, Any], fail: set[str] | None = None) -> None:
-        self.tree = tree
-        self.fail = fail or set()
-        self._ops = 0
-
-    @property
-    def operations_used(self) -> int:
-        return self._ops
-
-    def list_accessible_customers(self) -> list[str]:
-        self._ops += 1
-        if "__list__" in self.fail:
-            raise AdsError("authentication_error:OAUTH_TOKEN_REVOKED", needs_reauth=True)
-        return list(self.tree["accessible"])
-
-    def get_customer(self, customer_id: str) -> CustomerInfo:
-        self._ops += 1
-        if customer_id in self.fail:
-            raise AdsError("authorization_error:CUSTOMER_NOT_ENABLED")
-        info: CustomerInfo = self.tree["customers"][customer_id]
-        return info
-
-    def list_customer_clients(self, manager_id: str) -> list[ClientNode]:
-        self._ops += 1
-        nodes: list[ClientNode] = self.tree["clients"].get(manager_id, [])
-        return nodes
-
-
-def cust(cid: str, name: str, *, manager: bool = False) -> CustomerInfo:
-    return CustomerInfo(cid, name, "TRY", "Europe/Istanbul", manager, False, "ENABLED")
-
-
-TREE: dict[str, Any] = {
-    "accessible": ["1111111111", "2222222222"],
-    "customers": {
-        "1111111111": cust("1111111111", "Ajans MCC", manager=True),
-        "2222222222": cust("2222222222", "Diş Kliniği"),
-    },
-    "clients": {
-        "1111111111": [
-            ClientNode(cust("1111111111", "Ajans MCC", manager=True), 0),
-            ClientNode(cust("2222222222", "Diş Kliniği"), 1),
-            ClientNode(cust("3333333333", "Avukatlık Bürosu"), 1),
-            ClientNode(cust("4444444444", "Gizli Hesap"), 2, hidden=True),
-        ]
-    },
-}
-
-
-@dataclass
-class Harness:
-    client: TestClient
-    google: FakeGoogle
-    store: InMemorySecretStore
-    settings: Settings
-    runtime: GoogleRuntime
-    gateways: list[FakeGateway]
-    browser: Callable[[str], bool] | None = None
-    tree: dict[str, Any] = field(default_factory=lambda: TREE)
-    fail: set[str] = field(default_factory=set)
-
-
-@pytest.fixture
-def h(settings: Settings, store: InMemorySecretStore) -> Iterator[Harness]:
-    google = FakeGoogle()
-    gateways: list[FakeGateway] = []
-    holder: dict[str, Harness] = {}
-
-    def open_browser(url: str) -> bool:
-        hh = holder["h"]
-        return hh.browser(url) if hh.browser else False
-
-    def gateway_factory(creds: AdsCredentials) -> FakeGateway:
-        assert creds.developer_token == DEV_TOKEN
-        assert creds.refresh_token in google.refresh_tokens
-        gw = FakeGateway(holder["h"].tree, holder["h"].fail)
-        gateways.append(gw)
-        return gw
-
-    runtime = GoogleRuntime(
-        endpoints=ENDPOINTS,
-        http_factory=lambda: httpx.Client(transport=httpx.MockTransport(google.handler)),
-        open_browser=open_browser,
-        gateway_factory=gateway_factory,
-        authorization_timeout_s=5.0,
-    )
-    engine = bootstrap_database(settings)
-    app = create_app(
-        settings, token=TOKEN, port=0, engine=engine, secret_store=store, google_runtime=runtime
-    )
-    with TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"}) as c:
-        harness = Harness(c, google, store, settings, runtime, gateways)
-        holder["h"] = harness
-        yield harness
-    runtime.flows.cancel_all()
-    engine.dispose()
-
-
-def configure(h: Harness, *, dev_token: bool = True) -> None:
-    for kind, value in (
-        ("google_oauth_client_id", CLIENT_ID),
-        ("google_oauth_client_secret", CLIENT_SECRET),
-    ) + ((("google_ads_developer_token", DEV_TOKEN),) if dev_token else ()):
-        assert h.client.put(f"/api/v1/credentials/{kind}", json={"value": value}).status_code == 204
-
-
-def hit(url: str) -> tuple[int, str]:
-    try:
-        with urllib.request.urlopen(url, timeout=5) as r:  # noqa: S310  # nosec B310 (loopback)
-            return r.status, r.read().decode()
-    except urllib.error.HTTPError as e:
-        return e.code, e.read().decode()
-
-
-def browser_that(h: Harness, mutate: Callable[[dict[str, str]], None] | None = None) -> None:
-    """A fake browser: 'user consents' and Google redirects to the loopback."""
-
-    def go(url: str) -> bool:
-        redirect, state, code = h.google.authorize(url)
-        params = {"state": state, "code": code}
-        if mutate:
-            mutate(params)
-        target = f"{redirect}?{urlencode(params)}"
-        threading.Thread(target=hit, args=(target,), daemon=True).start()
-        return True
-
-    h.browser = go
-
-
-def wait_flow(h: Harness, flow_id: str) -> dict[str, Any]:
-    deadline = time.monotonic() + 5
-    while time.monotonic() < deadline:
-        body: dict[str, Any] = h.client.get(
-            f"/api/v1/google/connections/authorize/{flow_id}"
-        ).json()
-        if body["status"] != "pending":
-            return body
-        time.sleep(0.05)
-    raise AssertionError("flow did not finish")
-
-
-def connect(h: Harness) -> str:
-    browser_that(h)
-    r = h.client.post("/api/v1/google/connections/authorize")
-    assert r.status_code == 201, r.text
-    done = wait_flow(h, r.json()["flow_id"])
-    assert done["status"] == "completed", done
-    cid: str = done["connection_id"]
-    return cid
-
 
 # ---------------------------------------------------------------- pkce / ids
 

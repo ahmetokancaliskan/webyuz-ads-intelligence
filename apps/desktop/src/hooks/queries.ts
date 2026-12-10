@@ -13,6 +13,9 @@ export const qk = {
   auditLog: ["auditLog"] as const,
   googleConnections: ["google", "connections"] as const,
   adsAccounts: ["google", "adsAccounts"] as const,
+  syncJobs: ["sync", "jobs"] as const,
+  syncUsage: ["sync", "usage"] as const,
+  campaignReport: (accountId: string, from: string, to: string) => ["reports", "campaigns", accountId, from, to] as const,
 };
 
 export const useSystemInfo = () => useQuery({ queryKey: qk.system, queryFn: api.systemInfo, staleTime: 60_000 });

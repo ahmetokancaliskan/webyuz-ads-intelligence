@@ -37,7 +37,7 @@ export function SettingsPage() {
           ))}
         </Tabs.List>
         <Tabs.Content value="general"><GeneralTab /></Tabs.Content>
-        <Tabs.Content value="google"><GoogleTab /></Tabs.Content>
+        <Tabs.Content value="google"><GoogleTab /><SyncLimits /></Tabs.Content>
         <Tabs.Content value="data"><DataTab /></Tabs.Content>
         <Tabs.Content value="log"><LogTab /></Tabs.Content>
         <Tabs.Content value="about"><AboutTab /></Tabs.Content>
@@ -152,6 +152,38 @@ function GoogleTab() {
       {creds.data.items.map((i) => (
         <CredentialRow key={i.kind} kind={i.kind} configured={i.configured} updatedAt={i.updated_at} disabled={!creds.data.secure_store_available} />
       ))}
+    </Panel>
+  );
+}
+
+function SyncLimits() {
+  const { t } = useTranslation();
+  const s = useSettings();
+  const patch = usePatchSettings();
+  if (!s.data) return null;
+  const numberField = (key: "ads_daily_operation_budget" | "sync_backfill_days", min: number, max: number) => (
+    <Input
+      type="number"
+      className="w-32"
+      min={min}
+      max={max}
+      defaultValue={s.data[key]}
+      aria-label={t(`settings.${key}`)}
+      onBlur={(e) => {
+        const v = Number(e.target.value);
+        if (Number.isInteger(v) && v >= min && v <= max && v !== s.data[key]) patch.mutate({ [key]: v }, { onSuccess: () => toast(t("settings.saved"), "success") });
+        else if (!(Number.isInteger(v) && v >= min && v <= max)) toast(t("settings.rangeError", { min, max }), "danger");
+      }}
+    />
+  );
+  return (
+    <Panel title={t("settings.syncTitle")} className="mt-4 max-w-3xl">
+      <Row label={t("settings.ads_daily_operation_budget")} desc={t("settings.budgetDesc")}>
+        {numberField("ads_daily_operation_budget", 50, 1_000_000)}
+      </Row>
+      <Row label={t("settings.sync_backfill_days")} desc={t("settings.backfillDesc")}>
+        {numberField("sync_backfill_days", 7, 90)}
+      </Row>
     </Panel>
   );
 }
