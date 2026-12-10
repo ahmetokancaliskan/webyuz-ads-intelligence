@@ -28,11 +28,13 @@ erDiagram
   campaigns ||--o{ ad_groups : ""
   ad_groups ||--o{ ads : ""
   ad_groups ||--o{ keywords : ""
-  ad_groups ||--o{ search_terms : ""
+  ad_groups ||--o{ search_term_daily_metrics : ""
+  ad_groups ||--o{ ads : ""
   google_ads_accounts ||--o{ conversion_actions : ""
-  google_ads_accounts ||--o{ performance_metrics : ""
+  google_ads_accounts ||--o{ campaign_daily_metrics : ""
+  keywords ||--o{ keyword_daily_metrics : ""
+  ads ||--o{ ad_daily_metrics : ""
   google_ads_accounts ||--o{ sync_jobs : ""
-  sync_jobs ||--o{ sync_checkpoints : ""
   audit_runs ||--o{ audit_findings : ""
   audit_rules ||--o{ audit_findings : ""
   audit_findings ||--o{ recommendations : ""
@@ -68,8 +70,6 @@ erDiagram
 | client_profiles | P1 | client_id PK/FK, ads_account_id UNIQUE FK, ga4/gtm/gbp kimlikleri, bölgeler JSON, bütçe micros, çalışma saatleri JSON | |
 | tags / client_tags | P1 | name UNIQUE / (client_id, tag_id) PK | |
 | audit_log | P1 | occurred_at idx, action, entity | Uygulama içi yerel işlem kaydı (redakte detay) |
-| performance_metrics | P2 | (ads_account_id, level, entity_id, date, segment_key) UNIQUE; impressions, clicks, cost_micros, conversions, conversions_value… | Dar/uzun tablo, segment başına satır; tarih indeksli |
-| sync_checkpoints | P2 | (ads_account_id, stream) UNIQUE, last_complete_date, cursor | Incremental sync |
 | audit_rules | P3 | rule_id+version UNIQUE, category, enabled, params JSON | Kod modülü ile eşleşir |
 | audit_runs | P3 | ads_account FK, started/finished, rule_set_version, data_window | |
 | audit_findings | P3 | run FK, rule FK, entity ref, severity, confidence, evidence JSON, impact_low/high_micros | Tahmini etki aralık olarak |

@@ -76,7 +76,7 @@ Phase 2+ eklenecek modüller (planlanan dizinler): `integrations/google_ads` (OA
 - **Keşif**: `CustomerService.ListAccessibleCustomers` → doğrudan erişilen hesaplar; her yönetici (MCC) hesap için
   `customer_client` sorgusu ile alt ağaç. Aynı customer ID birden fazla yoldan erişilirse `google_ads_accounts` tekil kalır,
   yollar `account_access` içinde tutulur (login-customer-id dahil).
-- **Raporlama**: `GoogleAdsService.SearchStream` + GAQL, salt okuma. Incremental sync: tarih bazlı checkpoint (`sync_checkpoints`),
+- **Raporlama**: `GoogleAdsService.Search` + GAQL, salt okuma. Incremental sync: kapsam başarılı `sync_jobs` tarih aralıklarından türetilir (ayrı checkpoint tablosu yok),
   dönüşüm gecikmesi için son N günün yeniden çekilmesi, bounded concurrency, üstel geri çekilme, `RESOURCE_EXHAUSTED` uyumlu bekleme.
 - **Mutasyon (Phase 5)**: yalnızca onaylı `approval_requests` üzerinden, `validate_only=true` ön doğrulama, uygulama anında kaynağın
   güncel durumunu yeniden okuma (optimistic concurrency), idempotency anahtarı, `change_snapshots` (önceki değer) ve geri alma planı.
