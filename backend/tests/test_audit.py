@@ -274,3 +274,68 @@ def test_profile_links_one_client_per_account(h: Harness) -> None:
         "/api/v1/clients", json={"name": "C", "profile": {"ads_account_id": ids["1111111111"]}}
     )
     assert mcc.json()["error"]["code"] == "manager_account"
+
+
+def test_findings_inbox_spans_accounts_and_respects_decisions(h: Harness) -> None:
+    acc = synced(h, _extended_tree())
+    body = run(h, acc)
+    first = body["findings"][0]
+    h.client.put(
+        "/api/v1/audit/findings/state",
+        json={"account_id": acc, "fingerprint": first["fingerprint"], "status": "rejected"},
+    )
+    inbox = h.client.get("/api/v1/audit/findings").json()
+    assert inbox["accounts_audited"] == 1
+    assert inbox["total"] == len(body["findings"]) - 1
+    item = inbox["items"][0]
+    assert (item["account_name"], item["currency_code"]) == ("Diş Kliniği", "TRY")
+    order = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
+    sev = [order[i["finding"]["severity"]] for i in inbox["items"]]
+    assert sev == sorted(sev)
+    rejected = h.client.get("/api/v1/audit/findings", params={"status": "rejected"}).json()
+    assert [i["finding"]["fingerprint"] for i in rejected["items"]] == [first["fingerprint"]]
+
+
+def test_budget_pacing_uses_linked_client_budget_in_account_currency(h: Harness) -> None:
+    acc = synced(h, _extended_tree())
+    h.client.post(
+        "/api/v1/clients",
+        json={
+            "name": "Diş Kliniği",
+            "profile": {
+                "ads_account_id": acc,
+                "monthly_budget_micros": 2_000_000_000,
+                "budget_currency": "TRY",
+            },
+        },
+    )
+    rows = h.client.get("/api/v1/reports/budget").json()["accounts"]
+    b = next(r for r in rows if r["account_id"] == acc)
+    assert b["client_name"] == "Diş Kliniği"
+    assert b["daily_budget_micros"] == 500_000_000
+    assert b["monthly_budget_micros"] == 2_000_000_000
+    assert b["limited_campaigns"][0]["budget_lost"] == 0.3
+    if TODAY.day <= 30:  # the 30-day sync window reaches the 1st of the month
+        assert b["month_covered"] is True
+        assert b["mtd_cost_micros"] == 100_000_000 * TODAY.day
+    if b["projected_micros"] is not None:
+        assert b["pacing"] == b["projected_micros"] / 2_000_000_000
+
+
+def test_budget_never_compares_other_currencies(h: Harness) -> None:
+    acc = synced(h, _extended_tree())
+    h.client.post(
+        "/api/v1/clients",
+        json={
+            "name": "X",
+            "profile": {
+                "ads_account_id": acc,
+                "monthly_budget_micros": 1,
+                "budget_currency": "EUR",
+            },
+        },
+    )
+    b = h.client.get("/api/v1/reports/budget").json()["accounts"][0]
+    assert b["budget_currency_mismatch"] is True
+    assert b["monthly_budget_micros"] is None
+    assert b["pacing"] is None

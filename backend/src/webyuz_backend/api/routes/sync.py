@@ -6,10 +6,12 @@ from fastapi import APIRouter, Query
 
 from webyuz_backend.api.deps import SessionDep, StateDep
 from webyuz_backend.schemas.sync import (
+    AccountBudgetOut,
     AccountsOverviewOut,
     AccountSummaryOut,
     AdReportOut,
     AdRowOut,
+    BudgetOverviewOut,
     CampaignReportOut,
     CampaignRowOut,
     ConversionActionOut,
@@ -18,6 +20,7 @@ from webyuz_backend.schemas.sync import (
     CurrencyTotalsOut,
     KeywordReportOut,
     KeywordRowOut,
+    LimitedCampaignOut,
     MetricsOut,
     SearchTermReportOut,
     SearchTermRowOut,
@@ -26,6 +29,7 @@ from webyuz_backend.schemas.sync import (
     SyncRequest,
     SyncUsageOut,
 )
+from webyuz_backend.services.budget import budget_overview
 from webyuz_backend.services.reports import (
     Coverage,
     Totals,
@@ -231,6 +235,44 @@ def conversion_actions_report(session: SessionDep, account_id: str) -> Conversio
         account_name=account.descriptive_name,
         last_synced_at=account.last_synced_at,
         conversion_actions=[ConversionActionOut.model_validate(c) for c in rows],
+    )
+
+
+@router.get("/reports/budget", response_model=BudgetOverviewOut)
+def budget_report(session: SessionDep) -> BudgetOverviewOut:
+    return BudgetOverviewOut(
+        accounts=[
+            AccountBudgetOut(
+                account_id=b.account.id,
+                customer_id=b.account.customer_id,
+                account_name=b.account.descriptive_name,
+                client_name=b.client_name,
+                currency_code=b.account.currency_code,
+                today=b.today,
+                days_in_month=b.days_in_month,
+                elapsed_days=b.elapsed_days,
+                month_covered=b.month_covered,
+                mtd_cost_micros=b.mtd_cost_micros,
+                projected_micros=b.projected_micros,
+                daily_budget_micros=b.daily_budget_micros,
+                monthly_budget_micros=b.monthly_budget_micros,
+                budget_currency_mismatch=b.budget_currency_mismatch,
+                pacing=b.pacing,
+                limited_campaigns=[
+                    LimitedCampaignOut(
+                        campaign_id=c.campaign_id,
+                        name=c.name,
+                        budget_micros=c.budget_micros,
+                        impression_share=round(c.share.impression_share, 3),
+                        budget_lost=None
+                        if c.share.budget_lost is None
+                        else round(c.share.budget_lost, 3),
+                    )
+                    for c in b.limited
+                ],
+            )
+            for b in budget_overview(session)
+        ]
     )
 
 

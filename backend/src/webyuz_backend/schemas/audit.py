@@ -50,3 +50,18 @@ class FindingStateRequest(ApiModel):
     fingerprint: str = Field(min_length=1, max_length=600)
     status: Literal["accepted", "rejected", "snoozed"] | None
     snooze_days: int | None = Field(default=None, ge=1, le=180)
+
+
+class InboxItem(BaseModel):
+    account_id: str
+    account_name: str | None
+    customer_id: str
+    currency_code: str | None
+    audited_at: datetime
+    finding: FindingOut
+
+
+class InboxOut(BaseModel):
+    accounts_audited: int
+    total: int
+    items: list[InboxItem]

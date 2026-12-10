@@ -78,7 +78,7 @@ class ImpressionShare:
     impressions: int
 
 
-def _impression_share(
+def impression_share_of(
     rows: list[tuple[int, float | None, float | None, float | None]],
 ) -> ImpressionShare | None:
     eligible = impressions = 0.0
@@ -292,7 +292,7 @@ def load_context(session: Session, account: GoogleAdsAccount, date_to: date) -> 
     impression_share = {
         cid: share_
         for cid, rows in is_rows.items()
-        if (share_ := _impression_share(rows)) is not None
+        if (share_ := impression_share_of(rows)) is not None
     }
 
     sg = SegmentDailyMetric

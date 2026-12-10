@@ -1,6 +1,6 @@
 # Proje durumu
 
-Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 2 (1–7. adımlar tamam; canlı doğrulama bekliyor)**
+Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 3 tamam (canlı veriyle kalibrasyon bekliyor)** · Phase 2 canlı doğrulama bekliyor
 
 ## Tamamlanan
 ### Phase 0 — Keşif & Mimari
@@ -35,18 +35,26 @@ Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 2 (1–7. ad
 
 - Bildirim merkezi (yeniden yetki, bağlantı/senkronizasyon hatası, bütçe uyarısı; okunmamış sayısı kenar çubuğunda).
 
+### Phase 3 — Denetim motoru
+- Deterministik kural motoru (ADR-018): yerel veriden bağlam, örneklem eşikleri ve güven, kanıt saklama, kategori bazlı sağlık puanı (kapsama < %60 ise puan yok), kalıcı bulgu kararları (kabul / ret / süreli erteleme).
+- 46 kural: anahtar kelime 6, arama terimi 7 (Türkçe iş ilanı/ücretsiz/bilgi sözlüğü, dönüşüm getiren terim koruması), kampanya 6, reklam 8, dönüşüm 5, bütçe/trend 7, cihaz/saat 4, konum 2, teknik 1.
+- Ek veri akışları (ADR-019): gösterim payı, ağ ve konum seçeneği ayarları, otomatik etiketleme, saat × cihaz, kullanıcı konumu / konum türü. Hesap başına 12 API işlemi (30 hesap ≈ 360/gün).
+- Müşteri ↔ Google Ads hesabı bağı ve çalışma saatleri (müşteri formu).
+- Denetim Merkezi, Optimizasyon Önerileri (tüm hesaplar) ve Bütçe Analizi sayfaları.
+
 ## Devam eden (Phase 2 kalan)
 - Adım 8: GAQL sorgularının gerçek test hesabıyla canlı doğrulaması (kullanıcının API bilgilerini girmesini bekliyor).
 
 ## Bekleyen (sıradaki)
-- Phase 3: denetim kural motoru.
+- Phase 3 kalibrasyonu: eşiklerin gerçek hesap verisiyle gözden geçirilmesi (canlı erişim gerekiyor).
+- Phase 4: yapay zekâ destekli analiz (yalnızca öneri; ücretli API kullanımı için kullanıcı onayı gerekir).
 
 ## Dış bağımlılıklar nedeniyle bloke / doğrulanmamış
 | Konu | Neden | Gereken |
 |---|---|---|
 | Windows installer (.exe/.msi) ve Windows'ta çalıştırma | Geliştirme ortamı Linux; PyInstaller çapraz derleme yapmaz | GitHub Actions `windows-build` işi (özel depoda çalışıyor) |
 | Gerçek Windows Credential Manager testi | Aynı neden | Windows CI / yerel çalıştırma |
-| Phase 2 canlı testleri | API bilgileri yok | Developer token (≥ Explorer), Desktop OAuth istemcisi, test hesabı |
+| Phase 2 canlı testleri ve Phase 3 yeni GAQL alanları (gösterim payı, saat/cihaz, konum görünümleri) | API bilgileri yok | Developer token (≥ Explorer), Desktop OAuth istemcisi, test hesabı |
 | OAuth yayın durumu kararı | Kullanıcı kararı | Testing (7 gün) vs In production doğrulanmamış (önerilen) |
 | Kod imzalama | Ücretli sertifika | Phase 7'de karar |
 

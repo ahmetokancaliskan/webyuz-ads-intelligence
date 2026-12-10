@@ -235,7 +235,7 @@ function RunSummary({ run, lastSyncedAt }: { run: AuditRun; lastSyncedAt: string
   );
 }
 
-function FindingRow({ f, currency, busy, onDecide }: { f: AuditFinding; currency: string | null; busy: boolean; onDecide: (s: FindingStatus | null) => void }) {
+export function FindingRow({ f, currency, busy, onDecide, header }: { f: AuditFinding; currency: string | null; busy: boolean; onDecide: (s: FindingStatus | null) => void; header?: React.ReactNode }) {
   const { t } = useTranslation();
   const fmt = useFormatters(currency);
   const { locale } = fmt;
@@ -243,6 +243,7 @@ function FindingRow({ f, currency, busy, onDecide }: { f: AuditFinding; currency
   const key = `audit.rules.${f.rule_id}`;
   return (
     <div className="grid gap-1 px-4 py-3 text-xs" data-testid="finding">
+      {header}
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={severityTone[f.severity]}>{t(`audit.severity.${f.severity}`)}</Badge>
         <span className="font-medium">{t(`${key}.title`, { defaultValue: f.rule_id })}</span>

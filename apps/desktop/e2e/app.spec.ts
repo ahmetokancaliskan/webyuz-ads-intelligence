@@ -125,6 +125,15 @@ for (const path of ["keywords", "search-terms", "ads", "conversions", "audit"]) 
   });
 }
 
+test("recommendations and budget pages show no figures before any audit or sync", async ({ page }) => {
+  await page.goto("/#/recommendations");
+  await expect(page.getByText("Henüz denetlenmiş hesap yok")).toBeVisible();
+  await page.goto("/#/budget");
+  await expect(page.getByText("Senkronize edilmiş hesap yok")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("₺");
+  await expect(page.locator("main")).not.toContainText("henüz kullanılamıyor");
+});
+
 test("notifications page is empty and honest without connections", async ({ page }) => {
   await page.goto("/#/notifications");
   await expect(page.getByText("Bildirim yok")).toBeVisible();

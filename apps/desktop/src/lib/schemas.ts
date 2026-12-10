@@ -485,3 +485,51 @@ export const auditRunSchema = z.object({
   findings: z.array(auditFindingSchema),
 });
 export type AuditRun = z.infer<typeof auditRunSchema>;
+
+export const auditInboxSchema = z.object({
+  accounts_audited: z.number().int(),
+  total: z.number().int(),
+  items: z.array(
+    z.object({
+      account_id: z.string(),
+      account_name: z.string().nullable(),
+      customer_id: z.string(),
+      currency_code: z.string().nullable(),
+      audited_at: z.string(),
+      finding: auditFindingSchema,
+    }),
+  ),
+});
+export type AuditInbox = z.infer<typeof auditInboxSchema>;
+
+export const budgetOverviewSchema = z.object({
+  accounts: z.array(
+    z.object({
+      account_id: z.string(),
+      customer_id: z.string(),
+      account_name: z.string().nullable(),
+      client_name: z.string().nullable(),
+      currency_code: z.string().nullable(),
+      today: z.string(),
+      days_in_month: z.number().int(),
+      elapsed_days: z.number().int(),
+      month_covered: z.boolean(),
+      mtd_cost_micros: z.number().int(),
+      projected_micros: z.number().int().nullable(),
+      daily_budget_micros: z.number().int(),
+      monthly_budget_micros: z.number().int().nullable(),
+      budget_currency_mismatch: z.boolean(),
+      pacing: z.number().nullable(),
+      limited_campaigns: z.array(
+        z.object({
+          campaign_id: z.string(),
+          name: z.string(),
+          budget_micros: z.number().int().nullable(),
+          impression_share: z.number(),
+          budget_lost: z.number().nullable(),
+        }),
+      ),
+    }),
+  ),
+});
+export type BudgetOverview = z.infer<typeof budgetOverviewSchema>;

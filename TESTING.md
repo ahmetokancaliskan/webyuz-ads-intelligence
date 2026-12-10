@@ -46,14 +46,16 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 - 1000 müşteri profili: ilk 100'ün listesi **33,5 ms**, Türkçe katlanmış arama **11,4 ms** (TestClient, aynı süreç, Linux konteyner).
 - Bu değerler düşük/orta seviye Windows donanımı için kanıt değildir; Windows ölçümü Phase 1 kabulünde ve Phase 7'de tekrarlanacaktır.
 
-## Phase 3 ara sonuçları (2026-12-10, denetim motoru backend)
+## Phase 3 sonuçları (2026-12-10)
 | Kontrol | Sonuç |
 |---|---|
 | ruff, ruff format, mypy --strict (90 dosya), bandit, pip-audit | Temiz |
 | tsc, ESLint, pnpm audit | Temiz |
-| Vitest | **48 geçti** (`AuditCenter.test`: kanıt biçimleme, filtre, çalıştırma, yetersiz veri, karar kaydı) |
-| Playwright e2e | **14/14 geçti** (denetim sayfası hesap yokken sayı göstermez) |
-| pytest | **139 geçti**, 2 atlandı (yalnız Windows); `test_audit.py`: sözlük, puanlama, kural kaydı, tam denetim, dönüşüm getiren terim koruması, kararların korunması, verisiz denetim reddi, harcama sıçraması, ayar/gösterim payı/cihaz/saat/konum kuralları, eski senkronizasyonda yeni kuralların atlanması, hesap–müşteri bağı; `test_sync.py`: yeni akışların saklanması/toplanması, yükseltme sonrası tam pencere |
+| Vitest | **52 geçti** (`AuditCenter.test`: kanıt biçimleme, filtre, çalıştırma, yetersiz veri, karar kaydı; `Recommendations.test`: hesaplar arası liste ve filtre, bütçe temposu, para birimi uyumsuzluğu; `ClientForm.test`: hesap bağı ve çalışma saatleri) |
+| Playwright e2e | **15/15 geçti** (denetim, öneri ve bütçe sayfaları veri yokken sayı göstermez) |
+| cargo test, clippy -D warnings | Temiz |
+| Vite build | Başarılı (JS 951 KB / gzip 288 KB) |
+| pytest | **142 geçti**, 2 atlandı (yalnız Windows); `test_audit.py`: sözlük, puanlama, kural kaydı, tam denetim, dönüşüm getiren terim koruması, kararların korunması, verisiz denetim reddi, harcama sıçraması, ayar/gösterim payı/cihaz/saat/konum kuralları, eski senkronizasyonda yeni kuralların atlanması, hesap–müşteri bağı, hesaplar arası öneri listesi, bütçe temposu ve farklı para biriminde karşılaştırma yapılmaması; `test_sync.py`: yeni akışların saklanması/toplanması, yükseltme sonrası tam pencere |
 
 ## Phase 2 ara sonuçları (2026-12-10, 6. adım sonrası)
 | Kontrol | Sonuç |

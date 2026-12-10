@@ -2,7 +2,7 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: SemVer.
 
-## [Unreleased] — Phase 3 (devam ediyor)
+## [Unreleased] — Phase 3 (Denetim motoru)
 ### Düzeltildi
 - BUD-006: karşılaştırma dönemindeki gün sayısı, metrik satırı olmayan günleri de sayar (sıfıra bölme hatası giderildi).
 
@@ -14,6 +14,8 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: S
 - Ek veri (ADR-019): kampanya ağ ve konum seçeneği ayarları, otomatik etiketleme, günlük gösterim payı (kaybedilen bütçe/sıralama payı), saat × cihaz metrikleri, kullanıcı konumu ve konum türü (ülke düzeyi). Hesap başına senkronizasyon 12 API işlemi; yükseltme sonrası ilk senkronizasyon tam pencereyi yeniden okur. Migration `0008_audit_data_streams`.
 - 11 yeni kural: CMP-001/002/004/005, TEC-001, LOC-001/005, DT-001/002/003/006 (toplam 46).
 - Müşteri profili bir Google Ads hesabına bağlanabilir (bir hesap tek müşteriye); müşteri formuna hesap seçimi ve çalışma saatleri (hafta içi / cumartesi / pazar) eklendi.
+- Optimizasyon Önerileri sayfası: tüm hesapların son denetimlerindeki bulgular tek listede (şiddet, hesap ve karar durumu filtresi; para her hesabın kendi biriminde); `GET /audit/findings`.
+- Bütçe Analizi sayfası: ay içi harcama, ay sonu tahmini, bağlı müşterinin aylık bütçesine göre tempo (farklı para biriminde karşılaştırma yok), günlük bütçe toplamı, bütçe nedeniyle gösterim kaybeden Arama kampanyaları; `GET /reports/budget`.
 - Denetim Merkezi sayfası: sağlık puanı (veya "yetersiz veri"), kategori puanları, şiddete göre sıralı bulgular, kanıttan üretilen açıklama ve öneri, "tahmini" etiketli etki, kabul / ret / 30 gün erteleme ve geri alma, durum ve kategori filtresi, atlanan kurallar, senkronizasyondan eski denetim uyarısı.
 
 ## [Phase 2] — Veri senkronizasyonu

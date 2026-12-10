@@ -11,7 +11,9 @@ import {
   authStartSchema,
   appSettingsSchema,
   auditEntrySchema,
+  auditInboxSchema,
   auditRunSchema,
+  budgetOverviewSchema,
   backupSchema,
   clientListSchema,
   clientSchema,
@@ -133,6 +135,8 @@ export const api = {
     request("GET", `/reports/ads${qs({ account_id: accountId, date_from: from, date_to: to })}`, adReportSchema),
   conversionActions: (accountId: string) =>
     request("GET", `/reports/conversion-actions${qs({ account_id: accountId })}`, conversionActionsSchema),
+  auditInbox: (status: string) => request("GET", `/audit/findings${qs({ status })}`, auditInboxSchema),
+  budgetOverview: () => request("GET", "/reports/budget", budgetOverviewSchema),
   latestAudit: (accountId: string) => request("GET", `/audit/latest${qs({ account_id: accountId })}`, auditRunSchema.nullable()),
   runAudit: (accountId: string) => request("POST", "/audit/run", auditRunSchema, { account_id: accountId }),
   setFindingState: (accountId: string, fingerprint: string, status: FindingStatus | null, snoozeDays?: number) =>

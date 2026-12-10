@@ -227,3 +227,34 @@ class NotificationsOut(BaseModel):
 
 class MarkReadRequest(ApiModel):
     keys: list[str] | None = Field(default=None, max_length=500)
+
+
+class LimitedCampaignOut(BaseModel):
+    campaign_id: str
+    name: str
+    budget_micros: int | None
+    impression_share: float
+    budget_lost: float | None
+
+
+class AccountBudgetOut(BaseModel):
+    account_id: str
+    customer_id: str
+    account_name: str | None
+    client_name: str | None
+    currency_code: str | None
+    today: date
+    days_in_month: int
+    elapsed_days: int
+    month_covered: bool
+    mtd_cost_micros: int
+    projected_micros: int | None
+    daily_budget_micros: int
+    monthly_budget_micros: int | None
+    budget_currency_mismatch: bool
+    pacing: float | None
+    limited_campaigns: list[LimitedCampaignOut]
+
+
+class BudgetOverviewOut(BaseModel):
+    accounts: list[AccountBudgetOut]

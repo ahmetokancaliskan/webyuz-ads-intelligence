@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api";
 import { MODULES } from "@/lib/modules";
 import { AdsPage } from "@/pages/Ads";
 import { AuditCenterPage } from "@/pages/AuditCenter";
+import { BudgetPage } from "@/pages/Budget";
 import { CampaignsPage } from "@/pages/Campaigns";
 import { ClientsPage } from "@/pages/Clients";
 import { ConversionsPage } from "@/pages/Conversions";
@@ -16,6 +17,7 @@ import { KeywordsPage } from "@/pages/Keywords";
 import { NotificationsPage } from "@/pages/Notifications";
 import { OverviewPage } from "@/pages/Overview";
 import { PlannedPage } from "@/pages/Planned";
+import { RecommendationsPage } from "@/pages/Recommendations";
 import { SearchTermsPage } from "@/pages/SearchTerms";
 import { SettingsPage } from "@/pages/Settings";
 
@@ -29,6 +31,8 @@ const AVAILABLE: Record<string, React.ComponentType> = {
   ads: AdsPage,
   conversions: ConversionsPage,
   auditCenter: AuditCenterPage,
+  recommendations: RecommendationsPage,
+  budget: BudgetPage,
   notifications: NotificationsPage,
   settings: SettingsPage,
 };
