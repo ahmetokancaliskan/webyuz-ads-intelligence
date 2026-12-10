@@ -2,7 +2,14 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: SemVer.
 
-## [Unreleased] — Phase 2 (devam ediyor)
+## [Unreleased] — Phase 3 (devam ediyor)
+### Eklendi
+- Denetim motoru (ADR-018): kural kaydı, yerel veriden denetim bağlamı (30 gün, hesap saat dilimi), örneklem eşikleri ve güven, kategori bazlı sağlık puanı (kapsama < %60 ise puan yok).
+- İlk 35 kural: anahtar kelime (6), arama terimleri (7, Türkçe iş ilanı/ücretsiz/bilgi sözlüğü), kampanya (2), reklam (8), dönüşüm ölçümü (5), bütçe (7).
+- `POST /audit/run`, `GET /audit/latest`, `PUT /audit/findings/state` (kabul / ret / süreli erteleme, çalıştırmalar arasında korunur).
+- Migration `0007_audit_engine` (`audit_runs`, `audit_findings`, `finding_states`).
+
+## [Phase 2] — Veri senkronizasyonu
 ### Eklendi
 - Google OAuth (masaüstü): tek kullanımlık loopback dinleyici (127.0.0.1, rastgele port, 5 dk), PKCE S256, `state` doğrulaması, `openid email adwords` kapsamı. Tarayıcıyı backend açar; webview'a yeni yetki verilmedi.
 - Çoklu bağımsız Google hesabı: OpenID `sub` ile tekillik; refresh token yalnızca OS kasasında (`connection:<id>:refresh_token`).

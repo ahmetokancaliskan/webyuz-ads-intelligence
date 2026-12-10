@@ -1,7 +1,30 @@
 # Denetim kuralları
 
-Durum: **Tasarım (Phase 0)** — kural motoru Phase 3'te uygulanacak. Bu katalogda 95 kural tanımlıdır; motor 100+ kurala ölçeklenir.
-Hiçbir kural henüz çalışmıyor; uygulamada Denetim Merkezi "Phase 3" olarak işaretli.
+Durum: **Phase 3 — uygulanıyor.** Katalogda 95 kural tanımlıdır; motor (`backend/src/webyuz_backend/audit/`) ve ilk **35 kural** çalışıyor.
+Kalan kurallar, henüz senkronize edilmeyen veri gerektirdiği için (gösterim payı, ağ/konum/cihaz ayarları, GA4, web sitesi) uygulanmadı ve
+motor tarafından çalıştırılmaz; arayüzde bulgu ya da sıfır puan olarak görünmez.
+
+## Uygulanan kurallar (Phase 3, ilk set)
+| Kategori | Kurallar |
+|---|---|
+| KW | KW-001, KW-002, KW-004, KW-008, KW-009, KW-014 |
+| ST | ST-001, ST-002, ST-003, ST-006, ST-007, ST-009, ST-010 |
+| CMP | CMP-007, CMP-008 |
+| AD | AD-001, AD-002, AD-003, AD-004, AD-005, AD-006, AD-015, AD-016 |
+| CNV | CNV-001, CNV-002, CNV-003, CNV-004, CNV-005 |
+| BUD | BUD-001 … BUD-007 |
+
+Uygulama notları:
+- Kurallar `audit/rules/<kategori>.py` içinde `@rule(id, category=, requires=, version=)` ile kaydedilir (dosya başına kategori; katalogdaki
+  "kural başına modül" tasarımı yerine). Kural mantığı değişince `version` artar; `rule_set_version` tüm kural kimlik/versiyonlarının özetidir.
+- `requires` akışı senkronize değilse kural **atlanır** ve çalıştırma kaydında `skipped` listesine "veri yok" olarak yazılır; kural hata verirse
+  diğerleri çalışmaya devam eder ve kural `skipped`'e `error` ile düşer.
+- Değerlendirme penceresi: son 30 gün, hesabın saat diliminde; bitiş = min(bugün, senkronize bitiş). Bütçe kuralları tam senkronize kapsam ister.
+- Bulgu yalnızca **kanıt** (sayılar, eşleşen ifade, para birimi) saklar; açıklama metni arayüzde i18n ile üretilir.
+- Dönüşüm getiren arama terimleri negatif önerisinden korunur (ST-009); zaten hariç tutulan terimler atlanır.
+- Hedef CPA ve aylık bütçe müşteri profilinden gelir; profil para birimi hesap para biriminden farklıysa bu eşikler kullanılmaz (dönüştürme yok).
+- Bulgu kararları (kabul / ret / erteleme) `rule_id|varlık türü|varlık kimliği` parmak iziyle saklanır ve sonraki denetimlerde korunur;
+  reddedilen bulgular puana katılmaz, süresi dolan erteleme kendiliğinden kalkar.
 
 ## Kural sözleşmesi
 Her kural bağımsız bir Python modülüdür (`backend/src/webyuz_backend/audit/rules/<kategori>/<id>.py`) ve şu alanları bildirir:
@@ -28,7 +51,8 @@ Sektör profilleri eşikleri ve sözlükleri (iş ilanı, ücretsiz, rakip, şeh
 
 ## Sağlık puanı (0–100)
 Başlangıç ağırlıkları: Dönüşüm ölçümü %20 · Anahtar kelime %15 · Arama terimleri %15 · Kampanya yapısı %15 · Bütçe verimliliği %15 · Reklam kalitesi %10 · Lokasyon %5 · Teknik %5.
-Kategori puanı = 100 − Σ(şiddet ağırlığı × güven), alt sınır 0. Kritik bulgu kategori puanını 40 ile sınırlar.
+Kategori puanı = 100 − Σ ceza, alt sınır 0. Kural başına ceza = en kötü şiddet ağırlığı (kritik 25, yüksek 10, orta 4, düşük 1,5, bilgi 0)
+× ortalama güven × (1 + log2(bulgu sayısı)); böylece aynı kuraldan 200 bulgu kategoriyi tek başına sıfırlamaz. Kritik bulgu kategori puanını 40 ile sınırlar.
 Bir kategorinin `required_data`'sı yoksa o kategori puanlanmaz ve ağırlık dağıtılmaz; toplam kapsama < %60 ise **puan gösterilmez** ("yetersiz veri").
 Ağırlıklar sektör ve kampanya türüne göre ayarlanabilir. UI'da Google'ın optimizasyon puanından ayrı olduğu açıkça belirtilir.
 

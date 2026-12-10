@@ -35,8 +35,9 @@ erDiagram
   keywords ||--o{ keyword_daily_metrics : ""
   ads ||--o{ ad_daily_metrics : ""
   google_ads_accounts ||--o{ sync_jobs : ""
+  google_ads_accounts ||--o{ audit_runs : ""
   audit_runs ||--o{ audit_findings : ""
-  audit_rules ||--o{ audit_findings : ""
+  google_ads_accounts ||--o{ finding_states : ""
   audit_findings ||--o{ recommendations : ""
   recommendations ||--o{ approval_requests : ""
   approval_requests ||--o{ optimization_actions : ""
@@ -70,10 +71,10 @@ erDiagram
 | client_profiles | P1 | client_id PK/FK, ads_account_id UNIQUE FK, ga4/gtm/gbp kimlikleri, bölgeler JSON, bütçe micros, çalışma saatleri JSON | |
 | tags / client_tags | P1 | name UNIQUE / (client_id, tag_id) PK | |
 | audit_log | P1 | occurred_at idx, action, entity | Uygulama içi yerel işlem kaydı (redakte detay) |
-| audit_rules | P3 | rule_id+version UNIQUE, category, enabled, params JSON | Kod modülü ile eşleşir |
-| audit_runs | P3 | ads_account FK, started/finished, rule_set_version, data_window | |
-| audit_findings | P3 | run FK, rule FK, entity ref, severity, confidence, evidence JSON, impact_low/high_micros | Tahmini etki aralık olarak |
-| recommendations | P3 | finding FK, priority, status (open/accepted/rejected/snoozed/applied/reverted), snooze_until | |
+| audit_runs | P3 | ads_account_id FK CASCADE, idx (ads_account_id, started_at), date_from/date_to, rule_set_version, health_score (NULL = yetersiz veri), coverage, category_scores JSON, skipped_rules JSON, rules_run | Hesap başına son 20 çalıştırma tutulur. Kural kataloğu kodda (`audit/rules`), tablo yok |
+| audit_findings | P3 | run_id FK CASCADE, fingerprint, rule_id, rule_version, category, severity, confidence, entity_type/id/label, evidence JSON, impact_low/high_micros | Metin değil kanıt saklanır; tahmini etki aralık olarak, hesap para biriminde |
+| finding_states | P3 | PK (ads_account_id, fingerprint), status (accepted/rejected/snoozed), snooze_until | Kullanıcı kararı çalıştırmalar arasında korunur |
+| recommendations | P5 | finding ref, structured change, status (applied/reverted) | Uygulanabilir değişiklik önerileri onay akışıyla birlikte gelir |
 | ai_analysis | P4 | subject ref, provider, model, prompt_hash, output JSON (şema doğrulanmış), cost | Kişisel veri saklanmaz |
 | approval_requests | P5 | recommendation FK, requested_change JSON, current_value JSON, risk, approved_by/at | |
 | optimization_actions | P5 | approval FK, idempotency_key UNIQUE, status, validate_only_result, api_response, partial_failure JSON | |

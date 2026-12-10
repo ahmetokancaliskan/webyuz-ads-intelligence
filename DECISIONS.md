@@ -72,5 +72,14 @@ Phase 3 başında paket boyutu ve Windows performansı ölçülerek kesinleşece
 ## ADR-017 — Bildirimler durumdan türetilir (Kabul)
 **Karar:** Bildirim satırı üretilmez; uyarılar her istekte güncel durumdan hesaplanır (bağlantı `needs_reauth`/`error`, hesabın en son senkronizasyonu başarısız, 24 saatlik işlem bütçesi ≥ %90). Her uyarının kararlı bir anahtarı vardır (`sync_failed:<hesap>:<iş>`); yalnızca okundu bilgisi `notification_states`'te tutulur. Neden giderilince uyarı kendiliğinden kalkar; yeni bir hata yeni anahtar alır ve tekrar okunmamış görünür. Tekrar/spam önleme ADR-016'daki aralık kuralından gelir.
 
+## ADR-018 — Denetim motoru: deterministik kurallar, kanıt saklama, kalıcı kararlar (Kabul)
+**Bağlam:** Denetim bulguları güvenilir, tekrarlanabilir ve açıklanabilir olmalı; AI bu aşamada yok; aynı bulgu her çalıştırmada yeniden karar istememeli.
+**Karar:** Kurallar saf Python fonksiyonlarıdır; yalnızca yerel veritabanından yüklenen bağlamı okur, Google API çağırmaz ve işlem bütçesi harcamaz.
+Bulgu, metin yerine kanıt (değerler) saklar; arayüz metni i18n ile üretir. Bulgunun kimliği `rule_id|entity_type|entity_id` parmak izidir;
+kabul/ret/erteleme kararı bu izle `finding_states`'te tutulur. Puan: kategori ağırlıkları, kural başına logaritmik ceza, kritikte 40 tavanı,
+kapsama < %60'ta puan yok. Örneklem eşiğinin altında bulgu üretilmez; güven örneklem büyüklüğünden hesaplanır.
+**Sonuç:** Denetim çevrimdışı çalışır ve ücretsizdir; kural mantığı değişince `version` artar. "Kabul" yalnızca not düşer, hesapta değişiklik yapmaz
+(mutasyon Phase 5'te onay akışıyla).
+
 ## ADR-011 — Arayüz yazı tipi: işletim sistemi yazı tipi (Kabul)
 **Karar:** Harici font indirme yok (CSP `font-src 'self'`); Windows'ta Segoe UI Variable. Ağ bağımlılığı ve gizlilik riski yok.

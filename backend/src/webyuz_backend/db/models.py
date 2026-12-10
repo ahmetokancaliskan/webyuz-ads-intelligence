@@ -445,6 +445,65 @@ class NotificationState(Base):
     read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class AuditRun(Base):
+    """One run of the audit engine over one account's synced data (no API calls)."""
+
+    __tablename__ = "audit_runs"
+    __table_args__ = (Index("ix_audit_runs_account_started", "ads_account_id", "started_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE")
+    )
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    date_from: Mapped[date] = mapped_column(Date)
+    date_to: Mapped[date] = mapped_column(Date)
+    rule_set_version: Mapped[str] = mapped_column(String(64))
+    health_score: Mapped[int | None] = mapped_column()
+    coverage: Mapped[float] = mapped_column(Float, default=0.0)
+    category_scores: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    skipped_rules: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    rules_run: Mapped[int] = mapped_column(default=0)
+
+
+class AuditFinding(Base):
+    __tablename__ = "audit_findings"
+    __table_args__ = (Index("ix_audit_findings_run", "run_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    run_id: Mapped[str] = mapped_column(ForeignKey("audit_runs.id", ondelete="CASCADE"))
+    fingerprint: Mapped[str] = mapped_column(String(600))
+    rule_id: Mapped[str] = mapped_column(String(16))
+    rule_version: Mapped[int] = mapped_column()
+    category: Mapped[str] = mapped_column(String(8))
+    severity: Mapped[str] = mapped_column(String(10))
+    confidence: Mapped[float] = mapped_column(Float)
+    entity_type: Mapped[str] = mapped_column(String(32))
+    entity_id: Mapped[str] = mapped_column(String(520))
+    entity_label: Mapped[str] = mapped_column(String(600))
+    evidence: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    impact_low_micros: Mapped[int | None] = mapped_column(BigInteger)
+    impact_high_micros: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class FindingState(Base):
+    """The user's decision on a finding; survives re-runs (keyed by fingerprint)."""
+
+    __tablename__ = "finding_states"
+    __table_args__ = (
+        CheckConstraint("status IN ('accepted','rejected','snoozed')", name="finding_state_valid"),
+    )
+
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    fingerprint: Mapped[str] = mapped_column(String(600), primary_key=True)
+    status: Mapped[str] = mapped_column(String(10))
+    snooze_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class AuditLogEntry(Base):
     """Application-level audit trail (local actions). Ads mutations use change_history (Phase 5)."""
 

@@ -46,6 +46,12 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 - 1000 müşteri profili: ilk 100'ün listesi **33,5 ms**, Türkçe katlanmış arama **11,4 ms** (TestClient, aynı süreç, Linux konteyner).
 - Bu değerler düşük/orta seviye Windows donanımı için kanıt değildir; Windows ölçümü Phase 1 kabulünde ve Phase 7'de tekrarlanacaktır.
 
+## Phase 3 ara sonuçları (2026-12-10, denetim motoru backend)
+| Kontrol | Sonuç |
+|---|---|
+| ruff, ruff format, mypy --strict (86 dosya), bandit | Temiz |
+| pytest | **134 geçti**, 2 atlandı (yalnız Windows); `test_audit.py`: sözlük, puanlama, kural kaydı, tam denetim, dönüşüm getiren terim koruması, kararların korunması, verisiz denetim reddi, harcama sıçraması |
+
 ## Phase 2 ara sonuçları (2026-12-10, 6. adım sonrası)
 | Kontrol | Sonuç |
 |---|---|
