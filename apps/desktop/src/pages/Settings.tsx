@@ -146,6 +146,7 @@ const CRED_LABELS: Record<CredentialKind, string> = {
   google_oauth_client_id: "google.req.clientId",
   google_oauth_client_secret: "google.req.clientSecret",
   anthropic_api_key: "settings.ai.key",
+  pagespeed_api_key: "settings.pagespeedKey",
 };
 
 function GoogleTab() {
@@ -164,7 +165,7 @@ function GoogleTab() {
           <span className="ml-auto font-mono text-fg-faint">{creds.data.backend}</span>
         </div>
       )}
-      {creds.data.items.filter((i) => i.kind.startsWith("google_")).map((i) => (
+      {creds.data.items.filter((i) => i.kind.startsWith("google_") || i.kind === "pagespeed_api_key").map((i) => (
         <CredentialRow key={i.kind} kind={i.kind} configured={i.configured} updatedAt={i.updated_at} disabled={!creds.data.secure_store_available} />
       ))}
     </Panel>

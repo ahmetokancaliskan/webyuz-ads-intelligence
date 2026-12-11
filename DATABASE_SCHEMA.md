@@ -44,6 +44,8 @@ erDiagram
   change_requests ||--o{ change_events : ""
   change_requests |o--o| change_requests : "geri alma"
   google_ads_accounts ||--o{ ai_analyses : ""
+  clients ||--o{ site_audits : ""
+  site_audits ||--o{ site_pages : ""
 ```
 
 ## Tablolar
@@ -79,6 +81,8 @@ erDiagram
 | ai_analyses | P4 ✅ (`0009_ai_analyses`, `0010_ai_chat_usage`) | kind (analysis/chat), cache_write/cache_read token, ads_account_id, audit_run_id (SET NULL), provider, model, status (succeeded/failed), error_code, input/output token, cost_usd_micros, payload_sha256, request_id, result JSON (temizlenmiş analiz + yerel F/K referans haritası) | İstek metni saklanmaz; aylık harcama bu tablodan hesaplanır |
 | change_requests | P5 ✅ (`0011_change_requests`) | ads_account_id FK (CASCADE), idempotency_key UNIQUE, action (pause_keyword/enable_keyword/add_campaign_negative/remove_campaign_negative; CHECK), target JSON (kimlikler), params JSON (metin, eşleme, durum), label, risk, status (draft/validated/applying/applied/failed/rejected/reverted/interrupted; CHECK), finding_fingerprint, revert_of_id (öz FK, SET NULL), before/after JSON (Google'dan okunan durum), resource_name, error_code, created/validated/approved/applied/reverted_at; indeks (ads_account_id, created_at) | Öneri, onay, uygulama ve geri alma tek kayıtta (ADR-022); planlanan `recommendations/approval_requests/optimization_actions/change_snapshots/change_history` tablolarının yerini alır |
 | change_events | P5 ✅ | change_id FK (CASCADE), event (created/validated/validation_failed/approved/applied/failed/rejected/reverted/interrupted), occurred_at, operations (API işlemi), details JSON | Yalnızca eklenir; işlem sayısı günlük API bütçesine katılır |
+| site_audits | P6 ✅ (`0012_site_audits`) | client_id FK (CASCADE), ads_account_id FK (SET NULL), start_url, status (queued/running/succeeded/failed; CHECK), error_code, created/started/finished_at, requests, findings JSON (WEB kuralları), with_pagespeed, pagespeed JSON (özet skorlar, laboratuvar ve alan metrikleri); indeks (client_id, created_at) | Yarım kalanlar açılışta `interrupted` olur. Sayfa HTML'i saklanmaz, yalnızca çıkarılan bilgiler |
+| site_pages | P6 ✅ | audit_id FK (CASCADE), position, source (site/ad), is_home, url, final_url, status_code, error_code, redirects JSON, elapsed_ms, bytes, facts JSON (başlık, viewport, GTM/GA4/AW kimlikleri, tel/form/WhatsApp, robots, canonical, güvensiz kaynak sayısı) | |
 | reports | P6 | client FK, period, language, format, file_path | |
 
 ## Bütünlük, yedek, geri yükleme

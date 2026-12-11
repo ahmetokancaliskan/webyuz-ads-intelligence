@@ -72,7 +72,11 @@ canlı test hesabıyla yeniden doğrulanacak · ⚠️ kısıt/şüphe · ❌ AP
 
 | Konu | Bilgi | Durum |
 |---|---|---|
-| API v5 | `runPagespeed` (mobile/desktop), Lighthouse kategorileri + CrUX alan verisi (yeterli trafik varsa); API anahtarı önerilir | 🔎 |
+| Uç nokta | `GET https://www.googleapis.com/pagespeedonline/v5/runPagespeed`; parametreler `url` (zorunlu), `strategy` (`MOBILE`/`DESKTOP`, varsayılan masaüstü), `category` (tekrarlanabilir: `ACCESSIBILITY`, `BEST_PRACTICES`, `PERFORMANCE`, `SEO`; verilmezse yalnızca performans), `locale` | ✅ [runPagespeed](https://developers.google.com/speed/docs/insights/rest/v5/pagespeedapi/runpagespeed) |
+| Anahtar | İsteğe bağlı; sık ve otomatik sorgular için önerilir. Uygulamada `X-goog-api-key` başlığıyla gönderilir | ✅ [başlangıç](https://developers.google.com/speed/docs/insights/v5/get-started) |
+| Yanıt | `id`, `analysisUTCTimestamp`, `lighthouseResult` (`categories.*.score` 0–1, `audits` → `largest-contentful-paint`, `total-blocking-time`, `cumulative-layout-shift`, `first-contentful-paint`, `speed-index` `numericValue`), `loadingExperience` / `originLoadingExperience` (`metrics.*.percentile`, `category` FAST/AVERAGE/SLOW, `overall_category`, `origin_fallback`) | ✅ [yanıt](https://developers.google.com/speed/docs/insights/rest/v5/pagespeedapi/runpagespeed#response-body) |
+| Alan metrikleri | `LARGEST_CONTENTFUL_PAINT_MS`, `INTERACTION_TO_NEXT_PAINT` (2023'ten beri GA; `EXPERIMENTAL_INP` kaldırıldı), `CUMULATIVE_LAYOUT_SHIFT_SCORE` (yüzdelik ×100), `FIRST_CONTENTFUL_PAINT_MS`, `EXPERIMENTAL_TIME_TO_FIRST_BYTE`; eşikler p75'te LCP ≤2,5 s / >4 s, INP ≤200 ms / >500 ms, CLS ≤0,1 / >0,25 | ✅ [CrUX metrikleri](https://developer.chrome.com/docs/crux/methodology/metrics), [web.dev/vitals](https://web.dev/articles/vitals) |
+| Uygulamadaki kullanım | Web sitesi denetiminde isteğe bağlı: ana sayfa mobil + masaüstü, ilk reklam sayfası mobil; WEB-016 (mobil performans < 50), WEB-017 (alan verisinde SLOW) | ✅ (sahte sunucu testleri) |
 
 ## Google Business Profile
 

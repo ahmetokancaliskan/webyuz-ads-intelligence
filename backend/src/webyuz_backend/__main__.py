@@ -138,6 +138,7 @@ def main(argv: list[str] | None = None) -> None:
     server.run(sockets=[sock])
     app.state.webyuz.scheduler.stop()
     app.state.webyuz.sync.shutdown()
+    app.state.webyuz.site_audit.shutdown()
     log.info("backend.stopped")
     # A sync request in flight must not keep the process alive after the shell
     # quit. SQLite transactions are atomic; the job is marked "interrupted" on

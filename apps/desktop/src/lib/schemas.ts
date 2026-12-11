@@ -36,6 +36,7 @@ export const credentialKinds = [
   "google_oauth_client_id",
   "google_oauth_client_secret",
   "anthropic_api_key",
+  "pagespeed_api_key",
 ] as const;
 export type CredentialKind = (typeof credentialKinds)[number];
 
@@ -663,3 +664,82 @@ export const changeSchema = z.object({
 export const changeListSchema = z.object({ items: z.array(changeSchema), assistant_mode: z.boolean() });
 export type Change = z.infer<typeof changeSchema>;
 export type ChangeStatus = (typeof changeStatuses)[number];
+
+// ---- Phase 6: web site audit (ADR-023) ----------------------------------------
+export const siteSeverity = z.enum(["critical", "high", "medium", "low", "info"]);
+export const siteFindingSchema = z.object({
+  rule_id: z.string(),
+  severity: siteSeverity,
+  url: z.string(),
+  evidence: z.record(z.string(), z.unknown()),
+});
+export const sitePageSchema = z.object({
+  source: z.enum(["site", "ad"]),
+  is_home: z.boolean(),
+  url: z.string(),
+  final_url: z.string(),
+  status_code: z.number().int().nullable(),
+  error_code: z.string().nullable(),
+  redirects: z.array(z.string()),
+  elapsed_ms: z.number().int(),
+  bytes: z.number().int(),
+  facts: z
+    .object({
+      title: z.string().nullable(),
+      viewport: z.string().nullable(),
+      gtm_ids: z.array(z.string()),
+      ga4_ids: z.array(z.string()),
+      ads_ids: z.array(z.string()),
+      conversion_event: z.boolean(),
+      tel_links: z.array(z.string()),
+      forms: z.number().int(),
+      whatsapp_links: z.number().int(),
+    })
+    .passthrough()
+    .nullable(),
+});
+const psiRunSchema = z.object({
+  strategy: z.string(),
+  analyzed_at: z.string().nullable(),
+  scores: z.record(z.string(), z.number().int().nullable()),
+  lab: z.record(z.string(), z.number().nullable()),
+  field: z
+    .object({
+      overall: z.string().nullable(),
+      origin_fallback: z.boolean(),
+      metrics: z.record(z.string(), z.object({ p75: z.number().nullable(), category: z.string() })),
+    })
+    .nullable(),
+});
+export const pagespeedSchema = z.object({
+  pages: z.array(
+    z.object({
+      url: z.string(),
+      mobile: psiRunSchema.optional(),
+      desktop: psiRunSchema.optional(),
+      mobile_error: z.string().optional(),
+      desktop_error: z.string().optional(),
+    }),
+  ),
+  error: z.string().nullable(),
+  with_key: z.boolean(),
+});
+export const siteAuditSchema = z.object({
+  id: z.string(),
+  client_id: z.string(),
+  ads_account_id: z.string().nullable(),
+  start_url: z.string().nullable(),
+  status: z.enum(["queued", "running", "succeeded", "failed"]),
+  error_code: z.string().nullable(),
+  created_at: z.string(),
+  started_at: z.string().nullable(),
+  finished_at: z.string().nullable(),
+  requests: z.number().int(),
+  findings: z.array(siteFindingSchema),
+  with_pagespeed: z.boolean(),
+  pagespeed: pagespeedSchema.nullable(),
+  pages: z.array(sitePageSchema),
+});
+export type SiteAudit = z.infer<typeof siteAuditSchema>;
+export type SiteFinding = z.infer<typeof siteFindingSchema>;
+export type PsiRun = z.infer<typeof psiRunSchema>;

@@ -9,6 +9,7 @@ import {
   aiStatusSchema,
   chatOutSchema,
   changeListSchema,
+  siteAuditSchema,
   changeSchema,
   adReportSchema,
   adsAccountSchema,
@@ -150,6 +151,10 @@ export const api = {
   aiAnalyze: (accountId: string) => request("POST", "/ai/analyses", aiAnalysisSchema, { account_id: accountId }),
   aiChat: (accountId: string, messages: ChatTurn[]) => request("POST", "/ai/chat", chatOutSchema, { account_id: accountId, messages }),
   aiHistory: (accountId: string) => request("GET", `/ai/analyses${qs({ account_id: accountId })}`, aiAnalysisListSchema),
+  startSiteAudit: (clientId: string, pagespeed: boolean) =>
+    request("POST", "/site-audits", siteAuditSchema, { client_id: clientId, pagespeed }),
+  siteAudit: (id: string) => request("GET", `/site-audits/${encodeURIComponent(id)}`, siteAuditSchema),
+  latestSiteAudit: (clientId: string) => request("GET", `/site-audits/latest${qs({ client_id: clientId })}`, siteAuditSchema.nullable()),
   changes: (accountId: string) => request("GET", `/changes${qs({ account_id: accountId })}`, changeListSchema),
   proposeFromFinding: (accountId: string, fingerprint: string) =>
     request("POST", "/changes/from-finding", changeSchema.array(), { account_id: accountId, fingerprint }),

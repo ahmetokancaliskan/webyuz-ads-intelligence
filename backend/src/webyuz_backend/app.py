@@ -23,6 +23,7 @@ from webyuz_backend.api.routes import (
     google,
     maintenance,
     notifications,
+    site_audit,
     sync,
     system,
 )
@@ -38,8 +39,10 @@ from webyuz_backend.security.redaction import redact_text
 from webyuz_backend.services.changes import ChangeService
 from webyuz_backend.services.errors import ServiceError
 from webyuz_backend.services.scheduler import AutoSyncScheduler
+from webyuz_backend.services.site_audit import HttpFactory, SiteAuditWorker
 from webyuz_backend.services.sync import SyncWorker
 from webyuz_backend.vault.store import KeyringSecretStore, SecretStore, SecretStoreError
+from webyuz_backend.webaudit.safe_http import make_client
 
 log = get_logger("webyuz.app")
 
@@ -84,6 +87,8 @@ def create_app(
     sync_inline: bool = False,
     start_scheduler: bool = False,
     ai_provider_factory: ProviderFactory | None = None,
+    site_http_factory: HttpFactory | None = None,
+    site_sleep: Callable[[float], None] | None = None,
 ) -> FastAPI:
     if engine is None:
         engine = bootstrap_database(settings)
@@ -110,6 +115,15 @@ def create_app(
         unknown = ChangeService.mark_interrupted(session)
     if unknown:
         log.warning("changes.interrupted_outcome_unknown", count=unknown)
+    SiteAuditWorker.mark_interrupted(session_factory)
+    site_worker = SiteAuditWorker(
+        session_factory,
+        site_http_factory or make_client,
+        secret_store,
+        settings.keyring_service,
+        inline=sync_inline,
+        **({"sleep": site_sleep} if site_sleep else {}),
+    )
     worker = SyncWorker(
         session_factory, secret_store, settings.keyring_service, runtime, inline=sync_inline
     )
@@ -126,6 +140,7 @@ def create_app(
         sync=worker,
         scheduler=scheduler,
         ai_provider_factory=ai_provider_factory or AnthropicProvider,
+        site_audit=site_worker,
     )
 
     for r in (
@@ -140,6 +155,7 @@ def create_app(
         audit.router,
         ai.router,
         changes.router,
+        site_audit.router,
     ):
         app.include_router(r, prefix=API_PREFIX)
 

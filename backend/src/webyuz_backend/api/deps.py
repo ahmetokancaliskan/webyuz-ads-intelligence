@@ -12,6 +12,7 @@ from webyuz_backend.ai.provider import ProviderFactory
 from webyuz_backend.config import Settings
 from webyuz_backend.integrations.google_auth.runtime import GoogleRuntime
 from webyuz_backend.services.scheduler import AutoSyncScheduler
+from webyuz_backend.services.site_audit import SiteAuditWorker
 from webyuz_backend.services.sync import SyncWorker
 from webyuz_backend.vault.store import SecretStore
 
@@ -27,6 +28,7 @@ class AppState:
     sync: SyncWorker
     scheduler: AutoSyncScheduler
     ai_provider_factory: ProviderFactory
+    site_audit: SiteAuditWorker
 
 
 def get_state(request: Request) -> AppState:

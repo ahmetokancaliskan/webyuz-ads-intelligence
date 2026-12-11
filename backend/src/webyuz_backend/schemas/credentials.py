@@ -13,6 +13,7 @@ class CredentialKind(StrEnum):
     GOOGLE_OAUTH_CLIENT_ID = "google_oauth_client_id"
     GOOGLE_OAUTH_CLIENT_SECRET = "google_oauth_client_secret"  # noqa: S105  # nosec B105 (slot name, not a secret)
     ANTHROPIC_API_KEY = "anthropic_api_key"
+    PAGESPEED_API_KEY = "pagespeed_api_key"
 
 
 _VALIDATORS: dict[CredentialKind, re.Pattern[str]] = {
@@ -22,6 +23,8 @@ _VALIDATORS: dict[CredentialKind, re.Pattern[str]] = {
     ),
     CredentialKind.GOOGLE_OAUTH_CLIENT_SECRET: re.compile(r"^[A-Za-z0-9_\-]{10,200}$"),
     CredentialKind.ANTHROPIC_API_KEY: re.compile(r"^sk-ant-[A-Za-z0-9_\-]{20,300}$"),
+    # Google API key (Cloud console "API key"); optional for PageSpeed Insights.
+    CredentialKind.PAGESPEED_API_KEY: re.compile(r"^AIza[0-9A-Za-z_\-]{35}$"),
 }
 
 

@@ -2,7 +2,14 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: SemVer.
 
-## [Unreleased] — Phase 5 (Kontrollü optimizasyon)
+## [Unreleased] — Phase 6 (Web sitesi, PageSpeed, GA4/GTM, raporlar)
+### Eklendi
+- Web Sitesi Denetimi (ADR-023): ana sayfa, robots.txt'ye uyan en fazla 10 site sayfası ve etkin reklamların en fazla 15 açılış sayfası; 17 kural (WEB-001…WEB-017): erişim, HTTPS, yönlendirme, mobil viewport, Google etiketi, GTM kapsayıcısı, telefon bağlantısı, dönüşüm yolu, noindex, hız, başlık/açıklama, güvensiz içerik, sayfa boyutu, farklı alan adı, web dönüşümü olup etiket görülmemesi.
+- SSRF korumalı okuyucu: DNS bir kez çözülür, özel/yerel adreslere bağlantı yok (DNS yeniden bağlama dahil), yönlendirmeler tek tek denetlenir, 2 MB sınırı, en fazla 30 istek.
+- PageSpeed Insights v5 (isteğe bağlı): mobil/masaüstü skorlar, laboratuvar metrikleri, Chrome gerçek kullanıcı verisi (LCP, INP, CLS); isteğe bağlı API anahtarı (Ayarlar > Google API, yalnızca Windows Credential Manager).
+- `POST /site-audits`, `GET /site-audits/latest`, `GET /site-audits/{id}`. Migration `0012_site_audits` (`site_audits`, `site_pages`).
+
+## [Phase 5] — Kontrollü optimizasyon
 ### Eklendi
 - Onaylı değişiklik akışı (ADR-022): taslak → `validate_only` ön doğrulama → Asistan modunda tek tek onay → uygulama → kayıt; geri alma aynı akıştan.
 - Yalnızca dört geri alınabilir işlem: anahtar kelime duraklat/etkinleştir (`AdGroupCriterionService`), kampanya negatif anahtar kelimesi ekle/kaldır (`CampaignCriterionService`). Yazma kodu ayrı modülde (`mutations.py`).

@@ -7,9 +7,9 @@ import { PlannedPage } from "./Planned";
 
 describe("planned module page", () => {
   it("states the phase and shows no figures", () => {
-    const { container } = render(<PlannedPage module={moduleById("websiteAudit")} />);
-    expect(screen.getByText("Web Sitesi Denetimi henüz kullanılamıyor")).toBeInTheDocument();
-    expect(container.textContent).toMatch(/Phase 6/);
+    const { container } = render(<PlannedPage module={moduleById("clickFraud")} />);
+    expect(screen.getByText("Click Fraud henüz kullanılamıyor")).toBeInTheDocument();
+    expect(container.textContent).toMatch(/Phase 8/);
     expect(container.textContent).not.toMatch(/\d+[.,]\d+|₺|%/);
   });
 });

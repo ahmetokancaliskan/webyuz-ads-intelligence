@@ -47,10 +47,10 @@ test("command palette navigates and planned modules state their phase", async ({
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Genel Bakış" })).toBeVisible();
   await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Bir sayfa veya komut arayın…").fill("Web Sitesi Denetimi");
+  await page.getByPlaceholder("Bir sayfa veya komut arayın…").fill("Click Fraud");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Web Sitesi Denetimi henüz kullanılamıyor")).toBeVisible();
-  await expect(page.getByText(/Phase 6/).first()).toBeVisible();
+  await expect(page.getByText("Click Fraud henüz kullanılamıyor")).toBeVisible();
+  await expect(page.getByText(/Phase 8/).first()).toBeVisible();
 });
 
 test("settings: audit mode is enforced, credentials are write-only", async ({ page }) => {
@@ -155,4 +155,21 @@ test("change history is available and shows no invented changes", async ({ page 
   await expect(page.getByRole("heading", { name: "İşlem Geçmişi" })).toBeVisible();
   await expect(page.getByText("İşlem Geçmişi henüz kullanılamıyor")).toHaveCount(0);
   await expect(page.getByTestId("change")).toHaveCount(0);
+});
+
+test("website audit refuses private addresses and shows no invented results", async ({ page }) => {
+  await page.goto("/#/website-audit");
+  await expect(page.getByText("Denetlenecek müşteri yok")).toBeVisible();
+  await page.goto("/#/clients");
+  await page.getByRole("button", { name: "Yeni müşteri" }).first().click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel("İşletme adı").fill("Yerel Site");
+  await dlg.getByLabel("Web sitesi").fill("http://192.168.1.10");
+  await dlg.getByRole("button", { name: "Oluştur" }).click();
+  await expect(page.getByRole("gridcell", { name: "Yerel Site" })).toBeVisible();
+  await page.goto("/#/website-audit");
+  await expect(page.getByText("Bu müşteri için henüz denetim yok")).toBeVisible();
+  await page.getByRole("button", { name: "Denetimi başlat" }).click();
+  await expect(page.getByText("Özel veya yerel IP adresi engellendi")).toBeVisible();
+  await expect(page.getByTestId("site-finding")).toHaveCount(0);
 });

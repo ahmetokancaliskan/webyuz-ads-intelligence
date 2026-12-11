@@ -32,6 +32,29 @@ Uygulama notları:
 - Bulgu kararları (kabul / ret / erteleme) `rule_id|varlık türü|varlık kimliği` parmak iziyle saklanır ve sonraki denetimlerde korunur;
   reddedilen bulgular puana katılmaz, süresi dolan erteleme kendiliğinden kalkar.
 
+## Web sitesi kuralları (Phase 6, ADR-023)
+Web sitesi denetimi ayrı çalışır (Web Sitesi Denetimi sayfası, `webaudit/rules.py`) ve hesap sağlık puanına katılmaz. Etiket kuralları HTML kaynağına dayanır.
+
+| ID | Kural | Tetik | Şiddet |
+|---|---|---|---|
+| WEB-001 | Sayfa açılmıyor | ağ hatası veya HTTP ≥ 400 | reklam sayfası critical, ana sayfa high, diğer medium |
+| WEB-002 | HTTPS yok | son adres http | high |
+| WEB-003 | Yönlendirme zinciri | ≥ 3 yönlendirme veya reklam sayfası başka alan adına yönleniyor | medium |
+| WEB-004 | Mobil viewport yok | ana/reklam sayfasında `width=device-width` yok | high |
+| WEB-005 | Google etiketi kaynakta yok | ana/reklam sayfasında GTM, GA4 veya AW kimliği yok | high |
+| WEB-006 | Farklı GTM kapsayıcısı | sayfadaki GTM kimliği müşteri profilindekinden farklı | medium |
+| WEB-007 | Tıklanabilir telefon yok | telefon öncelikli sektörde ana/reklam sayfasında `tel:` yok | medium |
+| WEB-008 | Dönüşüm yolu yok | reklam sayfasında form, tel, WhatsApp, e-posta yok | high |
+| WEB-009 | Ana sayfa noindex | robots meta veya X-Robots-Tag `noindex` | high |
+| WEB-010 | Yavaş yanıt | ana/reklam sayfası > 3 sn (yerel ölçüm) | medium |
+| WEB-011 | Başlık/açıklama eksik | site sayfasında title veya meta description yok | low |
+| WEB-012 | Güvensiz içerik | https sayfada http kaynak | medium |
+| WEB-013 | Büyük sayfa | HTML > 1 MB veya 2 MB'de kesildi | low |
+| WEB-014 | Farklı alan adında açılış sayfası | reklam son adresi müşteri sitesinden farklı alan adında | info |
+| WEB-015 | Web dönüşümü var, etiket görülmedi | hesapta web sayfası dönüşümü var, okunan hiçbir sayfada AW/GTM/dönüşüm olayı yok | critical |
+| WEB-016 | Mobil performans düşük | PSI mobil performans < 50 | high |
+| WEB-017 | Gerçek kullanıcılar yavaş buluyor | PSI alan verisinde bir metrik veya genel kategori SLOW | high |
+
 ## Kural sözleşmesi
 Her kural bağımsız bir Python modülüdür (`backend/src/webyuz_backend/audit/rules/<kategori>/<id>.py`) ve şu alanları bildirir:
 

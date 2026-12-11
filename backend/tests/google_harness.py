@@ -371,6 +371,16 @@ TREE: dict[str, Any] = {
 }
 
 
+def _site_handler(holder: dict[str, Harness]) -> Callable[[httpx.Request], httpx.Response]:
+    def handle(request: httpx.Request) -> httpx.Response:
+        site = holder["h"].site
+        if site is None:
+            raise AssertionError("a test reached the web without a fake site")
+        return site(request)
+
+    return handle
+
+
 def _ai_factory(holder: dict[str, Harness]) -> Callable[[str], Any]:
     def make(key: str) -> Any:
         factory = holder["h"].ai_factory
@@ -395,6 +405,8 @@ class Harness:
     # Builds the AI provider from the vault key (tests set a fake; no network).
     ai_factory: Callable[[str], Any] | None = None
     live: FakeAdsLive | None = None
+    # Serves the "internet" for the web site audit (httpx MockTransport handler).
+    site: Callable[[httpx.Request], httpx.Response] | None = None
 
 
 @pytest.fixture
@@ -439,6 +451,10 @@ def h(settings: Settings, store: InMemorySecretStore) -> Iterator[Harness]:
         google_runtime=runtime,
         sync_inline=True,
         ai_provider_factory=_ai_factory(holder),
+        site_http_factory=lambda: httpx.Client(
+            transport=httpx.MockTransport(_site_handler(holder)), follow_redirects=False
+        ),
+        site_sleep=lambda _s: None,
     )
     with TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"}) as c:
         harness = Harness(c, google, store, settings, runtime, gateways)

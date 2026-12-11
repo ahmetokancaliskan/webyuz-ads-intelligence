@@ -664,6 +664,61 @@ class ChangeEvent(Base):
     details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
 
+class SiteAudit(Base):
+    """One web site audit run for a client (Phase 6, ADR-023). Findings are kept as
+    JSON: they are recomputed per run and only read back whole."""
+
+    __tablename__ = "site_audits"
+    __table_args__ = (
+        Index("ix_site_audits_client_created", "client_id", "created_at"),
+        CheckConstraint(
+            "status IN ('queued','running','succeeded','failed')", name="site_audit_status_valid"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"))
+    ads_account_id: Mapped[str | None] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="SET NULL")
+    )
+    start_url: Mapped[str | None] = mapped_column(String(2048))
+    status: Mapped[str] = mapped_column(String(12), default="queued")
+    error_code: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    requests: Mapped[int] = mapped_column(default=0)
+    findings: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    # PageSpeed Insights: requested by the user, results per page and strategy.
+    with_pagespeed: Mapped[bool] = mapped_column(Boolean, default=False)
+    pagespeed: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+
+    pages: Mapped[list[SitePage]] = relationship(
+        back_populates="audit", cascade="all, delete-orphan", order_by="SitePage.position"
+    )
+
+
+class SitePage(Base):
+    __tablename__ = "site_pages"
+    __table_args__ = (Index("ix_site_pages_audit", "audit_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    audit_id: Mapped[str] = mapped_column(ForeignKey("site_audits.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(default=0)
+    source: Mapped[str] = mapped_column(String(8))  # site / ad
+    is_home: Mapped[bool] = mapped_column(Boolean, default=False)
+    url: Mapped[str] = mapped_column(String(2048))
+    final_url: Mapped[str] = mapped_column(String(2048))
+    status_code: Mapped[int | None] = mapped_column()
+    error_code: Mapped[str | None] = mapped_column(String(120))
+    redirects: Mapped[list[str]] = mapped_column(JSON, default=list)
+    elapsed_ms: Mapped[int] = mapped_column(default=0)
+    bytes: Mapped[int] = mapped_column(default=0)
+    facts: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+
+    audit: Mapped[SiteAudit] = relationship(back_populates="pages")
+
+
 class AuditLogEntry(Base):
     """Application-level audit trail (local actions). Ads changes: change_requests/events."""
 
