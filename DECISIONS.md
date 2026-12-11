@@ -140,5 +140,17 @@ Müşteri profili bir reklam hesabına bağlanabilir (bir hesap tek müşteriye)
 - Kurallar MSR-001…MSR-007; sonuç `site_audits.measurement` (migration `0013_site_audit_measurement`).
 **Sonuç:** GA4/GTM verisi istemeyen kullanıcı için hiçbir şey değişmez; isteyen tek tıkla, yalnızca okuma izniyle ekler. GTM yapılandırmasını okumak etiketin sitede çalıştığını kanıtlamaz; bu yüzden MSR-006 "orta" şiddettedir ve doğrudan sayfaya eklenmiş etiket olasılığını belirtir.
 
+## ADR-025 — Raporlar: yerel PDF/Excel/CSV, yerel veriden, gömülü yazı tipi (Kabul)
+**Bağlam:** Phase 6 müşteri raporunu PDF, Excel ve CSV olarak, Türkçe ve İngilizce ister. Rapor müşteri verisi içerir ve elektronik tabloda açılır.
+**Karar:**
+- Rapor **yalnızca yerel veritabanındaki eşitlenmiş veriden** üretilir; Google'a veya başka bir servise istek gönderilmez. İçerik: özet (önceki dönemle karşılaştırma), kampanyalar, en çok harcayan 25 anahtar kelime ve 25 arama terimi, son denetimin reddedilmemiş/ertelenmemiş en önemli 25 bulgusu, son başarılı web sitesi denetimi. Kural başlıkları arayüz metinlerinden üretilen `reports/rule_titles.json` dosyasından gelir (tek kaynak; bir frontend testi eşitliği denetler).
+- Kütüphaneler: `reportlab` 5.x (BSD) PDF için, `openpyxl` 3.1 (MIT) Excel için; CSV standart kütüphane. PDF'te Türkçe karakterler için **DejaVu Sans** paketle gelir (Bitstream Vera lisansı, `reports/fonts/LICENSE-DejaVu.txt`); harici yazı tipi indirilmez.
+- Tutarlar hesap para biriminde, para birimi etiketiyle; farklı para birimleri toplanmaz (rapor tek hesaptır, MCC raporlanmaz). Seçilen aralığın bir kısmı için eşitlenmiş veri yoksa rapor "eksik kapsam" olarak işaretlenir.
+- TR CSV: `;` ayırıcı, ondalık virgül, UTF-8 BOM (Excel'de doğru açılsın diye); EN CSV: `,` ve nokta. Excel'de sayılar gerçek sayı hücresi ve biçimidir.
+- **Formül enjeksiyonu koruması:** hesaptan gelen metin (`=`, `+`, `-`, `@`, sekme, satır başı ile başlayan kampanya adı, arama terimi vb.) CSV ve Excel'de başına `'` eklenerek düz metin yapılır. PDF'te metin kaçışlanır.
+- Dosyalar veri klasöründeki `reports/` altına atomik olarak yazılır (geçici dosya + yer değiştirme), `reports` tablosunda boyut ve SHA-256 ile kaydedilir; müşteri başına en yeni 50 rapor tutulur; indirme yalnızca kayıtlı kimlikle ve klasör dışına çıkmayan yolla yapılır. Arayüz dosyayı yetkili `fetch` ile alır (token adreste değil) ve tarayıcı indirmesiyle kaydeder. Her rapor denetim günlüğüne `report.exported` olarak yazılır.
+- Migration `0014_reports`.
+**Sonuç:** Rapor çevrimdışı ve ücretsiz üretilir; dosyalar müşteri verisi içerdiği için yerel diskte şifrelenmeden durur (yedeklerle aynı risk sınıfı). Sidecar öz denetimi PDF, Excel ve CSV üretimini paketlenmiş halde doğrular.
+
 ## ADR-011 — Arayüz yazı tipi: işletim sistemi yazı tipi (Kabul)
 **Karar:** Harici font indirme yok (CSP `font-src 'self'`); Windows'ta Segoe UI Variable. Ağ bağımlılığı ve gizlilik riski yok.

@@ -25,6 +25,7 @@ export const qk = {
   aiHistory: (accountId: string) => ["ai", "history", accountId] as const,
   changes: (accountId: string) => ["changes", accountId] as const,
   siteAuditLatest: (clientId: string) => ["site-audit", "latest", clientId] as const,
+  reportExports: (clientId: string) => ["report-exports", clientId] as const,
   accountsOverview: (from: string, to: string) => ["reports", "accounts", from, to] as const,
   adReport: (accountId: string, from: string, to: string) => ["reports", "ads", accountId, from, to] as const,
   conversionActions: (accountId: string) => ["reports", "conversion-actions", accountId] as const,

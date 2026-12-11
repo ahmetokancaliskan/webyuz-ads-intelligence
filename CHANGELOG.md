@@ -9,6 +9,9 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: S
 - PageSpeed Insights v5 (isteğe bağlı): mobil/masaüstü skorlar, laboratuvar metrikleri, Chrome gerçek kullanıcı verisi (LCP, INP, CLS); isteğe bağlı API anahtarı (Ayarlar > Google API, yalnızca Windows Credential Manager).
 - `POST /site-audits`, `GET /site-audits/latest`, `GET /site-audits/{id}`. Migration `0012_site_audits` (`site_audits`, `site_pages`).
 - GA4 ve Tag Manager (ADR-024): Google Hesapları'nda "Analytics ve Tag Manager erişimi ekle" (isteğe bağlı, salt okuma, artımlı yetkilendirme, aynı hesap kontrolü). Web sitesi denetiminde GA4 key event'leri, Google Ads bağlantıları, 28 günlük kaynak/ortam/kampanya trafiği ve GTM yayındaki sürümün etiketleri; 7 kural (MSR-001…MSR-007). `POST /google/connections/{id}/authorize-measurement`. Migration `0013_site_audit_measurement`.
+- Raporlar (ADR-025): müşteri raporu PDF, Excel (.xlsx) veya CSV olarak, Türkçe veya İngilizce; özet (önceki dönemle), kampanyalar, en çok harcayan anahtar kelimeler ve arama terimleri, denetim bulguları, web sitesi denetimi. Yalnızca yerel veriden, Google'a istek yok. TR CSV `;` + ondalık virgül + BOM; formül enjeksiyonu koruması; PDF'te gömülü DejaVu Sans. `POST/GET /report-exports`, `GET /report-exports/{id}/file`, `DELETE /report-exports/{id}`. Migration `0014_reports`. Raporlar modülü artık çalışıyor.
+### Düzeltildi
+- Sidecar "hazır" satırını soket dinlemeye başlamadan önce yazıyordu; erken gelen istek reddedilebiliyordu (CI'da görüldü). Artık önce `listen()`.
 
 ## [Phase 5] — Kontrollü optimizasyon
 ### Eklendi

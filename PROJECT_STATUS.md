@@ -1,6 +1,6 @@
 # Proje durumu
 
-Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 3 tamam (canlı veriyle kalibrasyon bekliyor)** · Phase 2 canlı doğrulama bekliyor
+Son güncelleme: 2026-12-11 · Sürüm 0.1.0+ · Aktif faz: **Phase 6 tamam (Business Profile hariç; canlı doğrulama bekliyor)** · Phase 2 canlı doğrulama bekliyor
 
 ## Tamamlanan
 ### Phase 0 — Keşif & Mimari
@@ -57,6 +57,14 @@ Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 3 tamam (can
 - İşlem Geçmişi sayfası, Denetim Merkezi ve Optimizasyon Önerileri'nde "Değişiklik taslağı oluştur", Ayarlar'da onaylı Asistan modu. Migration `0011_change_requests`.
 - Gerçek hesapta hiçbir değişiklik yapılmadı; canlı doğrulama test hesabı gerektiriyor.
 
+### Phase 6 — Genişletilmiş entegrasyonlar
+- Web Sitesi Denetimi (ADR-023): SSRF korumalı yerel okuma, robots.txt'ye uyum, en fazla 30 istek; ana sayfa, site sayfaları ve reklam açılış sayfaları; 17 kural (WEB-001…017).
+- PageSpeed Insights v5 (isteğe bağlı, anahtar yalnızca kasada): skorlar, laboratuvar ve Chrome gerçek kullanıcı metrikleri.
+- GA4 + Tag Manager (ADR-024): mevcut Google bağlantısına isteğe bağlı salt okuma izni (aynı hesap kontrolü, ayrıntılı izin); key event'ler, Ads bağlantıları, 28 günlük trafik, GTM yayındaki sürüm etiketleri; 7 kural (MSR-001…007).
+- Raporlar (ADR-025): PDF, Excel, CSV; Türkçe/İngilizce; yalnızca yerel veriden; formül enjeksiyonu koruması; gömülü DejaVu yazı tipi; Raporlar sayfası çalışıyor.
+- Business Profile: **bloke**, Google'ın API erişim onayı gerekiyor (kullanıcının başvurusu). Modül "planlandı" olarak kalır.
+- Sidecar öz denetimi paketlenmiş halde PDF/Excel/CSV üretimini doğrular. CI'da görülen sidecar başlangıç yarışı düzeltildi.
+
 ## Devam eden (Phase 2 kalan)
 - Adım 8: GAQL sorgularının gerçek test hesabıyla canlı doğrulaması (kullanıcının API bilgilerini girmesini bekliyor).
 
@@ -64,7 +72,8 @@ Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 3 tamam (can
 - Phase 3 kalibrasyonu: eşiklerin gerçek hesap verisiyle gözden geçirilmesi (canlı erişim gerekiyor).
 - Phase 4 kod olarak tamam; AI sağlayıcı seçimi kullanıcı onayı bekliyor (önerilen ve uygulanan: Anthropic Claude).
 - Phase 5 kod olarak tamam; mutate isteklerinin test hesabında canlı doğrulaması bekliyor.
-- Phase 6: genişletilmiş entegrasyonlar (GA4, GTM, PageSpeed, Business Profile, web denetimi, raporlar).
+- Phase 6 kod olarak tamam (GBP hariç); GA4/GTM ve PSI gerçek hesapla doğrulanmadı.
+- Phase 7: üretim sertleştirme.
 
 ## Dış bağımlılıklar nedeniyle bloke / doğrulanmamış
 | Konu | Neden | Gereken |
@@ -75,6 +84,9 @@ Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 3 tamam (can
 | OAuth yayın durumu kararı | Kullanıcı kararı | Testing (7 gün) vs In production doğrulanmamış (önerilen) |
 | Kod imzalama | Ücretli sertifika | Phase 7'de karar |
 | Phase 5 mutasyonlarının canlı doğrulaması | API bilgileri ve test hesabı yok | Test hesabı + Asistan modu + her değişiklik için onay |
+| Business Profile (GBP) API | Google erişim onayı gerekiyor | Kullanıcının GBP API başvurusu (Basic API Access) |
+| GA4/GTM canlı okuma | Gerçek hesap yok | Google Cloud projesinde Analytics Admin, Analytics Data ve Tag Manager API'leri etkin; izin ekranına iki salt okuma kapsamı; Google Hesapları'nda "Analytics ve Tag Manager erişimi ekle" |
+| Rapor indirmenin Windows'ta davranışı | Linux'ta test edildi; WebView2 indirme davranışı Windows'ta denenmedi | Windows'ta bir rapor indirme denemesi |
 | Gerçek AI analizi | Kullanıcının Anthropic API anahtarı ve ücretli kullanım onayı | Ayarlar → Yapay zekâ'da anahtar + AI'ı açma |
 
 ## Riskler

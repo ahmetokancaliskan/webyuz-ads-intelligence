@@ -55,6 +55,10 @@ class Settings:
         return self.data_dir / "backups"
 
     @property
+    def report_dir(self) -> Path:
+        return self.data_dir / "reports"
+
+    @property
     def log_dir(self) -> Path:
         return self.data_dir / "logs"
 
@@ -63,5 +67,5 @@ class Settings:
         return self.environment is not Environment.PRODUCTION
 
     def ensure_dirs(self) -> None:
-        for d in (self.data_dir, self.backup_dir, self.log_dir):
+        for d in (self.data_dir, self.backup_dir, self.log_dir, self.report_dir):
             d.mkdir(parents=True, exist_ok=True)

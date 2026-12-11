@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
 BIN_DIR = ROOT / "apps" / "desktop" / "src-tauri" / "binaries"
 MIGRATIONS = BACKEND / "src" / "webyuz_backend" / "db" / "migrations"
+REPORTS = BACKEND / "src" / "webyuz_backend" / "reports"
 
 HIDDEN_IMPORTS = [
     "uvicorn.lifespan.on",
@@ -45,6 +46,8 @@ COLLECT_SUBMODULES = [
     f"google.ads.googleads.{ADS_VERSION}.services.services.campaign_criterion_service",
     f"google.ads.googleads.{ADS_VERSION}.services.services.campaign_service",
     "google.ads.googleads.interceptors",
+    # reportlab loads font width/encoding tables by name (__import__) at render time.
+    "reportlab.pdfbase",
 ]
 COPY_METADATA = ["google-ads", "google-api-core", "grpcio", "anthropic"]
 
@@ -68,6 +71,9 @@ def main() -> None:
         "--specpath", str(work),
         "--paths", str(BACKEND / "src"),
         "--add-data", f"{MIGRATIONS}{sep}webyuz_backend/db/migrations",
+        # Phase 6 reports: DejaVu fonts (+ licence) and the rule titles catalogue.
+        "--add-data", f"{REPORTS / 'fonts'}{sep}webyuz_backend/reports/fonts",
+        "--add-data", f"{REPORTS / 'rule_titles.json'}{sep}webyuz_backend/reports",
         "--exclude-module", "tkinter",
     ]
     for h in HIDDEN_IMPORTS:

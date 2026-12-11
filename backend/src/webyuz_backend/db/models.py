@@ -722,6 +722,33 @@ class SitePage(Base):
     audit: Mapped[SiteAudit] = relationship(back_populates="pages")
 
 
+class ReportFile(Base):
+    """An exported client report (Phase 6, ADR-025). The file lives in the data
+    folder (``reports/``); the row keeps what is needed to list and serve it."""
+
+    __tablename__ = "reports"
+    __table_args__ = (
+        Index("ix_reports_client_created", "client_id", "created_at"),
+        CheckConstraint("format IN ('csv','xlsx','pdf')", name="report_format_valid"),
+        CheckConstraint("language IN ('tr','en')", name="report_language_valid"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    client_id: Mapped[str] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"))
+    ads_account_id: Mapped[str | None] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="SET NULL")
+    )
+    date_from: Mapped[date] = mapped_column(Date)
+    date_to: Mapped[date] = mapped_column(Date)
+    language: Mapped[str] = mapped_column(String(2))
+    format: Mapped[str] = mapped_column(String(4))
+    file_name: Mapped[str] = mapped_column(String(200))
+    bytes: Mapped[int] = mapped_column(default=0)
+    sha256: Mapped[str] = mapped_column(String(64))
+    coverage_complete: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class AuditLogEntry(Base):
     """Application-level audit trail (local actions). Ads changes: change_requests/events."""
 

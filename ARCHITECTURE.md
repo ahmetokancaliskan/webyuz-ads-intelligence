@@ -41,8 +41,9 @@ Rust kabuğu ince tutulur: süreç yaşam döngüsü, pencere, tray, güvenlik s
 | Kasa | `…/vault` | OS kimlik bilgisi deposu soyutlaması (fail-closed) |
 | Güvenlik | `…/security` | Yerel IPC kimlik doğrulaması, sır maskeleme |
 
-Phase 2+ eklenecek modüller (planlanan dizinler): `integrations/google_ads` (OAuth, keşif, GAQL raporlama),
-`sync` (iş kuyruğu, checkpoint, rate-limit), `audit` (kural motoru), `ai` (gateway), `reports`.
+Phase 2+ modülleri: `integrations/google_ads` (OAuth, keşif, GAQL raporlama),
+`sync` (iş kuyruğu, checkpoint, rate-limit), `audit` (kural motoru), `ai` (gateway), `webaudit` (SSRF korumalı site okuma, WEB/MSR kuralları),
+`integrations/pagespeed.py`, `integrations/google_measurement.py` (GA4/GTM salt okuma), `reports` (PDF/Excel/CSV üretimi, yerel veriden).
 
 ## 3. IPC ve yerel güvenlik sınırı
 

@@ -173,3 +173,10 @@ test("website audit refuses private addresses and shows no invented results", as
   await expect(page.getByText("Özel veya yerel IP adresi engellendi")).toBeVisible();
   await expect(page.getByTestId("site-finding")).toHaveCount(0);
 });
+
+test("reports page needs a linked Ads account and shows no invented files", async ({ page }) => {
+  await page.goto("/#/reports");
+  await expect(page.getByText("Raporlanabilecek müşteri yok")).toBeVisible();
+  await expect(page.getByTestId("report-row")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Raporu oluştur" })).toHaveCount(0);
+});

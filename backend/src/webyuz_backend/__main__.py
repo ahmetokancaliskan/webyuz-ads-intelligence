@@ -90,6 +90,39 @@ def _self_check() -> None:
     from webyuz_backend.ai.provider import AnthropicProvider
 
     AnthropicProvider("sk-ant-self-check")
+    # Report renderers: bundled fonts, rule titles and the PDF/Excel libraries.
+    from datetime import UTC, date, datetime
+
+    from webyuz_backend.reports.builder import Column, ReportData, Table
+    from webyuz_backend.reports.render import RENDERERS
+    from webyuz_backend.reports.texts import rule_title
+
+    day = date(2026, 1, 1)
+    data = ReportData(
+        language="tr",
+        title="Öz denetim",
+        client_name="Şirket",
+        account_label="(000-000-0000)",
+        currency="TRY",
+        date_from=day,
+        date_to=day,
+        previous_from=day,
+        previous_to=day,
+        generated_at=datetime.now(UTC),
+        synced_to=None,
+        coverage_complete=True,
+        meta=[],
+        notes=[],
+        tables=[
+            Table(
+                "İçerik", "Sheet", [Column("Ad"), Column("Tutar", "money")], [["ğüşiöç", 1_000_000]]
+            )
+        ],
+    )
+    for render in RENDERERS.values():
+        if not render(data):
+            raise RuntimeError("report_render_failed")
+    rule_title("tr", "WEB-001")
     print(json.dumps({"self_check": "ok", "ads_api": client.version}), flush=True)
 
 

@@ -23,6 +23,7 @@ from webyuz_backend.api.routes import (
     google,
     maintenance,
     notifications,
+    report_exports,
     site_audit,
     sync,
     system,
@@ -157,6 +158,7 @@ def create_app(
         ai.router,
         changes.router,
         site_audit.router,
+        report_exports.router,
     ):
         app.include_router(r, prefix=API_PREFIX)
 

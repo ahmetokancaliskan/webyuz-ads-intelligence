@@ -47,6 +47,19 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 - 1000 müşteri profili: ilk 100'ün listesi **33,5 ms**, Türkçe katlanmış arama **11,4 ms** (TestClient, aynı süreç, Linux konteyner).
 - Bu değerler düşük/orta seviye Windows donanımı için kanıt değildir; Windows ölçümü Phase 1 kabulünde ve Phase 7'de tekrarlanacaktır.
 
+## Phase 6 sonuçları — web denetimi, PageSpeed, GA4/GTM, raporlar (2026-12-11)
+| Kontrol | Sonuç |
+|---|---|
+| ruff check + format, mypy --strict (130 dosya), bandit, pip-audit, pnpm audit | Temiz |
+| pytest | **242 geçti**, 2 atlandı (yalnız Windows) |
+| tsc, ESLint | Temiz |
+| Vitest | **74 geçti** (20 dosya) |
+| Playwright e2e | **18/18 geçti** (özel IP'li sitenin reddi, rapor sayfası hesap yokken dosya göstermez) |
+| cargo test, clippy -D warnings | Temiz |
+| Migration 0012/0013/0014 up/down/up, şema farkı | Temiz (fark yok) |
+| Sidecar (Linux, PyInstaller onefile) öz denetimi | PDF, Excel, CSV üretimi paketlenmiş halde geçti |
+| Kapsam | `test_site_audit.py` (SSRF: özel/yerel adres, DNS yeniden bağlama, yönlendirme, gövde sınırı; robots.txt; WEB kuralları; PSI anahtarı başlıkta), `test_measurement.py` (artımlı izin parametreleri, farklı hesap reddi, sahte GA4/GTM ile uçtan uca denetim, ayrıntılı izin, hata kodları), `test_report_exports.py` (TR/EN CSV biçimi, Excel sayfaları ve sayı biçimleri, PDF yazı tipi, formül enjeksiyonu, liste/indir/sil, yol geçişi reddi, kural başlıklarının tamlığı), `Reports.test.tsx` (yetkili indirme, token adreste değil, hata metni) |
+
 ## Phase 5 sonuçları — onaylı değişiklik (2026-12-11)
 | Kontrol | Sonuç |
 |---|---|
@@ -104,6 +117,7 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 - Google OAuth akışı, hesap keşfi, GAQL raporlama, senkronizasyon (Phase 2) — developer token (≥ Explorer), OAuth istemcisi ve en az bir test hesabı gerekir.
 - `validate_only` mutasyon ön doğrulaması (Phase 5) — test hesabı gerekir.
 - GBP API (Phase 6) — Google erişim onayı gerekir.
+- GA4 Admin/Data ve Tag Manager çağrıları (Phase 6) — sahte Google ile test edildi; gerçek mülk ve kapsayıcı ile doğrulanmadı.
 - Mock veriler yalnızca `tests/` altında; üretim veritabanına yazılmaz.
 
 ## Henüz yapılmamış doğrulamalar

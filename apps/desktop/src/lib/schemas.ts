@@ -794,3 +794,20 @@ export const siteAuditSchema = z.object({
 export type SiteAudit = z.infer<typeof siteAuditSchema>;
 export type SiteFinding = z.infer<typeof siteFindingSchema>;
 export type PsiRun = z.infer<typeof psiRunSchema>;
+
+export const reportExportSchema = z.object({
+  id: z.string(),
+  client_id: z.string(),
+  ads_account_id: z.string().nullable(),
+  date_from: z.string(),
+  date_to: z.string(),
+  language: z.enum(["tr", "en"]),
+  format: z.enum(["csv", "xlsx", "pdf"]),
+  file_name: z.string(),
+  bytes: z.number().int(),
+  sha256: z.string(),
+  coverage_complete: z.boolean(),
+  created_at: z.string(),
+});
+export type ReportExport = z.infer<typeof reportExportSchema>;
+export type ReportFormat = ReportExport["format"];

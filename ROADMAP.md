@@ -11,7 +11,7 @@ Kritik hata varken sonraki faza geçilmez.
 | 3 — Denetim motoru | Kural motoru, ilk ~30 yüksek değerli kural, arama terimi/anahtar kelime/kampanya/bütçe analizi, sağlık puanı, öneri merkezi | 2 | Gerçek veriyle kalibrasyon |
 | **4 — AI zekâsı** ✅ (canlı değerlendirme bekliyor) | AI gateway, yapılandırılmış çıktı, sektör profilleri, öneri yorumlama, sohbet asistanı, maliyet kontrolü | 3 | AI sağlayıcı anahtarı (isteğe bağlı) |
 | **5 — Kontrollü optimizasyon** ✅ (canlı doğrulama bekliyor) | Onay sistemi, mutasyon (4 geri alınabilir işlem), `validate_only`, işlem geçmişi, geri alma, risk kontrolleri, Asistan modu (ADR-022) | 3 | Kullanıcı onayı, test hesabında doğrulama |
-| 6 — Genişletilmiş entegrasyonlar | GA4, GTM, PageSpeed, Business Profile, web denetimi, raporlama (PDF/Excel/CSV, TR/EN) | 2 | GBP API erişim başvurusu, PSI API anahtarı |
+| **6 — Genişletilmiş entegrasyonlar** ✅ (GBP hariç; canlı doğrulama bekliyor) | Web denetimi (ADR-023), PageSpeed, GA4 + GTM (ADR-024), raporlama PDF/Excel/CSV, TR/EN (ADR-025); Business Profile bloke | 2 | GBP API erişim başvurusu; PSI anahtarı isteğe bağlı |
 | 7 — Üretim sertleştirme | Güvenlik ve performans testleri, imzalı installer, güncelleme, kurtarma senaryoları, kullanıcı dokümanı | 1–6 | Kod imzalama sertifikası |
 | 8 — Gelecek | Click Fraud SDK, WebYüz Protect AI, Meta Ads, SaaS, lisanslama, multi-tenant | 7 | — |
 

@@ -46,6 +46,7 @@ erDiagram
   google_ads_accounts ||--o{ ai_analyses : ""
   clients ||--o{ site_audits : ""
   site_audits ||--o{ site_pages : ""
+  clients ||--o{ reports : ""
 ```
 
 ## Tablolar
@@ -83,7 +84,7 @@ erDiagram
 | change_events | P5 ✅ | change_id FK (CASCADE), event (created/validated/validation_failed/approved/applied/failed/rejected/reverted/interrupted), occurred_at, operations (API işlemi), details JSON | Yalnızca eklenir; işlem sayısı günlük API bütçesine katılır |
 | site_audits | P6 ✅ (`0012_site_audits`) | client_id FK (CASCADE), ads_account_id FK (SET NULL), start_url, status (queued/running/succeeded/failed; CHECK), error_code, created/started/finished_at, requests, findings JSON (WEB kuralları), with_pagespeed, pagespeed JSON (özet skorlar, laboratuvar ve alan metrikleri), with_measurement + measurement JSON (`0013`: GA4 key event'ler, Ads bağlantıları, 28 günlük trafik özeti; GTM kapsayıcı yolu ve yayındaki sürümün etiketleri; hata kodları); indeks (client_id, created_at) | Yarım kalanlar açılışta `interrupted` olur. Sayfa HTML'i saklanmaz, yalnızca çıkarılan bilgiler |
 | site_pages | P6 ✅ | audit_id FK (CASCADE), position, source (site/ad), is_home, url, final_url, status_code, error_code, redirects JSON, elapsed_ms, bytes, facts JSON (başlık, viewport, GTM/GA4/AW kimlikleri, tel/form/WhatsApp, robots, canonical, güvensiz kaynak sayısı) | |
-| reports | P6 | client FK, period, language, format, file_path | |
+| reports | P6 ✅ (`0014_reports`) | client_id FK (CASCADE), ads_account_id FK (SET NULL), date_from/date_to, language (tr/en; CHECK), format (csv/xlsx/pdf; CHECK), file_name, bytes, sha256, coverage_complete, created_at; indeks (client_id, created_at) | Dosya veri klasöründe `reports/<id>.<biçim>`; tabloda yol değil yalnızca ad tutulur. Müşteri başına en yeni 50 rapor (ADR-025) |
 
 ## Bütünlük, yedek, geri yükleme
 - `GET /api/v1/maintenance/integrity` → `PRAGMA integrity_check` + `foreign_key_check`.

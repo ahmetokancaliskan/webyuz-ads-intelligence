@@ -10,6 +10,7 @@ import {
   chatOutSchema,
   changeListSchema,
   siteAuditSchema,
+  reportExportSchema,
   changeSchema,
   adReportSchema,
   adsAccountSchema,
@@ -43,6 +44,7 @@ import {
   type ChatTurn,
   type CredentialKind,
   type FindingStatus,
+  type ReportFormat,
 } from "./schemas";
 
 export class ApiError extends Error {
@@ -84,6 +86,26 @@ async function request<T>(method: string, path: string, schema: z.ZodType<T> | n
   }
   if (schema === null || res.status === 204 || res.status === 202) return undefined as T;
   return schema.parse(await res.json());
+}
+
+/** Authenticated binary download (the backend token never goes into a URL). */
+async function download(path: string): Promise<Blob> {
+  const { baseUrl, token } = await resolveBackend();
+  const res = await fetch(`${baseUrl}/api/v1${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+    credentials: "omit",
+  });
+  if (!res.ok) {
+    let parsed: z.infer<typeof apiErrorSchema> | null = null;
+    try {
+      parsed = apiErrorSchema.parse(await res.json());
+    } catch {
+      /* non-JSON error */
+    }
+    throw new ApiError(res.status, parsed?.error.code ?? "http_error", parsed?.error.message ?? `HTTP ${res.status}`);
+  }
+  return res.blob();
 }
 
 export type ClientQuery = { q?: string; sector?: string; tag?: string; include_archived?: boolean };
@@ -155,6 +177,11 @@ export const api = {
   aiHistory: (accountId: string) => request("GET", `/ai/analyses${qs({ account_id: accountId })}`, aiAnalysisListSchema),
   startSiteAudit: (clientId: string, pagespeed: boolean, measurement: boolean) =>
     request("POST", "/site-audits", siteAuditSchema, { client_id: clientId, pagespeed, measurement }),
+  createReportExport: (body: { client_id: string; date_from: string; date_to: string; language: "tr" | "en"; format: ReportFormat }) =>
+    request("POST", "/report-exports", reportExportSchema, body),
+  reportExports: (clientId: string) => request("GET", `/report-exports${qs({ client_id: clientId })}`, reportExportSchema.array()),
+  deleteReportExport: (id: string) => request("DELETE", `/report-exports/${encodeURIComponent(id)}`, null),
+  reportExportFile: (id: string) => download(`/report-exports/${encodeURIComponent(id)}/file`),
   siteAudit: (id: string) => request("GET", `/site-audits/${encodeURIComponent(id)}`, siteAuditSchema),
   latestSiteAudit: (clientId: string) => request("GET", `/site-audits/latest${qs({ client_id: clientId })}`, siteAuditSchema.nullable()),
   changes: (accountId: string) => request("GET", `/changes${qs({ account_id: accountId })}`, changeListSchema),

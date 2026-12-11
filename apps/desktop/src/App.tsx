@@ -22,6 +22,7 @@ import { PlannedPage } from "@/pages/Planned";
 import { RecommendationsPage } from "@/pages/Recommendations";
 import { SearchTermsPage } from "@/pages/SearchTerms";
 import { SettingsPage } from "@/pages/Settings";
+import { ReportsPage } from "@/pages/Reports";
 import { WebsiteAuditPage } from "@/pages/WebsiteAudit";
 
 const AVAILABLE: Record<string, React.ComponentType> = {
@@ -39,6 +40,7 @@ const AVAILABLE: Record<string, React.ComponentType> = {
   aiAssistant: AIAssistantPage,
   history: HistoryPage,
   websiteAudit: WebsiteAuditPage,
+  reports: ReportsPage,
   notifications: NotificationsPage,
   settings: SettingsPage,
 };
