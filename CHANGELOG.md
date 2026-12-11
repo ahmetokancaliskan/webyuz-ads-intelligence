@@ -8,6 +8,7 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: S
 - Yerel servis çökerse otomatik yeniden başlatma (yeni token ve port, 10 dakikada en fazla 3 kez); başarısız durumda "Yeniden dene"; arayüz bağlantı kopunca kendiliğinden yeniden bağlanır. Yeni IPC komutu `restart_backend`.
 - Şifreli yedek dışa/içe aktarma (`.wyzbak`, AES-256-GCM + scrypt). `POST /maintenance/backups/{name}/export`, `POST /maintenance/backups/import`.
 - CI'da `cargo audit`.
+- Dağıtım kararı (ADR-027): imzasız kurulum, elle güncelleme.
 - Yük testi (30 hesap, ~1 milyon satır) ve Türkçe kullanım kılavuzu (`docs/KULLANIM_KILAVUZU.md`).
 ### Düzeltildi
 - Hata ekranındaki günlük klasörü yolu (`%APPDATA%\com.webyuz.adsintelligence\logs`).

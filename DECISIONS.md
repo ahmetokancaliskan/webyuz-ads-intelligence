@@ -162,5 +162,10 @@ Müşteri profili bir reklam hesabına bağlanabilir (bir hesap tek müşteriye)
 - **Rust bağımlılık denetimi:** CI'da `cargo audit` (RustSec); açık varsa derleme durur, "bakımı yapılmıyor" uyarıları raporlanır.
 **Sonuç:** Kullanıcı veri kaybı yaşamadan ve terminal açmadan olağan arızalardan kurtulur. Sınırlama: hasarlı veritabanı yedeğe döndürüldüğünde son yedekten sonraki yerel değişiklikler (müşteri düzenlemeleri, bulgu kararları) kaybolur; Google Ads verisi yeniden eşitlenerek geri gelir.
 
+## ADR-027 — Dağıtım: imzasız kurulum, elle güncelleme (Kabul — kullanıcı seçimi 2026-12-11)
+**Bağlam:** Kod imzalama ücretli sertifika gerektirir; Azure Artifact Signing yalnızca ABD/Kanada kuruluşlarına açık. Tauri updater herkese açık bir uç nokta ister, depo ise özel.
+**Karar:** Kurulum dosyası imzasız kalır (Windows SmartScreen uyarısı: Ek bilgi → Yine de çalıştır). Otomatik güncelleme yok; yeni sürüm CI'daki `webyuz-ads-intelligence-windows-unsigned` paketinden elle kurulur. Veriler `%APPDATA%` altında kaldığı için güncelleme verileri etkilemez; şema yükseltmesi öncesi otomatik yedek alınır (ADR-026).
+**Sonuç:** Ücret ve dışa açık yayın yok. SaaS/lisanslama aşamasında (Phase 8) imzalama ve imzalı updater yeniden değerlendirilir.
+
 ## ADR-011 — Arayüz yazı tipi: işletim sistemi yazı tipi (Kabul)
 **Karar:** Harici font indirme yok (CSP `font-src 'self'`); Windows'ta Segoe UI Variable. Ağ bağımlılığı ve gizlilik riski yok.
