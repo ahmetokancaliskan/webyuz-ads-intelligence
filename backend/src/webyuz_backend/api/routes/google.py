@@ -47,6 +47,25 @@ def start_authorization(session: SessionDep, state: StateDep) -> AuthorizationSt
     )
 
 
+@router.post(
+    "/connections/{connection_id}/authorize-measurement",
+    response_model=AuthorizationStartOut,
+    status_code=201,
+)
+def start_measurement_authorization(
+    connection_id: str, session: SessionDep, state: StateDep
+) -> AuthorizationStartOut:
+    """Optional read-only GA4 + Tag Manager access for an existing connection (ADR-024)."""
+    start = _svc(session, state).start_authorization(
+        state.session_factory, add_measurement_to=connection_id
+    )
+    return AuthorizationStartOut(
+        flow_id=start.flow_id,
+        authorization_url=start.authorization_url,
+        browser_opened=start.browser_opened,
+    )
+
+
 @router.get("/connections/authorize/{flow_id}", response_model=AuthorizationFlowOut)
 def flow_status(flow_id: str, session: SessionDep, state: StateDep) -> AuthorizationFlowOut:
     flow = _svc(session, state).flow(flow_id)

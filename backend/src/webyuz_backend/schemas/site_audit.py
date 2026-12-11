@@ -11,6 +11,7 @@ from webyuz_backend.schemas.common import ApiModel, OutModel
 class SiteAuditIn(ApiModel):
     client_id: str = Field(min_length=1, max_length=36)
     pagespeed: bool = False
+    measurement: bool = False
 
 
 class SitePageOut(OutModel):
@@ -47,4 +48,6 @@ class SiteAuditOut(OutModel):
     findings: list[SiteFindingOut]
     with_pagespeed: bool
     pagespeed: dict[str, Any] | None
+    with_measurement: bool
+    measurement: dict[str, Any] | None
     pages: list[SitePageOut]

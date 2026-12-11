@@ -26,6 +26,7 @@ from webyuz_backend.integrations.google_auth.flows import AuthFlow, FlowStatus
 from webyuz_backend.integrations.google_auth.loopback import LoopbackReceiver
 from webyuz_backend.integrations.google_auth.oauth import (
     ADWORDS_SCOPE,
+    MEASUREMENT_SCOPES,
     OAuthClient,
     OAuthError,
 )
@@ -147,14 +148,27 @@ class GoogleConnectionService:
         return [(c, int(counts.get(c.id, 0))) for c in conns]
 
     # -- authorization ---------------------------------------------------
-    def start_authorization(self, session_factory: Callable[[], Session]) -> AuthorizationStart:
+    def start_authorization(
+        self, session_factory: Callable[[], Session], *, add_measurement_to: str | None = None
+    ) -> AuthorizationStart:
+        """Connect a Google account, or (``add_measurement_to``) ask an existing
+        connection's account for the optional read-only GA4 and Tag Manager scopes."""
         self._require_store()
         oauth = self._oauth_client()
+        expected: str | None = None
+        hint: str | None = None
+        if add_measurement_to is not None:
+            target = self.get(add_measurement_to)
+            expected, hint = target.google_subject, target.email
         receiver = LoopbackReceiver()
         flow = self.runtime.flows.create(receiver)
         state, verifier = new_state(), new_verifier()
         url = oauth.authorization_url(
-            redirect_uri=receiver.redirect_uri, state=state, code_challenge=challenge_s256(verifier)
+            redirect_uri=receiver.redirect_uri,
+            state=state,
+            code_challenge=challenge_s256(verifier),
+            extra_scopes=MEASUREMENT_SCOPES if expected else (),
+            login_hint=hint,
         )
         threading.Thread(
             target=_complete_authorization,
@@ -168,10 +182,15 @@ class GoogleConnectionService:
                 self.store,
                 self.service_name,
                 self.runtime,
+                expected,
             ),
             daemon=True,
         ).start()
-        self.audit.record("google_connection.authorize_started", entity_type="oauth_flow")
+        self.audit.record(
+            "google_connection.authorize_started",
+            entity_type="oauth_flow",
+            details={"measurement": expected is not None},
+        )
         opened = False
         try:
             opened = bool(self.runtime.open_browser(url))
@@ -209,6 +228,9 @@ class GoogleConnectionService:
             else:
                 conn.status = "error"
             return conn
+        if result.scopes:
+            # The user can withdraw optional scopes in their Google account at any time.
+            conn.granted_scopes = list(result.scopes)
         if ADWORDS_SCOPE not in result.scopes and result.scopes:
             conn.status = "needs_reauth"
             conn.last_error_code = "scope_missing"
@@ -216,6 +238,25 @@ class GoogleConnectionService:
         conn.status = "active"
         conn.last_error_code = None
         return conn
+
+    def access_token(self, connection_id: str) -> tuple[str, tuple[str, ...]]:
+        """A short-lived access token and the scopes it carries (for GA4 / Tag Manager
+        reads). The token is never stored or logged."""
+        conn = self.get(connection_id)
+        oauth = self._oauth_client()
+        refresh_token = self._refresh_token(conn)
+        try:
+            result = oauth.refresh(refresh_token)
+        except OAuthError as exc:
+            conn.last_error_code = exc.code
+            if exc.needs_reauth:
+                conn.status = "needs_reauth"
+            raise ServiceError(
+                "Google erişim anahtarı alınamadı.", code=f"oauth:{exc.code}"
+            ) from None
+        if result.scopes:
+            conn.granted_scopes = list(result.scopes)
+        return result.access_token, result.scopes
 
     # -- removal ---------------------------------------------------------
     def remove(self, connection_id: str, *, revoke: bool = True) -> bool:
@@ -409,8 +450,14 @@ def _complete_authorization(
     store: SecretStore | None,
     service_name: str,
     runtime: GoogleRuntime,
+    expected_subject: str | None = None,
 ) -> None:
-    """Runs on a worker thread: wait for the redirect, exchange, persist."""
+    """Runs on a worker thread: wait for the redirect, exchange, persist.
+
+    ``expected_subject`` is set when adding scopes to an existing connection: a
+    different Google account chosen in the browser is refused and nothing is stored
+    (no revoke either: revoking would end that account's whole grant).
+    """
     result = flow.receiver.wait(runtime.authorization_timeout_s)
     if flow.status is not FlowStatus.PENDING:
         return  # cancelled or superseded
@@ -436,6 +483,9 @@ def _complete_authorization(
             flow.finish(FlowStatus.FAILED, error_code="no_refresh_token")
             return
         user = oauth.userinfo(tokens.access_token)
+        if expected_subject is not None and not hmac.compare_digest(user.subject, expected_subject):
+            flow.finish(FlowStatus.FAILED, error_code="account_mismatch")
+            return
     except OAuthError as exc:
         flow.finish(FlowStatus.FAILED, error_code=exc.code)
         return

@@ -20,7 +20,29 @@ const audit: SiteAudit = {
   finished_at: "2026-12-11T09:00:20Z",
   requests: 4,
   with_pagespeed: true,
+  with_measurement: true,
+  measurement: {
+    ga4_property_id: "123456789",
+    gtm_container_id: "GTM-ABC1234",
+    requests: 6,
+    ga4_error: null,
+    gtm_error: null,
+    ga4: {
+      property_id: "123456789",
+      via: "ajans@example.com",
+      key_events: [],
+      ads_links: [{ customer_id: "5555555555", manager: false }],
+      traffic: { row_count: 1, rows: [{ source: "google", medium: "organic", campaign: "(organic)", sessions: 40, engaged_sessions: 30, key_events: 2 }], sessions: 40, key_events: 2, google_cpc_sessions: 0, rows_complete: true },
+    },
+    gtm: {
+      public_id: "GTM-ABC1234",
+      name: "Site",
+      via: "ajans@example.com",
+      live: { version_id: "12", version_name: "", tags: [{ name: "Ads dönüşüm", type: "awct", paused: true }], triggers: 3, variables: 4 },
+    },
+  },
   findings: [
+    { rule_id: "MSR-007", severity: "high", url: "GTM-ABC1234", evidence: { container: "GTM-ABC1234", count: 1 } },
     { rule_id: "WEB-012", severity: "medium", url: "https://ornek.com/", evidence: { count: 2 } },
     { rule_id: "WEB-001", severity: "critical", url: "https://ornek.com/kampanya", evidence: { status: 404, error: null, source: "ad" } },
   ],
@@ -84,7 +106,15 @@ describe("website audit", () => {
   it("renders findings by severity, PageSpeed and the page list", () => {
     const { container } = render(<AuditResult a={audit} locale="tr-TR" />);
     const rows = screen.getAllByTestId("site-finding");
-    expect(rows.map((r) => r.textContent ?? "")).toEqual([expect.stringMatching(/Sayfa açılmıyor.*durum: 404/), expect.stringMatching(/Güvensiz içerik/)]);
+    expect(rows.map((r) => r.textContent ?? "")).toEqual([
+      expect.stringMatching(/Sayfa açılmıyor.*durum: 404/),
+      expect.stringMatching(/Google Ads dönüşüm etiketleri duraklatılmış.*1 Google Ads dönüşüm etiketinin hepsi/),
+      expect.stringMatching(/Güvensiz içerik/),
+    ]);
+    expect(container.textContent).toMatch(/Key event'ler: yok/);
+    expect(container.textContent).toMatch(/555-555-5555/);
+    expect(container.textContent).toMatch(/google \/ cpc oturumu 0/);
+    expect(container.textContent).toMatch(/Ads dönüşümGoogle Ads dönüşümduraklatılmış/);
     expect(container.textContent).toMatch(/PageSpeed kotası doldu/);
     expect(container.textContent).toMatch(/Anahtarsız ölçüldü/);
     expect(container.textContent).toMatch(/Masaüstü: PageSpeed ölçümü zaman aşımına uğradı/);

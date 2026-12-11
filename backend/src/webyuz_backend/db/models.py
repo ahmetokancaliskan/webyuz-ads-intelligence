@@ -692,6 +692,9 @@ class SiteAudit(Base):
     # PageSpeed Insights: requested by the user, results per page and strategy.
     with_pagespeed: Mapped[bool] = mapped_column(Boolean, default=False)
     pagespeed: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    # GA4 + Tag Manager summary (Phase 6, ADR-024); migration 0013.
+    with_measurement: Mapped[bool] = mapped_column(Boolean, default=False)
+    measurement: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
     pages: Mapped[list[SitePage]] = relationship(
         back_populates="audit", cascade="all, delete-orphan", order_by="SitePage.position"

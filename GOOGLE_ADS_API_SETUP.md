@@ -63,6 +63,19 @@ Kaynak: https://support.google.com/cloud/answer/15549945
 5. Erişilebilir Ads hesapları keşfedilir (`ListAccessibleCustomers`, MCC için `customer_client`).
 Bağlantıyı kaldırmak token'ı Google'da da iptal eder (`oauth2.googleapis.com/revoke`).
 
+## 5a. İsteğe bağlı: GA4 ve Tag Manager okuma izni (Phase 6, ADR-024)
+Web Sitesi Denetimi'nin GA4 ve Tag Manager bölümü için gerekir; Google Ads bağlantısı bundan etkilenmez.
+1. Cloud projesinde şu API'leri etkinleştirin: **Google Analytics Admin API**, **Google Analytics Data API**, **Tag Manager API**.
+2. Google Auth Platform → **Data access**: `https://www.googleapis.com/auth/analytics.readonly` ve
+   `https://www.googleapis.com/auth/tagmanager.readonly` kapsamlarını ekleyin (yalnızca okuma).
+3. Uygulamada **Google Hesapları** → ilgili bağlantıda **Analytics ve Tag Manager erişimi ekle**. Tarayıcıda aynı Google hesabını seçin;
+   başka hesap seçilirse hiçbir şey kaydedilmez. Google'ın onay ekranında kutulardan birini kaldırırsanız o izin verilmez ve uygulama bunu gösterir.
+4. Müşteri kartına GA4 mülk kimliğini (yalnızca rakam) ve GTM kapsayıcı kimliğini (GTM-XXXX) girin.
+
+Kotalar: Tag Manager API proje başına saniyede 0,25 istek ve günde 10.000 istekle sınırlıdır; uygulama istekler arasında 4 sn bekler
+ve bulduğu kapsayıcı yolunu sonraki denetimlerde yeniden kullanır. GA4 Data API kotası mülk başına günlük/saatlik token'dır;
+bir denetim 1 rapor isteği gönderir.
+
 ## 6. Sık karşılaşılan durumlar
 | Durum | Anlamı | Uygulamadaki karşılığı |
 |---|---|---|

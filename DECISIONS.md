@@ -129,5 +129,16 @@ Müşteri profili bir reklam hesabına bağlanabilir (bir hesap tek müşteriye)
 - Sonuçlar `site_audits` / `site_pages` tablolarında (migration `0012_site_audits`); kurallar WEB-001…WEB-017 kodda (`webaudit/rules.py`).
 **Sonuç:** Denetim yerel ağa ulaşamaz ve siteye ölçülü yük bindirir; PSI verisi Google'ın resmi API'sinden gelir. Sınırlama: JavaScript ile oluşturulan sayfa içeriği ve etiketler görülmez.
 
+## ADR-024 — GA4 ve Tag Manager: mevcut bağlantıya isteğe bağlı salt okuma izni (Kabul — kullanıcı seçimi 2026-12-11)
+**Bağlam:** Phase 6, GA4 ve GTM verisini ister. Seçenekler: ilk bağlantıda tüm kapsamları istemek, ayrı bir Google bağlantısı, veya mevcut bağlantıya sonradan izin eklemek. Kullanıcı "İsteğe bağlı ek izin" seçeneğini seçti.
+**Karar:**
+- Kapsamlar yalnızca `analytics.readonly` ve `tagmanager.readonly`; yazma kapsamı yok. Google Hesapları kartındaki "Analytics ve Tag Manager erişimi ekle" ile, **artımlı yetkilendirme** (`include_granted_scopes=true`, `login_hint`) kullanılarak aynı hesaptan istenir. Ads bağlantısı aynen kalır; yeni refresh token eskisinin yerine kasaya yazılır, eski token iptal edilmez (ADR-013).
+- Tarayıcıda farklı Google hesabı seçilirse (`sub` farklı) akış `account_mismatch` ile biter, hiçbir şey saklanmaz ve iptal edilmez (iptal o hesabın tüm iznini kaldırırdı).
+- Ayrıntılı izin (granular consent): kullanıcı kapsamlardan birini reddedebilir; verilen kapsamlar token yanıtındaki `scope` alanından okunur, bağlantı kontrolünde ve her erişim anahtarı alınışında güncellenir. İzin yoksa API çağrısı yapılmaz (`scope_missing`).
+- Okuma, web sitesi denetiminin parçası olarak yalnızca kullanıcı başlattığında çalışır: GA4 Admin API `keyEvents.list` ve `googleAdsLinks.list`, Data API `runReport` (son 28 gün, kaynak/ortam/kampanya × oturum, etkileşimli oturum, key event), Tag Manager API `accounts.list`, `containers.list`, `versions:live`. Kısa ömürlü erişim anahtarı yalnızca bellekte, hiçbir yerde saklanmaz/loglanmaz. Hatalarda yalnızca HTTP durumu ve Google'ın makine kodu tutulur.
+- Tag Manager kotası (0,25 istek/sn/proje): istekler arası 4 sn, en fazla 6 GTM hesabı taranır, bulunan kapsayıcı yolu sonraki denetimlerde yeniden kullanılır.
+- Kurallar MSR-001…MSR-007; sonuç `site_audits.measurement` (migration `0013_site_audit_measurement`).
+**Sonuç:** GA4/GTM verisi istemeyen kullanıcı için hiçbir şey değişmez; isteyen tek tıkla, yalnızca okuma izniyle ekler. GTM yapılandırmasını okumak etiketin sitede çalıştığını kanıtlamaz; bu yüzden MSR-006 "orta" şiddettedir ve doğrudan sayfaya eklenmiş etiket olasılığını belirtir.
+
 ## ADR-011 — Arayüz yazı tipi: işletim sistemi yazı tipi (Kabul)
 **Karar:** Harici font indirme yok (CSP `font-src 'self'`); Windows'ta Segoe UI Variable. Ağ bağımlılığı ve gizlilik riski yok.

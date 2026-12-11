@@ -116,6 +116,8 @@ export const api = {
   auditLog: () => request("GET", "/maintenance/audit-log?limit=200", auditEntrySchema.array()),
   googleConnections: () => request("GET", "/google/connections", googleConnectionSchema.array()),
   startGoogleAuth: () => request("POST", "/google/connections/authorize", authStartSchema),
+  startMeasurementAuth: (connectionId: string) =>
+    request("POST", `/google/connections/${encodeURIComponent(connectionId)}/authorize-measurement`, authStartSchema),
   googleAuthFlow: (flowId: string) =>
     request("GET", `/google/connections/authorize/${encodeURIComponent(flowId)}`, authFlowSchema),
   cancelGoogleAuth: (flowId: string) =>
@@ -151,8 +153,8 @@ export const api = {
   aiAnalyze: (accountId: string) => request("POST", "/ai/analyses", aiAnalysisSchema, { account_id: accountId }),
   aiChat: (accountId: string, messages: ChatTurn[]) => request("POST", "/ai/chat", chatOutSchema, { account_id: accountId, messages }),
   aiHistory: (accountId: string) => request("GET", `/ai/analyses${qs({ account_id: accountId })}`, aiAnalysisListSchema),
-  startSiteAudit: (clientId: string, pagespeed: boolean) =>
-    request("POST", "/site-audits", siteAuditSchema, { client_id: clientId, pagespeed }),
+  startSiteAudit: (clientId: string, pagespeed: boolean, measurement: boolean) =>
+    request("POST", "/site-audits", siteAuditSchema, { client_id: clientId, pagespeed, measurement }),
   siteAudit: (id: string) => request("GET", `/site-audits/${encodeURIComponent(id)}`, siteAuditSchema),
   latestSiteAudit: (clientId: string) => request("GET", `/site-audits/latest${qs({ client_id: clientId })}`, siteAuditSchema.nullable()),
   changes: (accountId: string) => request("GET", `/changes${qs({ account_id: accountId })}`, changeListSchema),

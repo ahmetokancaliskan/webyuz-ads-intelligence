@@ -8,6 +8,7 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: S
 - SSRF korumalı okuyucu: DNS bir kez çözülür, özel/yerel adreslere bağlantı yok (DNS yeniden bağlama dahil), yönlendirmeler tek tek denetlenir, 2 MB sınırı, en fazla 30 istek.
 - PageSpeed Insights v5 (isteğe bağlı): mobil/masaüstü skorlar, laboratuvar metrikleri, Chrome gerçek kullanıcı verisi (LCP, INP, CLS); isteğe bağlı API anahtarı (Ayarlar > Google API, yalnızca Windows Credential Manager).
 - `POST /site-audits`, `GET /site-audits/latest`, `GET /site-audits/{id}`. Migration `0012_site_audits` (`site_audits`, `site_pages`).
+- GA4 ve Tag Manager (ADR-024): Google Hesapları'nda "Analytics ve Tag Manager erişimi ekle" (isteğe bağlı, salt okuma, artımlı yetkilendirme, aynı hesap kontrolü). Web sitesi denetiminde GA4 key event'leri, Google Ads bağlantıları, 28 günlük kaynak/ortam/kampanya trafiği ve GTM yayındaki sürümün etiketleri; 7 kural (MSR-001…MSR-007). `POST /google/connections/{id}/authorize-measurement`. Migration `0013_site_audit_measurement`.
 
 ## [Phase 5] — Kontrollü optimizasyon
 ### Eklendi

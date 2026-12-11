@@ -13,7 +13,7 @@ import { createQueryClient } from "@/App";
 import { TooltipProvider } from "@/components/ui/overlay";
 import { __setBackendForTests } from "@/lib/backend";
 
-import { GoogleAccountsPage } from "./GoogleAccounts";
+import { ANALYTICS_SCOPE, GoogleAccountsPage, measurementAccess, TAGMANAGER_SCOPE } from "./GoogleAccounts";
 
 type Init = { method?: string } | undefined;
 
@@ -179,5 +179,33 @@ describe("google accounts page", () => {
     expect(
       screen.queryByText("Tarayıcıda Google onayı bekleniyor…"),
     ).not.toBeInTheDocument();
+  });
+
+  it("adds optional read-only GA4 and Tag Manager access without rediscovery", async () => {
+    let polls = 0;
+    const fetchMock = setup((u, init) => {
+      const method = init?.method ?? "GET";
+      if (u.endsWith("/credentials")) return Response.json(creds(true));
+      if (u.endsWith("/google/connections/c1/authorize-measurement") && method === "POST")
+        return Response.json({ flow_id: "m1", authorization_url: "https://accounts.google.com/o/oauth2/v2/auth?y=1", browser_opened: true }, { status: 201 });
+      if (u.endsWith("/google/connections/authorize/m1"))
+        return Response.json({ flow_id: "m1", status: ++polls > 1 ? "completed" : "pending", error_code: null, connection_id: polls > 1 ? "c1" : null });
+      if (u.endsWith("/google/connections")) return Response.json([connection]);
+      if (u.endsWith("/google/ads-accounts")) return Response.json([]);
+      return new Response(null, { status: 404 });
+    });
+    expect(await screen.findByTestId("measurement-access")).toHaveTextContent("GA4: izin yok · Tag Manager: izin yok");
+    const button = await screen.findByRole("button", { name: /Analytics ve Tag Manager erişimi ekle/ });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    expect(await screen.findByText("Tarayıcıda Google onayı bekleniyor…")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Tarayıcıda Google onayı bekleniyor…")).not.toBeInTheDocument(), { timeout: 4000 });
+    expect(polls).toBeGreaterThan(1);
+    expect(fetchMock.mock.calls.some(([u]) => u.endsWith("/discover"))).toBe(false);
+  });
+
+  it("reads granted measurement scopes", () => {
+    expect(measurementAccess({ granted_scopes: [ANALYTICS_SCOPE] })).toEqual({ ga4: true, gtm: false });
+    expect(measurementAccess({ granted_scopes: [ANALYTICS_SCOPE, TAGMANAGER_SCOPE] })).toEqual({ ga4: true, gtm: true });
   });
 });

@@ -15,6 +15,10 @@ import httpx
 
 ADWORDS_SCOPE = "https://www.googleapis.com/auth/adwords"
 SCOPES: tuple[str, ...] = ("openid", "email", ADWORDS_SCOPE)
+# Optional, read-only, requested later on an existing connection (ADR-024).
+ANALYTICS_SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
+TAGMANAGER_SCOPE = "https://www.googleapis.com/auth/tagmanager.readonly"
+MEASUREMENT_SCOPES: tuple[str, ...] = (ANALYTICS_SCOPE, TAGMANAGER_SCOPE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,23 +92,36 @@ class OAuthClient:
     def __repr__(self) -> str:
         return "OAuthClient(<redacted>)"
 
-    def authorization_url(self, *, redirect_uri: str, state: str, code_challenge: str) -> str:
-        query = urlencode(
-            {
-                "client_id": self._client_id,
-                "redirect_uri": redirect_uri,
-                "response_type": "code",
-                "scope": " ".join(SCOPES),
-                "state": state,
-                "code_challenge": code_challenge,
-                "code_challenge_method": "S256",
-                "access_type": "offline",
-                # Always ask for consent so Google returns a refresh token even
-                # when the account had authorised this client before.
-                "prompt": "consent select_account",
-            }
-        )
-        return f"{self._endpoints.auth_url}?{query}"
+    def authorization_url(
+        self,
+        *,
+        redirect_uri: str,
+        state: str,
+        code_challenge: str,
+        extra_scopes: tuple[str, ...] = (),
+        login_hint: str | None = None,
+    ) -> str:
+        params = {
+            "client_id": self._client_id,
+            "redirect_uri": redirect_uri,
+            "response_type": "code",
+            "scope": " ".join(SCOPES + extra_scopes),
+            "state": state,
+            "code_challenge": code_challenge,
+            "code_challenge_method": "S256",
+            "access_type": "offline",
+            # Always ask for consent so Google returns a refresh token even
+            # when the account had authorised this client before.
+            "prompt": "consent select_account",
+        }
+        if extra_scopes:
+            # Incremental authorization: the new grant keeps the scopes the
+            # account already gave, and the user may still decline the new ones.
+            params["include_granted_scopes"] = "true"
+            params["prompt"] = "consent"
+        if login_hint:
+            params["login_hint"] = login_hint
+        return f"{self._endpoints.auth_url}?{urlencode(params)}"
 
     def _post_token(self, data: dict[str, str]) -> TokenResponse:
         payload = {"client_id": self._client_id, "client_secret": self._client_secret, **data}

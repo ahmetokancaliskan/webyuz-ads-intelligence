@@ -14,7 +14,9 @@ router = APIRouter(prefix="/site-audits", tags=["site-audit"])
 
 @router.post("", response_model=SiteAuditOut, status_code=status.HTTP_202_ACCEPTED)
 def start(body: SiteAuditIn, session: SessionDep, state: StateDep) -> SiteAudit:
-    audit = start_audit(session, body.client_id, pagespeed=body.pagespeed)
+    audit = start_audit(
+        session, body.client_id, pagespeed=body.pagespeed, measurement=body.measurement
+    )
     session.commit()
     state.site_audit.submit(audit.id)
     return get_audit(session, audit.id)

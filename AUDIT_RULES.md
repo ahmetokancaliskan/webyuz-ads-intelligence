@@ -55,6 +55,17 @@ Web sitesi denetimi ayrı çalışır (Web Sitesi Denetimi sayfası, `webaudit/r
 | WEB-016 | Mobil performans düşük | PSI mobil performans < 50 | high |
 | WEB-017 | Gerçek kullanıcılar yavaş buluyor | PSI alan verisinde bir metrik veya genel kategori SLOW | high |
 
+### GA4 ve Tag Manager (Phase 6, ADR-024)
+| ID | Kural | Tetik | Şiddet |
+|---|---|---|---|
+| MSR-001 | GA4 bu Ads hesabına bağlı değil | mülkün Google Ads bağlantılarında hesabın müşteri kimliği yok (MCC bağlantısı varsa kural çalışmaz) | high |
+| MSR-002 | GA4'te key event yok | `keyEvents.list` boş | high |
+| MSR-003 | Ads tıklamaları GA4'te görünmüyor | son 28 günde ≥ 100 Ads tıklaması ve GA4'te google / cpc oturumu 0 (rapor tam ise) | high |
+| MSR-004 | GTM kapsayıcısı bulunamadı | profildeki GTM kimliği bağlı hesapların GTM hesaplarında yok | medium |
+| MSR-005 | GTM kapsayıcısı yayınlanmamış | `versions:live` 404 | high |
+| MSR-006 | GTM'de Google Ads dönüşüm etiketi yok | hesapta web sayfası dönüşümü var, yayındaki sürümde `awct` yok | medium |
+| MSR-007 | Google Ads dönüşüm etiketleri duraklatılmış | yayındaki tüm `awct` etiketleri `paused` | high |
+
 ## Kural sözleşmesi
 Her kural bağımsız bir Python modülüdür (`backend/src/webyuz_backend/audit/rules/<kategori>/<id>.py`) ve şu alanları bildirir:
 

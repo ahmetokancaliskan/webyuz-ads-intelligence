@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  BarChart3,
   CheckCircle2,
   CircleDashed,
   Copy,
@@ -49,6 +50,14 @@ function useErrorText() {
   };
 }
 
+export const ANALYTICS_SCOPE = "https://www.googleapis.com/auth/analytics.readonly";
+export const TAGMANAGER_SCOPE = "https://www.googleapis.com/auth/tagmanager.readonly";
+
+/** Which optional read-only measurement scopes a connection has (ADR-024). */
+export function measurementAccess(c: Pick<GoogleConnection, "granted_scopes">) {
+  return { ga4: c.granted_scopes.includes(ANALYTICS_SCOPE), gtm: c.granted_scopes.includes(TAGMANAGER_SCOPE) };
+}
+
 const statusTone = {
   active: "success",
   needs_reauth: "warning",
@@ -64,6 +73,7 @@ export function GoogleAccountsPage() {
   const conns = useGoogleConnections();
   const accounts = useAdsAccounts();
   const [flow, setFlow] = useState<AuthStart | null>(null);
+  const [measurementFlow, setMeasurementFlow] = useState(false);
 
   const has = (k: string) =>
     creds.data?.items.find((i) => i.kind === k)?.configured ?? false;
@@ -89,7 +99,18 @@ export function GoogleAccountsPage() {
 
   const start = useMutation({
     mutationFn: api.startGoogleAuth,
-    onSuccess: setFlow,
+    onSuccess: (f) => {
+      setMeasurementFlow(false);
+      setFlow(f);
+    },
+    onError,
+  });
+  const addMeasurement = useMutation({
+    mutationFn: api.startMeasurementAuth,
+    onSuccess: (f) => {
+      setMeasurementFlow(true);
+      setFlow(f);
+    },
     onError,
   });
   const check = useMutation({
@@ -146,6 +167,10 @@ export function GoogleAccountsPage() {
   const onFlowDone = (connectionId: string | null) => {
     setFlow(null);
     refresh();
+    if (measurementFlow) {
+      toast(t("google.measurement.added"), "success");
+      return;
+    }
     toast(t("google.connected"), "success");
     if (connectionId && canDiscover) discover.mutate(connectionId);
   };
@@ -266,6 +291,7 @@ export function GoogleAccountsPage() {
                           ? ` · ${errorText(c.last_error_code)}`
                           : null}
                       </div>
+                      <MeasurementLine c={c} />
                     </div>
                     <div className="flex items-center gap-1">
                       {busy ? (
@@ -279,6 +305,16 @@ export function GoogleAccountsPage() {
                           onClick={() => start.mutate()}
                         >
                           <ShieldCheck /> {t("google.reauth")}
+                        </Button>
+                      ) : null}
+                      {c.status === "active" && !(measurementAccess(c).ga4 && measurementAccess(c).gtm) ? (
+                        <Button
+                          size="sm"
+                          disabled={busy || !canConnect || addMeasurement.isPending}
+                          onClick={() => addMeasurement.mutate(c.id)}
+                          title={t("google.measurement.addHint")}
+                        >
+                          <BarChart3 /> {t("google.measurement.add")}
                         </Button>
                       ) : null}
                       <Button
@@ -415,6 +451,18 @@ export function GoogleAccountsPage() {
         />
       ) : null}
     </>
+  );
+}
+
+function MeasurementLine({ c }: { c: GoogleConnection }) {
+  const { t } = useTranslation();
+  const m = measurementAccess(c);
+  return (
+    <div className="mt-0.5 text-2xs text-fg-faint" data-testid="measurement-access">
+      {t("google.measurement.ga4")}: {m.ga4 ? t("google.measurement.granted") : t("google.measurement.missing")}
+      {" · "}
+      {t("google.measurement.gtm")}: {m.gtm ? t("google.measurement.granted") : t("google.measurement.missing")}
+    </div>
   );
 }
 

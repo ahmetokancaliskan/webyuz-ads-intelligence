@@ -724,6 +724,55 @@ export const pagespeedSchema = z.object({
   error: z.string().nullable(),
   with_key: z.boolean(),
 });
+const ga4TrafficRow = z.object({
+  source: z.string(),
+  medium: z.string(),
+  campaign: z.string(),
+  sessions: z.number(),
+  engaged_sessions: z.number(),
+  key_events: z.number(),
+});
+export const measurementSchema = z.object({
+  ga4_property_id: z.string().nullable(),
+  gtm_container_id: z.string().nullable(),
+  skipped: z.string().optional(),
+  requests: z.number().int(),
+  ga4_error: z.string().nullable(),
+  gtm_error: z.string().nullable(),
+  ga4: z
+    .object({
+      property_id: z.string(),
+      via: z.string(),
+      key_events: z.array(z.object({ event_name: z.string(), counting_method: z.string().nullable().optional(), custom: z.boolean() })),
+      ads_links: z.array(z.object({ customer_id: z.string(), manager: z.boolean() })),
+      traffic: z.object({
+        row_count: z.number().int(),
+        rows: z.array(ga4TrafficRow),
+        sessions: z.number(),
+        key_events: z.number(),
+        google_cpc_sessions: z.number(),
+        rows_complete: z.boolean(),
+      }),
+    })
+    .nullable(),
+  gtm: z
+    .object({
+      public_id: z.string(),
+      name: z.string(),
+      via: z.string(),
+      live: z
+        .object({
+          version_id: z.string(),
+          version_name: z.string(),
+          tags: z.array(z.object({ name: z.string(), type: z.string(), paused: z.boolean() })),
+          triggers: z.number().int(),
+          variables: z.number().int(),
+        })
+        .nullable(),
+    })
+    .nullable(),
+});
+export type Measurement = z.infer<typeof measurementSchema>;
 export const siteAuditSchema = z.object({
   id: z.string(),
   client_id: z.string(),
@@ -738,6 +787,8 @@ export const siteAuditSchema = z.object({
   findings: z.array(siteFindingSchema),
   with_pagespeed: z.boolean(),
   pagespeed: pagespeedSchema.nullable(),
+  with_measurement: z.boolean(),
+  measurement: measurementSchema.nullable(),
   pages: z.array(sitePageSchema),
 });
 export type SiteAudit = z.infer<typeof siteAuditSchema>;

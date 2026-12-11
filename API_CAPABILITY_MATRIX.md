@@ -1,6 +1,6 @@
 # API yetenek matrisi
 
-Son doğrulama: 2026-12-10. **Durum** sütunu: ✅ bu oturumda resmi kaynaktan doğrulandı · 🔎 resmi dokümanda mevcut, Phase'i başlarken
+Son doğrulama: 2026-12-11. **Durum** sütunu: ✅ bu oturumda resmi kaynaktan doğrulandı · 🔎 resmi dokümanda mevcut, Phase'i başlarken
 canlı test hesabıyla yeniden doğrulanacak · ⚠️ kısıt/şüphe · ❌ API ile mümkün değil.
 
 ## Google Ads API
@@ -57,16 +57,27 @@ canlı test hesabıyla yeniden doğrulanacak · ⚠️ kısıt/şüphe · ❌ AP
 
 | Konu | Bilgi | Durum |
 |---|---|---|
-| Data API | `runReport`, `batchRunReports`, `runRealtimeReport` (v1beta); kapsam `analytics.readonly` | 🔎 |
-| Admin API | property, data stream, key events (dönüşümler), Google Ads bağlantıları (`googleAdsLinks`) | 🔎 |
-| Ads ↔ GA4 karşılaştırma | Kaynak/ortam/kampanya boyutlarında oturum ve key event; atıf modeli farkı nedeniyle birebir eşleşme beklenmez | ⚠️ |
+| Kapsam | `https://www.googleapis.com/auth/analytics.readonly` (Admin ve Data API okuma) | ✅ [keyEvents.list](https://developers.google.com/analytics/devguides/config/admin/v1/rest/v1beta/properties.keyEvents/list), [runReport](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport) |
+| Admin API v1beta | `GET /v1beta/accountSummaries` (accountSummaries[].propertySummaries[].property/displayName), `GET /v1beta/properties/{id}/keyEvents` (eventName, countingMethod, custom, deletable, createTime, defaultValue; pageSize ≤ 200), `GET /v1beta/properties/{id}/googleAdsLinks` (customerId, canManageClients, adsPersonalizationEnabled, createTime, updateTime, creatorEmailAddress) | ✅ [Admin REST](https://developers.google.com/analytics/devguides/config/admin/v1/rest) |
+| Data API v1beta | `POST /v1beta/properties/{id}:runReport`; gövde dateRanges (YYYY-MM-DD, NdaysAgo, yesterday, today; mülk saat dilimi), dimensions, metrics, orderBys (`metric.metricName`, `desc`), limit (varsayılan 10.000); yanıt dimensionHeaders, metricHeaders, rows[].dimensionValues[].value / metricValues[].value, rowCount | ✅ [runReport](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport), [RunReportResponse](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/RunReportResponse) |
+| Boyut / metrik | `sessionSource`, `sessionMedium`, `sessionCampaignName`, `sessionDefaultChannelGroup`, `sessionGoogleAdsCustomerId`; `sessions`, `engagedSessions`, `keyEvents` (2024-05-06'da `conversions` yerine) | ✅ [API şeması](https://developers.google.com/analytics/devguides/reporting/data/v1/api-schema), [hazır raporlar](https://developers.google.com/analytics/devguides/reporting/data/v1/predefined-reports), [değişiklik günlüğü](https://developers.google.com/analytics/devguides/reporting/data/v1/changelog) |
+| Kota | Mülk başına 200.000 çekirdek token/gün, 40.000/saat; proje başına mülk başına 14.000/saat; 10 eşzamanlı istek | ✅ (Phase 6 başında doğrulandı) |
+| Ads ↔ GA4 karşılaştırma | Kaynak/ortam/kampanya boyutlarında oturum ve key event; atıf modeli farkı nedeniyle birebir eşleşme beklenmez. Uygulama yalnızca "Ads tıklaması var, GA4'te google/cpc oturumu hiç yok" durumunu işaretler (MSR-003) | ⚠️ |
 
 ## Google Tag Manager
 
 | Konu | Bilgi | Durum |
 |---|---|---|
-| Tag Manager API v2 | accounts/containers/workspaces/versions/tags/triggers/variables okuma; kapsam `tagmanager.readonly` | 🔎 |
-| Ayrım | **GTM yapılandırmasını okumak ≠ etiketin tarayıcıda çalıştığını doğrulamak.** İkincisi yalnızca izinli web teknik testi (Phase 6) ile | ⚠️ |
+| Kapsam | `https://www.googleapis.com/auth/tagmanager.readonly` | ✅ [versions.live](https://developers.google.com/tag-platform/tag-manager/api/reference/rest/v2/accounts.containers.versions/live) |
+| Uç noktalar | `GET /tagmanager/v2/accounts` (account[], nextPageToken), `GET /tagmanager/v2/accounts/{a}/containers` (container[]: path, accountId, containerId, name, publicId, usageContext, …), `GET /tagmanager/v2/accounts/{a}/containers/{c}/versions:live` (ContainerVersion: containerVersionId, name, tag[], trigger[], variable[]) | ✅ [accounts.list](https://developers.google.com/tag-platform/tag-manager/api/reference/rest/v2/accounts/list), [containers.list](https://developers.google.com/tag-platform/tag-manager/api/reference/rest/v2/accounts.containers/list), [ContainerVersion](https://developers.google.com/tag-platform/tag-manager/api/reference/rest/v2/accounts.containers.versions) |
+| Tag alanları | name, type, paused, parameter[], firingTriggerId[], … ; tür `awct` = Google Ads dönüşüm izleme, `sp` = Google Ads yeniden pazarlama, `html` = özel HTML. Diğer türler ham değeriyle gösterilir | ✅ [Tag](https://developers.google.com/tag-platform/tag-manager/api/reference/rest/v2/accounts.containers.workspaces.tags), [tag sözlüğü](https://developers.google.com/tag-platform/tag-manager/api/v2/tag-dictionary-reference) |
+| Kota | Proje başına 10.000 istek/gün, 0,25 istek/sn (100 sn'lik pencerede 25); aşımda 403 | ✅ [limitler](https://developers.google.com/tag-platform/tag-manager/api/v2/limits-quotas) |
+| Ayrım | **GTM yapılandırmasını okumak ≠ etiketin tarayıcıda çalıştığını doğrulamak.** Web denetimi yalnızca HTML kaynağını okur | ⚠️ |
+
+## OAuth: isteğe bağlı izin
+| Konu | Bilgi | Durum |
+|---|---|---|
+| Artımlı yetkilendirme | `include_granted_scopes=true` önerilir; kullanıcı istenen kapsamlardan bazılarını reddedebilir (granular consent), verilenler token yanıtındaki `scope` alanından kontrol edilir | ✅ [granular permissions](https://developers.google.com/identity/protocols/oauth2/resources/granular-permissions) |
 
 ## PageSpeed Insights
 

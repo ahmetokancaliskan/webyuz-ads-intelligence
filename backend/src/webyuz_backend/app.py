@@ -121,6 +121,7 @@ def create_app(
         site_http_factory or make_client,
         secret_store,
         settings.keyring_service,
+        runtime=runtime,
         inline=sync_inline,
         **({"sleep": site_sleep} if site_sleep else {}),
     )
