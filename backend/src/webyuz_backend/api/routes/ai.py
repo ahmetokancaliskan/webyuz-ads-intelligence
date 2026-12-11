@@ -9,6 +9,8 @@ from webyuz_backend.schemas.ai import (
     AIAnalyzeIn,
     AIPreview,
     AIStatus,
+    ChatIn,
+    ChatOut,
 )
 from webyuz_backend.services.ai import AIService
 
@@ -39,3 +41,8 @@ def analyze(body: AIAnalyzeIn, session: SessionDep, state: StateDep) -> AIAnalys
 @router.get("/analyses", response_model=AIAnalysisList)
 def history(account_id: str, session: SessionDep, state: StateDep) -> AIAnalysisList:
     return AIAnalysisList(items=_svc(session, state).history(account_id))
+
+
+@router.post("/chat", response_model=ChatOut)
+def chat(body: ChatIn, session: SessionDep, state: StateDep) -> ChatOut:
+    return _svc(session, state).chat(body.account_id, body.messages)

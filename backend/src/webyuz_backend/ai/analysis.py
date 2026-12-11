@@ -84,3 +84,23 @@ def sanitize(analysis: AccountAnalysis, known_refs: set[str]) -> tuple[AccountAn
         data_gaps=[_cut(g, MAX_TEXT) for g in analysis.data_gaps[:MAX_ITEMS]],
     )
     return cleaned, dropped
+
+
+MAX_ANSWER = 4000
+
+
+class ChatAnswer(BaseModel):
+    """One assistant turn in the account chat."""
+
+    model_config = ConfigDict(extra="forbid")
+    answer: str
+    finding_refs: list[str]
+
+
+def sanitize_answer(answer: ChatAnswer, known_refs: set[str]) -> tuple[ChatAnswer, int]:
+    refs = [r for r in dict.fromkeys(answer.finding_refs) if r in known_refs]
+    dropped = len(set(answer.finding_refs)) - len(refs)
+    text = answer.answer.strip()
+    if len(text) > MAX_ANSWER:
+        text = text[: MAX_ANSWER - 1].rstrip() + "…"
+    return ChatAnswer(answer=text, finding_refs=refs), dropped

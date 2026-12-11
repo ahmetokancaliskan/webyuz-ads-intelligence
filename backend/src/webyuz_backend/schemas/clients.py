@@ -19,6 +19,7 @@ from webyuz_backend.schemas.common import (
     StrList,
     Website,
 )
+from webyuz_backend.sectors import SectorDefinition
 
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$|^24:00$")
@@ -131,3 +132,5 @@ class SectorOut(OutModel):
     code: str
     name_tr: str
     name_en: str
+    # Effective profile (custom definition or built-in); None if the sector has none.
+    profile: SectorDefinition | None = None

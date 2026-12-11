@@ -10,6 +10,10 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: S
 - Maliyet kontrolü: aylık USD sınırı (varsayılan 10), en kötü durum ön kontrolü, token ve maliyet kaydı; `GET /ai/status`, `POST /ai/analyses`, `GET /ai/analyses`.
 - Ayarlar → Yapay zekâ sekmesi: AI açma/kapama (varsayılan kapalı), aylık sınır, Anthropic API anahtarı (yalnızca Windows Credential Manager).
 - Yapay Zekâ Analizi sayfası: durum, gönderilecek veri ve en kötü durum maliyeti, onaylı analiz, sonuç (kampanya takma adları yerelde gerçek adlara çevrilir), geçmiş analizler.
+- Sektör profilleri (ADR-021): 19 sektör için ana dönüşüm, yerel hizmet, telefon önceliği, meşru teklif ifadeleri, konu dışı ifadeler ve negatif kelime fikirleri; müşteri formunda sektör seçilince özet gösterilir; `GET /sectors` profili döndürür.
+- Denetim: ST-008 (sektöre göre alakasız arama terimi, toplam 47 kural); ST-002/ST-003 v2 sektörde meşru teklifleri ("ücretsiz keşif", "ücretsiz muayene") işaretlemez; CMP-005 v2 yerel hizmet sektöründe yüksek şiddet.
+- AI'a sektör ipuçları (ana dönüşüm, yerel hizmet, negatif fikirleri).
+- Sohbet asistanı (`POST /ai/chat`): hesabın son denetimi hakkında soru-cevap; hesap bağlamı istem önbelleğinden okunur; konuşma kaydedilmez; her yanıtın maliyeti gösterilir. Migration `0010_ai_chat_usage`.
 - Migration `0009_ai_analyses`. Bağımlılık: `anthropic` 1.x (sidecar öz denetimi SDK'nın yüklendiğini doğrular).
 
 ## [Phase 3] — Denetim motoru

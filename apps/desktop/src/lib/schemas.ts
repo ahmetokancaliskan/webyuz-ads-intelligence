@@ -92,7 +92,22 @@ export type Client = z.infer<typeof clientSchema>;
 export const clientListSchema = z.object({ items: z.array(clientSchema), total: z.number().int() });
 export type ClientList = z.infer<typeof clientListSchema>;
 
-export const sectorSchema = z.object({ code: z.string(), name_tr: z.string(), name_en: z.string() });
+export const sectorProfileSchema = z.object({
+  primary_kpi: z.enum(["calls", "leads", "bookings", "sales"]),
+  local_service: z.boolean(),
+  phone_first: z.boolean(),
+  free_allowed: z.array(z.string()),
+  info_allowed: z.array(z.string()),
+  irrelevant: z.array(z.string()),
+  negative_ideas: z.array(z.string()),
+});
+export type SectorProfile = z.infer<typeof sectorProfileSchema>;
+export const sectorSchema = z.object({
+  code: z.string(),
+  name_tr: z.string(),
+  name_en: z.string(),
+  profile: sectorProfileSchema.nullable().optional(),
+});
 export type Sector = z.infer<typeof sectorSchema>;
 
 export const backupSchema = z.object({ name: z.string(), size_bytes: z.number(), created_at: z.string() });
@@ -597,3 +612,19 @@ export const aiAnalysisSchema = z.object({
 });
 export type AIAnalysis = z.infer<typeof aiAnalysisSchema>;
 export const aiAnalysisListSchema = z.object({ items: z.array(aiAnalysisSchema) });
+
+export type ChatTurn = { role: "user" | "assistant"; content: string };
+export const chatOutSchema = z.object({
+  status: z.enum(["succeeded", "failed"]),
+  error_code: z.string().nullable(),
+  answer: z.string().nullable(),
+  finding_refs: z.array(z.string()),
+  dropped_refs: z.number().int(),
+  findings: aiAnalysisSchema.shape.findings,
+  campaigns: z.record(z.string(), z.string()),
+  input_tokens: z.number().int(),
+  cache_read_tokens: z.number().int(),
+  output_tokens: z.number().int(),
+  cost_usd_micros: z.number().int(),
+});
+export type ChatOut = z.infer<typeof chatOutSchema>;

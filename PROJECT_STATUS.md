@@ -42,18 +42,20 @@ Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 3 tamam (can
 - Müşteri ↔ Google Ads hesabı bağı ve çalışma saatleri (müşteri formu).
 - Denetim Merkezi, Optimizasyon Önerileri (tüm hesaplar) ve Bütçe Analizi sayfaları.
 
-### Phase 4 — Yapay zekâ analizi (ilk adım)
+### Phase 4 — Yapay zekâ analizi
 - Sağlayıcıdan bağımsız AI arayüzü, Anthropic Claude uygulaması (ADR-020), yapılandırılmış çıktı ve doğrulama.
 - Veri minimizasyonu / maskeleme, gönderilecek metnin önizlemesi, aylık maliyet sınırı, analiz geçmişi.
 - Yapay Zekâ Analizi sayfası ve Ayarlar → Yapay zekâ sekmesi. Varsayılan kapalı; gerçek çağrı kullanıcının anahtarı ve onayıyla.
-- Kalan Phase 4 işleri: sohbet asistanı, sektör profilleri (anahtar kelime/negatif şablonları), AI çıktısının gerçek hesap verisiyle kalite değerlendirmesi.
+- Sektör profilleri (19 sektör, ADR-021) ve ST-008; ST-002/003/CMP-005 sektöre duyarlı.
+- Sohbet asistanı: hesap bağlamı önbellekli, konuşma kaydedilmez, aylık sınıra dahil.
+- Kalan: AI çıktısının ve sektör listelerinin gerçek hesap verisiyle değerlendirilmesi (canlı erişim ve AI anahtarı gerekiyor).
 
 ## Devam eden (Phase 2 kalan)
 - Adım 8: GAQL sorgularının gerçek test hesabıyla canlı doğrulaması (kullanıcının API bilgilerini girmesini bekliyor).
 
 ## Bekleyen (sıradaki)
 - Phase 3 kalibrasyonu: eşiklerin gerçek hesap verisiyle gözden geçirilmesi (canlı erişim gerekiyor).
-- Phase 4 kalanı: sohbet asistanı, sektör profilleri. AI sağlayıcı seçimi kullanıcı onayı bekliyor (önerilen: Anthropic Claude).
+- Phase 4 kod olarak tamam; AI sağlayıcı seçimi kullanıcı onayı bekliyor (önerilen ve uygulanan: Anthropic Claude).
 - Phase 5: onaylı değişiklik uygulama (validate_only, anlık durum kontrolü, geri alma).
 
 ## Dış bağımlılıklar nedeniyle bloke / doğrulanmamış

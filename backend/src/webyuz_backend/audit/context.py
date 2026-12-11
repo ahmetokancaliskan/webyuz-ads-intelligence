@@ -29,6 +29,7 @@ from webyuz_backend.db.models import (
     SegmentDailyMetric,
     SyncJob,
 )
+from webyuz_backend.sectors import SectorDefinition, definition_for
 from webyuz_backend.services.reports import Totals
 from webyuz_backend.text import search_key
 
@@ -133,6 +134,8 @@ class AuditContext:
     conversion_actions: list[ConversionAction]
     profile: ClientProfile | None
     sector_code: str | None
+    # Built-in or custom sector profile (sectors.py); None without a linked client sector.
+    sector: SectorDefinition | None = None
     account_totals: Totals = field(default_factory=Totals)
     # Streams added with sync data version 2 (see services/sync.py).
     impression_share: dict[str, ImpressionShare] = field(default_factory=dict)
@@ -428,6 +431,7 @@ def load_context(session: Session, account: GoogleAdsAccount, date_to: date) -> 
         conversion_actions=conversion_actions,
         profile=profile,
         sector_code=sector_code,
+        sector=definition_for(session, sector_code),
         account_totals=account_totals,
         impression_share=impression_share,
         segments=segments,

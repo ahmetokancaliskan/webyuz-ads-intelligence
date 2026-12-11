@@ -566,6 +566,7 @@ class AIAnalysis(Base):
         Index("ix_ai_analyses_account_created", "ads_account_id", "created_at"),
         Index("ix_ai_analyses_created", "created_at"),
         CheckConstraint("status IN ('succeeded','failed')", name="ai_analysis_status_valid"),
+        CheckConstraint("kind IN ('analysis','chat')", name="ai_analysis_kind_valid"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -576,12 +577,17 @@ class AIAnalysis(Base):
         ForeignKey("audit_runs.id", ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # analysis = full interpretation (result kept); chat = one chat turn (only usage kept).
+    kind: Mapped[str] = mapped_column(String(10), default="analysis")
     provider: Mapped[str] = mapped_column(String(32))
     model: Mapped[str] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(10))
     error_code: Mapped[str | None] = mapped_column(String(48))
     input_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
     output_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
+    # Of input_tokens: written to / read from the provider's prompt cache.
+    cache_write_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
+    cache_read_tokens: Mapped[int] = mapped_column(BigInteger, default=0)
     cost_usd_micros: Mapped[int] = mapped_column(BigInteger, default=0)
     payload_sha256: Mapped[str] = mapped_column(String(64))
     request_id: Mapped[str | None] = mapped_column(String(128))

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from webyuz_backend.audit import lexicon
 from webyuz_backend.audit.context import AuditContext, TermStat
 from webyuz_backend.audit.model import Finding, Severity, rule, sample_confidence
+from webyuz_backend.sectors import contains_phrase
 from webyuz_backend.services.reports import Totals
 from webyuz_backend.text import search_key
 
@@ -53,12 +54,18 @@ def _protected(ctx: AuditContext, term: _Term) -> bool:
 
 
 def _lexicon_rule(
-    ctx: AuditContext, rule_id: str, kind: str, severity: Severity
+    ctx: AuditContext,
+    rule_id: str,
+    kind: str,
+    severity: Severity,
+    allowed: tuple[str, ...] = (),
 ) -> Iterator[Finding]:
     for term in _by_term(ctx):
         hit = lexicon.match(kind, term.term)
         if hit is None or term.totals.clicks == 0 or _protected(ctx, term):
             continue
+        if allowed and contains_phrase(term.term, allowed):
+            continue  # a legitimate offer in this sector (e.g. "ücretsiz keşif")
         yield Finding(
             rule_id,
             "search_term",
@@ -77,14 +84,44 @@ def job_seekers(ctx: AuditContext) -> Iterator[Finding]:
     return _lexicon_rule(ctx, "ST-001", "job", "high")
 
 
-@rule("ST-002", category="ST", requires=["search_terms"])
+@rule("ST-002", category="ST", requires=["search_terms"], version=2)
 def free_seekers(ctx: AuditContext) -> Iterator[Finding]:
-    return _lexicon_rule(ctx, "ST-002", "free", "medium")
+    allowed = ctx.sector.free_allowed if ctx.sector else ()
+    return _lexicon_rule(ctx, "ST-002", "free", "medium", allowed)
 
 
-@rule("ST-003", category="ST", requires=["search_terms"])
+@rule("ST-003", category="ST", requires=["search_terms"], version=2)
 def informational(ctx: AuditContext) -> Iterator[Finding]:
-    return _lexicon_rule(ctx, "ST-003", "info", "low")
+    allowed = ctx.sector.info_allowed if ctx.sector else ()
+    return _lexicon_rule(ctx, "ST-003", "info", "low", allowed)
+
+
+@rule("ST-008", category="ST", requires=["search_terms"])
+def sector_irrelevant(ctx: AuditContext) -> Iterator[Finding]:
+    """Search terms off-topic for the client's sector (sector profile phrases).
+    Needs a client with a sector linked to the account; otherwise finds nothing."""
+    if ctx.sector is None or not ctx.sector.irrelevant:
+        return
+    for term in _by_term(ctx):
+        hit = contains_phrase(term.term, ctx.sector.irrelevant)
+        if hit is None or term.totals.clicks == 0 or _protected(ctx, term):
+            continue
+        yield Finding(
+            "ST-008",
+            "search_term",
+            term.key,
+            term.term,
+            "medium",
+            0.8,
+            {
+                "matched": hit,
+                "sector": ctx.sector_code,
+                "cost_micros": term.totals.cost_micros,
+                "clicks": term.totals.clicks,
+            },
+            impact_low_micros=term.totals.cost_micros // 2,
+            impact_high_micros=term.totals.cost_micros,
+        )
 
 
 @rule("ST-006", category="ST", requires=["search_terms"])

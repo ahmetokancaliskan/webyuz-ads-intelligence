@@ -346,6 +346,11 @@ export const tr = {
         body: "“{{matched}}” ifadesi geçiyor: {{clicks}} tıklama, {{cost_micros}} harcama, dönüşüm yok.",
         action: "Satın alma niyeti zayıf olabilir; negatif eklemeyi değerlendirin.",
       },
+      "ST-008": {
+        title: "Sektöre göre alakasız arama terimi",
+        body: "“{{matched}}” bu sektör için konu dışı: {{clicks}} tıklama, {{cost_micros}} harcama, dönüşüm yok.",
+        action: "Sektör profilindeki negatif önerileriyle birlikte negatif eklemeyi değerlendirin.",
+      },
       "ST-006": {
         title: "Yüksek maliyetli, dönüşümsüz arama terimi",
         body: "{{clicks}} tıklama, {{cost_micros}} harcama, dönüşüm yok (eşik {{threshold_micros}}).",
@@ -588,6 +593,18 @@ export const tr = {
     level: { low: "düşük", medium: "orta", high: "yüksek" },
     meta: "{{at}} · {{model}} · {{tin}} girdi / {{tout}} çıktı token · {{cost}}",
     dropped: "{{n}} geçersiz bulgu referansı çıkarıldı",
+    chat: {
+      title: "Hesap hakkında sor",
+      body: "Sorular son denetimin küçültülmüş verisiyle yanıtlanır. Konuşma kaydedilmez; sayfadan ayrılınca silinir. Her yanıt ücretlidir (en fazla yaklaşık {{cost}}).",
+      placeholder: "Örn. Bütçemin en çok nereye boşa gittiğini düşünüyorsun?",
+      send: "Gönder",
+      sending: "Yanıtlanıyor…",
+      clear: "Konuşmayı temizle",
+      you: "Siz",
+      ai: "AI",
+      turnMeta: "{{cost}} · {{cached}} token önbellekten",
+      limit: "Konuşma uzunluk sınırına ulaştı. Yeni bir konuşma başlatın.",
+    },
     errors: {
       unknown: "AI analizi başarısız oldu.",
       ai_disabled: "AI analizi Ayarlar'da kapalı.",
@@ -651,6 +668,12 @@ export const tr = {
     },
   },
   clients: {
+    sectorHint: {
+      kpi: { calls: "Ana dönüşüm: arama", leads: "Ana dönüşüm: talep formu", bookings: "Ana dönüşüm: randevu/rezervasyon", sales: "Ana dönüşüm: satış" },
+      local: "yerel hizmet",
+      phone: "telefon öncelikli",
+      negatives: "Negatif kelime fikirleri (otomatik eklenmez): {{list}}",
+    },
     title: "Müşteriler",
     subtitle: "{{count}} müşteri profili",
     new: "Yeni müşteri",

@@ -7,12 +7,12 @@ import { Link } from "react-router";
 import { ScopeActions, ScopeGate, scopeSubtitle, useReportScope } from "@/components/reports/ReportScope";
 import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/confirm";
-import { Select } from "@/components/ui/input";
+import { Select, Textarea } from "@/components/ui/input";
 import { Badge, EmptyState, ErrorState, PageHeader, Panel, Skeleton } from "@/components/ui/misc";
 import { toast } from "@/components/ui/toast";
 import { qk } from "@/hooks/queries";
 import { api, ApiError } from "@/lib/api";
-import type { AIAnalysis, AIStatus, Level } from "@/lib/schemas";
+import type { AIAnalysis, AIStatus, ChatOut, ChatTurn, Level } from "@/lib/schemas";
 import { formatDateTime, formatMicros } from "@/lib/utils";
 
 const levelTone: Record<Level, "danger" | "warning" | "neutral"> = { high: "danger", medium: "warning", low: "neutral" };
@@ -176,6 +176,8 @@ export function AIAssistantPage() {
           </Panel>
         )}
 
+        {audit.data && p && !blocker ? <ChatPanel key={accountId} accountId={accountId} usd={usd} contextTokens={p.estimated_input_tokens} /> : null}
+
         {items.length ? (
           <Panel
             title={t("ai.resultTitle")}
@@ -274,5 +276,105 @@ export function AnalysisView({ a, usd, locale }: { a: AIAnalysis; usd: (v: numbe
         {a.dropped_refs ? ` · ${t("ai.dropped", { n: a.dropped_refs })}` : ""}
       </p>
     </div>
+  );
+}
+
+/** Conversation length the backend accepts (turns, alternating, user first). */
+export const MAX_CHAT_TURNS = 20;
+/**
+ * Upper bound of one chat answer in micro-USD, mirroring the backend check: the whole
+ * account context priced as a cache write and 4,000 output tokens, at the highest
+ * listed price ($5 / $25 per million tokens, a possible fallback model).
+ */
+export function chatWorstCaseMicros(contextTokens: number): number {
+  return Math.ceil(contextTokens * 5 * 1.25) + 4_000 * 25;
+}
+
+type Turn = ChatTurn & { meta?: ChatOut };
+
+export function ChatPanel({ accountId, usd, contextTokens }: { accountId: string; usd: (v: number) => string; contextTokens: number }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [draft, setDraft] = useState("");
+  const send = useMutation({
+    mutationFn: (messages: ChatTurn[]) => api.aiChat(accountId, messages),
+    onSuccess: (r, messages) => {
+      void qc.invalidateQueries({ queryKey: qk.aiStatus });
+      if (r.status === "succeeded" && r.answer) {
+        setTurns([...messages, { role: "assistant", content: r.answer, meta: r }]);
+        setDraft("");
+      } else toast(t(`ai.errors.${r.error_code ?? "unknown"}`, { defaultValue: t("ai.errors.unknown") }), "danger");
+    },
+    onError: (e) => toast(t(`ai.errors.${e instanceof ApiError ? e.code : "unknown"}`, { defaultValue: e instanceof ApiError ? e.message : t("common.unknownError") }), "danger"),
+  });
+  const full = turns.length + 1 > MAX_CHAT_TURNS;
+  const submit = () => {
+    const q = draft.trim();
+    if (!q || send.isPending || full) return;
+    send.mutate([...turns.map(({ role, content }) => ({ role, content })), { role: "user", content: q }]);
+  };
+  return (
+    <Panel
+      title={t("ai.chat.title")}
+      actions={
+        turns.length ? (
+          <Button size="sm" variant="ghost" onClick={() => setTurns([])} disabled={send.isPending}>
+            {t("ai.chat.clear")}
+          </Button>
+        ) : undefined
+      }
+    >
+      <p className="border-b border-border px-4 py-2.5 text-2xs text-fg-muted">{t("ai.chat.body", { cost: usd(chatWorstCaseMicros(contextTokens)) })}</p>
+      {turns.length ? (
+        <ol className="grid gap-3 px-4 py-3 text-xs" data-selectable>
+          {turns.map((turn, i) => (
+            <li key={i} className="grid gap-0.5" data-testid={`chat-${turn.role}`}>
+              <span className="text-2xs font-medium text-fg-faint">{turn.role === "user" ? t("ai.chat.you") : t("ai.chat.ai")}</span>
+              <span className="whitespace-pre-wrap">{turn.meta ? expandAliases(turn.content, turn.meta.campaigns) : turn.content}</span>
+              {turn.meta ? (
+                <span className="text-2xs text-fg-faint">
+                  {turn.meta.finding_refs
+                    .map((r) => {
+                      const f = turn.meta?.findings[r];
+                      return f ? `${r} · ${t(`audit.rules.${f.rule_id}.title`, { defaultValue: f.rule_id })}` : r;
+                    })
+                    .join(" · ")}
+                  {turn.meta.finding_refs.length ? " — " : ""}
+                  {t("ai.chat.turnMeta", { cost: usd(turn.meta.cost_usd_micros), cached: turn.meta.cache_read_tokens })}
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      <form
+        className="flex items-end gap-2 border-t border-border px-4 py-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <Textarea
+          aria-label={t("ai.chat.title")}
+          className="min-h-16 flex-1"
+          maxLength={4000}
+          value={draft}
+          placeholder={t("ai.chat.placeholder")}
+          disabled={send.isPending || full}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+        />
+        <Button type="submit" variant="primary" disabled={!draft.trim() || send.isPending || full}>
+          {send.isPending ? <Loader2 className="animate-spin" /> : null} {send.isPending ? t("ai.chat.sending") : t("ai.chat.send")}
+        </Button>
+      </form>
+      {full ? <p className="px-4 pb-3 text-2xs text-warning">{t("ai.chat.limit")}</p> : null}
+    </Panel>
   );
 }

@@ -15,28 +15,33 @@ the worst-case cost. The model's answer is text only; nothing is applied.
 from __future__ import annotations
 
 import hashlib
+import json
 import threading
 from datetime import UTC, datetime
 from typing import Any
 
+from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from webyuz_backend.ai import pricing
-from webyuz_backend.ai.analysis import AccountAnalysis, sanitize
-from webyuz_backend.ai.payload import Payload, build_payload
+from webyuz_backend.ai.analysis import AccountAnalysis, ChatAnswer, sanitize, sanitize_answer
+from webyuz_backend.ai.payload import CHAT_CONTEXT, Payload, build_payload
 from webyuz_backend.ai.provider import (
     AIError,
     AIRequest,
+    AIResponse,
     AIUsageError,
     Effort,
+    Message,
     ProviderFactory,
+    Usage,
 )
 from webyuz_backend.audit.engine import latest_run
 from webyuz_backend.db.models import AIAnalysis, AuditFinding, Campaign, GoogleAdsAccount
 from webyuz_backend.logging_setup import get_logger
 from webyuz_backend.repositories.audit import AuditLogRepository
-from webyuz_backend.schemas.ai import AIAnalysisOut, AIPreview, AIStatus
+from webyuz_backend.schemas.ai import AIAnalysisOut, AIPreview, AIStatus, ChatOut, ChatTurn
 from webyuz_backend.schemas.credentials import CredentialKind
 from webyuz_backend.services.credentials import CredentialService
 from webyuz_backend.services.errors import ConflictError, NotFoundError, ServiceError
@@ -48,6 +53,7 @@ log = get_logger("webyuz.ai")
 PROVIDER = "anthropic"
 MODEL = pricing.DEFAULT_MODEL
 MAX_OUTPUT_TOKENS = 16_000
+MAX_CHAT_OUTPUT_TOKENS = 4_000
 EFFORT: Effort = "medium"
 HISTORY_LIMIT = 20
 
@@ -158,72 +164,68 @@ class AIService:
             raise ServiceError("AI anahtarı ayarlanmamış.", code="ai_key_missing")
         return key
 
-    def _analyze(self, account_id: str, now: datetime) -> AIAnalysisOut:
+    def _call(
+        self,
+        *,
+        kind: str,
+        account: GoogleAdsAccount,
+        payload: Payload,
+        messages: list[Message],
+        schema: type[BaseModel],
+        max_output: int,
+        now: datetime,
+    ) -> tuple[AIAnalysis, AIResponse | None]:
+        """Gates, budget check, the one provider call, and the usage row.
+        Provider failures are recorded on the row, never raised."""
         settings = load_settings(self.session)
         if not settings.ai_enabled:
             raise ServiceError("AI analizi Ayarlar'da kapalı.", code="ai_disabled")
-        account, payload, _ = self._payload(account_id)
         key = self._api_key()
-
-        est = pricing.estimate_input_tokens(payload.system, payload.user)
-        worst = pricing.worst_case_micros(MODEL, est, MAX_OUTPUT_TOKENS)
+        text = payload.system + "\n" + json.dumps(messages, ensure_ascii=False)
+        est = pricing.estimate_input_tokens(text)
+        worst = pricing.worst_case_micros(MODEL, est, max_output)
         spent, _ = self._month_usage(now)
         if spent + worst > settings.ai_monthly_budget_usd * 1_000_000:
             raise ServiceError(
-                "Bu analiz aylık AI bütçesini aşabilir. Ayarlar'dan bütçeyi artırabilirsiniz.",
+                "Bu istek aylık AI bütçesini aşabilir. Ayarlar'dan bütçeyi artırabilirsiniz.",
                 code="ai_budget_exceeded",
             )
-
-        digest = hashlib.sha256((payload.system + "\n" + payload.user).encode()).hexdigest()
         row = AIAnalysis(
             ads_account_id=account.id,
             audit_run_id=payload.audit_run_id,
             created_at=now,
+            kind=kind,
             provider=PROVIDER,
             model=MODEL,
-            payload_sha256=digest,
+            payload_sha256=hashlib.sha256(text.encode()).hexdigest(),
         )
+        response: AIResponse | None = None
         try:
-            provider = self.factory(key)
-            response = provider.analyze(
+            response = self.factory(key).generate(
                 AIRequest(
                     model=MODEL,
                     system=payload.system,
-                    user=payload.user,
-                    max_output_tokens=MAX_OUTPUT_TOKENS,
+                    messages=messages,
+                    schema=schema,
+                    max_output_tokens=max_output,
                     effort=EFFORT,
                 )
             )
         except AIUsageError as exc:
             row.status, row.error_code = "failed", exc.code
-            row.model = exc.model or MODEL
-            row.input_tokens, row.output_tokens = exc.input_tokens, exc.output_tokens
-            row.cost_usd_micros = pricing.cost_micros(
-                row.model, exc.input_tokens, exc.output_tokens
-            )
+            self._apply_usage(row, exc.model or MODEL, exc.usage)
         except AIError as exc:
             row.status, row.error_code = "failed", exc.code
         else:
-            cleaned, dropped = sanitize(response.analysis, set(payload.finding_refs))
             row.status = "succeeded"
-            row.model = response.model
-            row.input_tokens, row.output_tokens = response.input_tokens, response.output_tokens
-            row.cost_usd_micros = pricing.cost_micros(
-                response.model, response.input_tokens, response.output_tokens
-            )
             row.request_id = response.request_id
-            row.result = {
-                "analysis": cleaned.model_dump(mode="json"),
-                "dropped_refs": dropped,
-                "finding_refs": self._finding_refs(payload),
-                "campaign_refs": payload.campaign_aliases,
-            }
+            self._apply_usage(row, response.model, response.usage)
         finally:
             del key
         self.session.add(row)
         self.session.flush()
         AuditLogRepository(self.session).record(
-            "ai.analysis",
+            f"ai.{kind}",
             entity_type="google_ads_account",
             entity_id=account.id,
             details={
@@ -236,13 +238,105 @@ class AIService:
             },
         )
         log.info(
-            "ai.analysis",
+            f"ai.{kind}",
             status=row.status,
             error_code=row.error_code,
             input_tokens=row.input_tokens,
             output_tokens=row.output_tokens,
         )
+        return row, response
+
+    @staticmethod
+    def _apply_usage(row: AIAnalysis, model: str, usage: Usage) -> None:
+        row.model = model
+        row.input_tokens = usage.total_input
+        row.cache_write_tokens = usage.cache_write_tokens
+        row.cache_read_tokens = usage.cache_read_tokens
+        row.output_tokens = usage.output_tokens
+        row.cost_usd_micros = pricing.cost_micros(
+            model,
+            usage.input_tokens,
+            usage.output_tokens,
+            cache_write_tokens=usage.cache_write_tokens,
+            cache_read_tokens=usage.cache_read_tokens,
+        )
+
+    def _analyze(self, account_id: str, now: datetime) -> AIAnalysisOut:
+        account, payload, _ = self._payload(account_id)
+        row, response = self._call(
+            kind="analysis",
+            account=account,
+            payload=payload,
+            messages=[{"role": "user", "content": payload.user}],
+            schema=AccountAnalysis,
+            max_output=MAX_OUTPUT_TOKENS,
+            now=now,
+        )
+        if response is not None and isinstance(response.output, AccountAnalysis):
+            cleaned, dropped = sanitize(response.output, set(payload.finding_refs))
+            row.result = {
+                "analysis": cleaned.model_dump(mode="json"),
+                "dropped_refs": dropped,
+                "finding_refs": self._finding_refs(payload),
+                "campaign_refs": payload.campaign_aliases,
+            }
+            self.session.flush()
         return self._out(row)
+
+    # ---- chat ---------------------------------------------------------------
+
+    def chat(self, account_id: str, turns: list[ChatTurn], now: datetime | None = None) -> ChatOut:
+        if not _RUN_LOCK.acquire(blocking=False):
+            raise ConflictError("Başka bir AI isteği sürüyor.", code="ai_busy")
+        try:
+            return self._chat(account_id, turns, now or datetime.now(UTC))
+        finally:
+            _RUN_LOCK.release()
+
+    def _chat(self, account_id: str, turns: list[ChatTurn], now: datetime) -> ChatOut:
+        account, payload, _ = self._payload(account_id)
+        # The account context is the first block of the first user turn and carries
+        # the cache breakpoint, so later turns re-read it from the prompt cache.
+        context: dict[str, Any] = {
+            "type": "text",
+            "text": CHAT_CONTEXT.format(data=payload.data_block),
+            "cache_control": {"type": "ephemeral"},
+        }
+        messages: list[Message] = []
+        for i, turn in enumerate(turns):
+            if i == 0:
+                messages.append(
+                    {"role": "user", "content": [context, {"type": "text", "text": turn.content}]}
+                )
+            else:
+                messages.append({"role": turn.role, "content": turn.content})
+        row, response = self._call(
+            kind="chat",
+            account=account,
+            payload=payload,
+            messages=messages,
+            schema=ChatAnswer,
+            max_output=MAX_CHAT_OUTPUT_TOKENS,
+            now=now,
+        )
+        answer: ChatAnswer | None = None
+        dropped = 0
+        if response is not None and isinstance(response.output, ChatAnswer):
+            answer, dropped = sanitize_answer(response.output, set(payload.finding_refs))
+        refs = self._finding_refs(payload)
+        return ChatOut(
+            status=row.status,
+            error_code=row.error_code,
+            answer=answer.answer if answer else None,
+            finding_refs=answer.finding_refs if answer else [],
+            dropped_refs=dropped,
+            findings={r: refs[r] for r in (answer.finding_refs if answer else []) if r in refs},
+            campaigns=self._campaign_names(account.id, payload.campaign_aliases),
+            input_tokens=row.input_tokens,
+            cache_read_tokens=row.cache_read_tokens,
+            output_tokens=row.output_tokens,
+            cost_usd_micros=row.cost_usd_micros,
+        )
 
     def _finding_refs(self, payload: Payload) -> dict[str, dict[str, Any]]:
         fps = set(payload.finding_refs.values())
@@ -269,24 +363,30 @@ class AIService:
     def history(self, account_id: str) -> list[AIAnalysisOut]:
         rows = self.session.scalars(
             select(AIAnalysis)
-            .where(AIAnalysis.ads_account_id == account_id)
+            .where(AIAnalysis.ads_account_id == account_id, AIAnalysis.kind == "analysis")
             .order_by(AIAnalysis.created_at.desc())
             .limit(HISTORY_LIMIT)
         ).all()
         return [self._out(r) for r in rows]
 
+    def _campaign_names(self, account_id: str, aliases: dict[str, str]) -> dict[str, str]:
+        """Alias (K1) -> current campaign name, resolved locally; never sent to the AI."""
+        if not aliases:
+            return {}
+        names = {
+            c.campaign_id: c.name
+            for c in self.session.scalars(
+                select(Campaign).where(
+                    Campaign.ads_account_id == account_id,
+                    Campaign.campaign_id.in_(aliases.values()),
+                )
+            )
+        }
+        return {alias: names.get(cid, cid) for alias, cid in aliases.items()}
+
     def _out(self, row: AIAnalysis) -> AIAnalysisOut:
         result = row.result or {}
         campaign_refs: dict[str, str] = result.get("campaign_refs", {})
-        names: dict[str, str] = {}
-        if campaign_refs:
-            for c in self.session.scalars(
-                select(Campaign).where(
-                    Campaign.ads_account_id == row.ads_account_id,
-                    Campaign.campaign_id.in_(campaign_refs.values()),
-                )
-            ):
-                names[c.campaign_id] = c.name
         analysis = result.get("analysis")
         return AIAnalysisOut(
             id=row.id,
@@ -303,5 +403,5 @@ class AIService:
             analysis=AccountAnalysis.model_validate(analysis) if analysis else None,
             dropped_refs=int(result.get("dropped_refs", 0)),
             findings=result.get("finding_refs", {}),
-            campaigns={alias: names.get(cid, cid) for alias, cid in campaign_refs.items()},
+            campaigns=self._campaign_names(row.ads_account_id, campaign_refs),
         )

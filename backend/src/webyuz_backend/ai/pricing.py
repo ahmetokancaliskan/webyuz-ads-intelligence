@@ -39,9 +39,29 @@ def estimate_input_tokens(*texts: str) -> int:
     return sum(len(t) for t in texts) // CHARS_PER_TOKEN + 1
 
 
-def cost_micros(model: str, input_tokens: int, output_tokens: int) -> int:
+# Prompt cache multipliers on the input price, in percent: a 5-minute cache write
+# costs 1.25x, a cache read 0.1x (same pricing source).
+CACHE_WRITE_PCT = 125
+CACHE_READ_PCT = 10
+
+
+def cost_micros(
+    model: str,
+    input_tokens: int,
+    output_tokens: int,
+    *,
+    cache_write_tokens: int = 0,
+    cache_read_tokens: int = 0,
+) -> int:
+    """Cost of one call, rounded up to a whole micro-dollar."""
     p = price_for(model)
-    return input_tokens * p.input_micros_per_token + output_tokens * p.output_micros_per_token
+    hundredths = (
+        input_tokens * p.input_micros_per_token * 100
+        + cache_write_tokens * p.input_micros_per_token * CACHE_WRITE_PCT
+        + cache_read_tokens * p.input_micros_per_token * CACHE_READ_PCT
+        + output_tokens * p.output_micros_per_token * 100
+    )
+    return -(-hundredths // 100)
 
 
 def worst_case_micros(model: str, input_tokens: int, max_output_tokens: int) -> int:
@@ -55,4 +75,6 @@ def worst_case_micros(model: str, input_tokens: int, max_output_tokens: int) -> 
         max(base.input_micros_per_token, worst.input_micros_per_token),
         max(base.output_micros_per_token, worst.output_micros_per_token),
     )
-    return input_tokens * p.input_micros_per_token + max_output_tokens * p.output_micros_per_token
+    # Every input token priced as a cache write (the most expensive input case).
+    input_cost = -(-input_tokens * p.input_micros_per_token * CACHE_WRITE_PCT // 100)
+    return input_cost + max_output_tokens * p.output_micros_per_token

@@ -94,7 +94,7 @@ Gönderilen veri minimize edilir (müşteri adı/telefon gönderilmez, takma kim
 ayrı bir blokta işaretlenir; modelin çıktısı araç çağıramaz, mutasyon yetkisi yoktur. Maliyet bütçesi ve token sayacı.
 
 Uygulama: `ai/provider.py` (arayüz + Anthropic), `ai/payload.py` (küçültme, maskeleme, istem), `ai/analysis.py` (çıktı şeması,
-temizleme), `ai/pricing.py` (USD mikro birim maliyet), `services/ai.py` (kapılar: açık mı → anahtar → denetim var mı → aylık
+temizleme), `ai/pricing.py` (USD mikro birim maliyet, önbellek çarpanları), `services/ai.py` (analiz + sohbet; kapılar: açık mı → anahtar → denetim var mı → aylık
 sınır → tek analiz), `api/routes/ai.py`. Test ortamında sağlayıcı `create_app(ai_provider_factory=...)` ile sahtesiyle değiştirilir.
 
 ## 8. UI sistemi

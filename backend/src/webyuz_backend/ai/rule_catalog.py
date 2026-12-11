@@ -50,6 +50,7 @@ RULE_TITLES: dict[str, str] = {
     "ST-003": "Bilgi amaçlı aramalar",
     "ST-006": "Yüksek maliyetli dönüşümsüz terim",
     "ST-007": "Pozitif anahtar kelime fırsatı",
+    "ST-008": "Sektöre göre alakasız arama terimi",
     "ST-009": "Negatif önerisinin değerli trafiği engelleme riski",
     "ST-010": "Paylaşılmayan terim oranı yüksek",
     "TEC-001": "Otomatik etiketleme kapalı",

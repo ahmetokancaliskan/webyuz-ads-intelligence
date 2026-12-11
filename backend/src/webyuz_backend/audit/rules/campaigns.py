@@ -117,12 +117,14 @@ def search_with_display_expansion(ctx: AuditContext) -> Iterator[Finding]:
             yield Finding("CMP-004", "campaign", cid, ctx.campaign_name(cid), "medium", 1.0, {})
 
 
-@rule("CMP-005", category="CMP", requires=["campaign_settings"])
+@rule("CMP-005", category="CMP", requires=["campaign_settings"], version=2)
 def presence_or_interest(ctx: AuditContext) -> Iterator[Finding]:
     """Google's default; for a business that serves a defined area, people who only
     show interest in the area are usually wasted clicks."""
     p = ctx.profile
-    local = p is not None and bool(p.target_city or p.service_areas or p.target_districts)
+    local = (p is not None and bool(p.target_city or p.service_areas or p.target_districts)) or (
+        ctx.sector is not None and ctx.sector.local_service
+    )
     for cid, c in ctx.campaigns.items():
         if c.status == "ENABLED" and c.positive_geo_target_type == "PRESENCE_OR_INTEREST":
             yield Finding(

@@ -9,7 +9,7 @@ Kritik hata varken sonraki faza geçilmez.
 | **1 — Masaüstü temeli** ✅ | Tauri kabuğu, sidecar yaşam döngüsü, güvenli IPC, React arayüz, SQLite+Alembic, ayarlar, kasa, müşteri profilleri, yedek/geri yükleme | 0 | Windows build doğrulaması kullanıcının makinesinde/CI'da |
 | 2 — Google Ads entegrasyonu | OAuth (loopback+PKCE), çoklu Google hesabı, hesap keşfi + MCC ağacı, salt okuma GAQL, incremental sync, hesap panelleri, bildirim altyapısı | 1 | Developer token (en az Explorer), OAuth istemcisi, test hesabı |
 | 3 — Denetim motoru | Kural motoru, ilk ~30 yüksek değerli kural, arama terimi/anahtar kelime/kampanya/bütçe analizi, sağlık puanı, öneri merkezi | 2 | Gerçek veriyle kalibrasyon |
-| 4 — AI zekâsı | AI gateway, yapılandırılmış çıktı, sektör profilleri, öneri yorumlama, sohbet asistanı, maliyet kontrolü | 3 | AI sağlayıcı anahtarı (isteğe bağlı) |
+| **4 — AI zekâsı** ✅ (canlı değerlendirme bekliyor) | AI gateway, yapılandırılmış çıktı, sektör profilleri, öneri yorumlama, sohbet asistanı, maliyet kontrolü | 3 | AI sağlayıcı anahtarı (isteğe bağlı) |
 | 5 — Kontrollü optimizasyon | Onay sistemi, mutasyon, `validate_only`, işlem geçmişi, geri alma, risk kontrolleri, Asistan modu | 3 | Kullanıcı onayı, test hesabında doğrulama |
 | 6 — Genişletilmiş entegrasyonlar | GA4, GTM, PageSpeed, Business Profile, web denetimi, raporlama (PDF/Excel/CSV, TR/EN) | 2 | GBP API erişim başvurusu, PSI API anahtarı |
 | 7 — Üretim sertleştirme | Güvenlik ve performans testleri, imzalı installer, güncelleme, kurtarma senaryoları, kullanıcı dokümanı | 1–6 | Kod imzalama sertifikası |

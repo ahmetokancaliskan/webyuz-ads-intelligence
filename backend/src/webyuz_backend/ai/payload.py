@@ -6,6 +6,7 @@ What is sent
   impact range), each with a short reference ``F1``, ``F2``…
 * Campaign totals over the audit window, under aliases ``K1``, ``K2``…
 * The 25 costliest search terms of the window (text + metrics).
+* The sector profile hints (main KPI, local service, phone-first, negative ideas).
 * From the client profile only: sector code, target city, whether business
   hours are set, monthly budget and target CPA in the account currency.
 
@@ -42,6 +43,7 @@ from webyuz_backend.db.models import (
     GoogleAdsAccount,
     SearchTermDailyMetric,
 )
+from webyuz_backend.sectors import definition_for
 from webyuz_backend.text import tr_lower
 
 MAX_FINDINGS = 60
@@ -82,9 +84,15 @@ için neden önemli olduğunu, beklenen etkiyi ve uygulama zahmetini yaz.
 referanslarını ve riskini belirt.
 4. data_gaps: daha iyi bir değerlendirme için eksik olan veriler.
 
-<account_data>
-{data}
-</account_data>"""
+{data}"""
+
+CHAT_CONTEXT = """Aşağıda konuştuğumuz reklam hesabının küçültülmüş verisi var. Kullanıcının \
+sorularını yalnızca bu veriye ve bulgulara dayanarak yanıtla. Bulgulara F1, F2… ile, \
+kampanyalara K1, K2… ile atıf yap; atıf yaptığın bulgu referanslarını finding_refs \
+alanına da yaz. Veride olmayan bir şey sorulursa bunu açıkça söyle. Hiçbir değişikliği \
+yapamazsın; öneri verirsen bunun kullanıcı onayıyla uygulanacağını unutma.
+
+{data}"""
 
 
 @dataclass(slots=True)
@@ -96,6 +104,8 @@ class Payload:
     finding_refs: dict[str, str] = field(default_factory=dict)
     campaign_aliases: dict[str, str] = field(default_factory=dict)
     audit_run_id: str | None = None
+    # The labelled <account_data> block on its own (reused as cached chat context).
+    data_block: str = ""
 
 
 def _phone(m: re.Match[str]) -> str:
@@ -236,7 +246,20 @@ def build_payload(
         for t, cid, clicks, cost, conv in terms
     ]
 
-    business: dict[str, Any] = {"sector": client.sector_code if client else None}
+    sector = definition_for(session, client.sector_code if client else None)
+    business: dict[str, Any] = {
+        "sector": client.sector_code if client else None,
+        "sector_profile": (
+            {
+                "primary_kpi": sector.primary_kpi,
+                "local_service": sector.local_service,
+                "phone_first": sector.phone_first,
+                "negative_ideas": list(sector.negative_ideas),
+            }
+            if sector
+            else None
+        ),
+    }
     if profile is not None:
         same_currency = profile.budget_currency in (None, account.currency_code)
         business.update(
@@ -267,9 +290,13 @@ def build_payload(
         "top_search_terms": term_rows,
     }
     lang = "Türkçe" if language == "tr" else "English"
+    block = (
+        "<account_data>\n" + json.dumps(data, ensure_ascii=False, indent=1) + "\n</account_data>"
+    )
     return Payload(
         system=SYSTEM_PROMPT.format(language=lang),
-        user=USER_TEMPLATE.format(data=json.dumps(data, ensure_ascii=False, indent=1)),
+        user=USER_TEMPLATE.format(data=block),
+        data_block=block,
         data=data,
         finding_refs=refs,
         campaign_aliases={v: k for k, v in aliases.items()},

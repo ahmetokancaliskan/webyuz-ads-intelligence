@@ -79,7 +79,7 @@ erDiagram
 | audit_findings | P3 | run_id FK CASCADE, fingerprint, rule_id, rule_version, category, severity, confidence, entity_type/id/label, evidence JSON, impact_low/high_micros | Metin değil kanıt saklanır; tahmini etki aralık olarak, hesap para biriminde |
 | finding_states | P3 | PK (ads_account_id, fingerprint), status (accepted/rejected/snoozed), snooze_until | Kullanıcı kararı çalıştırmalar arasında korunur |
 | recommendations | P5 | finding ref, structured change, status (applied/reverted) | Uygulanabilir değişiklik önerileri onay akışıyla birlikte gelir |
-| ai_analyses | P4 ✅ (`0009_ai_analyses`) | ads_account_id, audit_run_id (SET NULL), provider, model, status (succeeded/failed), error_code, input/output token, cost_usd_micros, payload_sha256, request_id, result JSON (temizlenmiş analiz + yerel F/K referans haritası) | İstek metni saklanmaz; aylık harcama bu tablodan hesaplanır |
+| ai_analyses | P4 ✅ (`0009_ai_analyses`, `0010_ai_chat_usage`) | kind (analysis/chat), cache_write/cache_read token, ads_account_id, audit_run_id (SET NULL), provider, model, status (succeeded/failed), error_code, input/output token, cost_usd_micros, payload_sha256, request_id, result JSON (temizlenmiş analiz + yerel F/K referans haritası) | İstek metni saklanmaz; aylık harcama bu tablodan hesaplanır |
 | approval_requests | P5 | recommendation FK, requested_change JSON, current_value JSON, risk, approved_by/at | |
 | optimization_actions | P5 | approval FK, idempotency_key UNIQUE, status, validate_only_result, api_response, partial_failure JSON | |
 | change_snapshots | P5 | action FK UNIQUE, before JSON, after JSON, resource_name | Geri alma kaynağı |

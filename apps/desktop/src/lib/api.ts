@@ -7,6 +7,7 @@ import {
   aiAnalysisSchema,
   aiPreviewSchema,
   aiStatusSchema,
+  chatOutSchema,
   adReportSchema,
   adsAccountSchema,
   apiErrorSchema,
@@ -36,6 +37,7 @@ import {
   systemInfoSchema,
   tagSchema,
   type AppSettings,
+  type ChatTurn,
   type CredentialKind,
   type FindingStatus,
 } from "./schemas";
@@ -144,6 +146,7 @@ export const api = {
   aiStatus: () => request("GET", "/ai/status", aiStatusSchema),
   aiPreview: (accountId: string) => request("GET", `/ai/preview/${encodeURIComponent(accountId)}`, aiPreviewSchema),
   aiAnalyze: (accountId: string) => request("POST", "/ai/analyses", aiAnalysisSchema, { account_id: accountId }),
+  aiChat: (accountId: string, messages: ChatTurn[]) => request("POST", "/ai/chat", chatOutSchema, { account_id: accountId, messages }),
   aiHistory: (accountId: string) => request("GET", `/ai/analyses${qs({ account_id: accountId })}`, aiAnalysisListSchema),
   latestAudit: (accountId: string) => request("GET", `/audit/latest${qs({ account_id: accountId })}`, auditRunSchema.nullable()),
   runAudit: (accountId: string) => request("POST", "/audit/run", auditRunSchema, { account_id: accountId }),

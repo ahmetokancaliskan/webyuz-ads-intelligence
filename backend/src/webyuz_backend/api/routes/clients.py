@@ -14,6 +14,7 @@ from webyuz_backend.schemas.clients import (
     SectorOut,
     TagOut,
 )
+from webyuz_backend.sectors import definition_for
 from webyuz_backend.services.clients import ClientService
 
 router = APIRouter(tags=["clients"])
@@ -63,7 +64,15 @@ def delete_client(client_id: str, session: SessionDep) -> Response:
 
 @router.get("/sectors", response_model=list[SectorOut])
 def list_sectors(session: SessionDep) -> list[SectorOut]:
-    return [SectorOut.model_validate(s) for s in ClientRepository(session).list_sectors()]
+    return [
+        SectorOut(
+            code=s.code,
+            name_tr=s.name_tr,
+            name_en=s.name_en,
+            profile=definition_for(session, s.code),
+        )
+        for s in ClientRepository(session).list_sectors()
+    ]
 
 
 @router.get("/tags", response_model=list[TagOut])

@@ -46,6 +46,15 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 - 1000 müşteri profili: ilk 100'ün listesi **33,5 ms**, Türkçe katlanmış arama **11,4 ms** (TestClient, aynı süreç, Linux konteyner).
 - Bu değerler düşük/orta seviye Windows donanımı için kanıt değildir; Windows ölçümü Phase 1 kabulünde ve Phase 7'de tekrarlanacaktır.
 
+## Phase 4 sonuçları — sektör profilleri ve sohbet (2026-12-11)
+| Kontrol | Sonuç |
+|---|---|
+| ruff, ruff format, mypy --strict (104 dosya), bandit, pip-audit | Temiz |
+| pytest | **170 geçti**, 2 atlandı; `test_sectors.py` (6): her sektörün profili, kelime eşleşmesi, özel tanım / bozuk tanımda yerleşiğe dönüş, ST-008 + ST-002 istisnası + dönüşüm getiren terim koruması + CMP-005 şiddeti, sektörsüz hesapta ST-008 yok, AI'a sektör ipuçları; `test_ai.py` sohbet: önbellek bloğu ve sıra, önbellekli maliyet, sınıra dahil olma, bozuk konuşmaların reddi, hatanın kaydı |
+| tsc, ESLint, Vitest | Temiz, **59 geçti** (sohbet akışı, sohbet maliyet üst sınırı, sektör özeti) |
+| Playwright e2e | **15/15 geçti** |
+| Gerçek Anthropic API çağrısı | **Yapılmadı** |
+
 ## Phase 4 sonuçları (2026-12-10, ilk adım)
 | Kontrol | Sonuç |
 |---|---|

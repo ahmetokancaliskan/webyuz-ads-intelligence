@@ -1,6 +1,6 @@
 # Denetim kuralları
 
-Durum: **Phase 3 — uygulanıyor.** Katalogda 95 kural tanımlıdır; motor (`backend/src/webyuz_backend/audit/`) ve **46 kural** çalışıyor.
+Durum: **Phase 3 — uygulanıyor.** Katalogda 95 kural tanımlıdır; motor (`backend/src/webyuz_backend/audit/`) ve **47 kural** çalışıyor (ST-008 Phase 4 sektör profilleriyle eklendi).
 Kalan kurallar, henüz senkronize edilmeyen veri (öğeler, şehir/ilçe, ağ segmenti, negatif listeler, GA4, web sitesi) gerektirdiği için uygulanmadı ve
 motor tarafından çalıştırılmaz; arayüzde bulgu ya da sıfır puan olarak görünmez.
 
@@ -8,7 +8,7 @@ motor tarafından çalıştırılmaz; arayüzde bulgu ya da sıfır puan olarak 
 | Kategori | Kurallar |
 |---|---|
 | KW | KW-001, KW-002, KW-004, KW-008, KW-009, KW-014 |
-| ST | ST-001, ST-002, ST-003, ST-006, ST-007, ST-009, ST-010 |
+| ST | ST-001, ST-002, ST-003, ST-006, ST-007, ST-008, ST-009, ST-010 |
 | CMP | CMP-001, CMP-002, CMP-004, CMP-005, CMP-007, CMP-008 |
 | AD | AD-001, AD-002, AD-003, AD-004, AD-005, AD-006, AD-015, AD-016 |
 | CNV | CNV-001, CNV-002, CNV-003, CNV-004, CNV-005 |
@@ -26,7 +26,8 @@ Uygulama notları:
 - Bulgu yalnızca **kanıt** (sayılar, eşleşen ifade, para birimi) saklar; açıklama metni arayüzde i18n ile üretilir.
 - Dönüşüm getiren arama terimleri negatif önerisinden korunur (ST-009); zaten hariç tutulan terimler atlanır.
 - Hedef CPA ve aylık bütçe müşteri profilinden gelir; profil para birimi hesap para biriminden farklıysa bu eşikler kullanılmaz (dönüştürme yok).
-- CMP-005, müşteri profilinde hedef şehir/bölge varsa yüksek, yoksa orta şiddettedir. DT-006 yalnızca profilde çalışma saatleri girilmişse çalışır.
+- CMP-005 (v2), müşteri profilinde hedef şehir/bölge varsa veya sektör profili yerel hizmet ise yüksek, yoksa orta şiddettedir.
+- Sektör profilleri (Phase 4, `backend/src/webyuz_backend/sectors.py`): ST-002/ST-003 (v2) sektörde meşru teklif olan ifadeleri (ör. temizlikte "ücretsiz keşif", diş kliniğinde "ücretsiz muayene") işaretlemez; ST-008 sektöre göre konu dışı terimleri bulur. Profil yalnızca hesap bir müşteriye bağlı ve müşterinin sektörü seçiliyse kullanılır. DT-006 yalnızca profilde çalışma saatleri girilmişse çalışır.
 - Gösterim payı ve konum/cihaz/saat kuralları, bu akışları okuyan (veri sürümü 2) bir senkronizasyon tüm pencereyi kapsayana kadar "veri yok" olarak atlanır (ADR-019).
 - Bulgu kararları (kabul / ret / erteleme) `rule_id|varlık türü|varlık kimliği` parmak iziyle saklanır ve sonraki denetimlerde korunur;
   reddedilen bulgular puana katılmaz, süresi dolan erteleme kendiliğinden kalkar.
@@ -97,7 +98,7 @@ Ağırlıklar sektör ve kampanya türüne göre ayarlanabilir. UI'da Google'ın
 | ST-005 | Rakip marka aramaları | kullanıcı tanımlı rakip listesi | info | strateji kararı | — |
 | ST-006 | Yüksek maliyetli dönüşümsüz terim | cost ≥ hedef CPA, conv=0, clicks ≥ 10 | high | negatif (tam eşleme) | ✓ |
 | ST-007 | Pozitif anahtar kelime fırsatı | conv ≥ 2, CPA ≤ hedef, kelime olarak yok | medium | anahtar kelime ekle | ✓ |
-| ST-008 | Alakasız terim kümesi | anlamsal küme, işletme hizmet listesiyle örtüşme yok | medium | negatif önerisi + güven | ✓ |
+| ST-008 | Sektöre göre alakasız terim ✅ | bağlı müşterinin sektör profilindeki konu dışı ifadeler (`sectors.py`), tıklama > 0, dönüşüm getiren terim korunur | medium | negatif önerisi | ✓ |
 | ST-009 | Negatif önerisinin değerli trafiği engelleme riski | önerilen negatif, son 90g dönüşüm getiren terimlerle eşleşiyor | critical | öneriyi engelle | — |
 | ST-010 | Paylaşılmayan terim oranı yüksek | search_term_view tıklama toplamı / kampanya tıklaması < %50 | info | bilgilendirme | — |
 

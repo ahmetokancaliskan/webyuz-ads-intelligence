@@ -17,9 +17,15 @@ from tests.google_harness import Harness
 from tests.test_audit import _extended_tree, run, synced
 from tests.test_sync import TODAY, sync_tree
 from webyuz_backend.ai import pricing
-from webyuz_backend.ai.analysis import AccountAnalysis, AIPriority, AISuggestion, sanitize
+from webyuz_backend.ai.analysis import (
+    AccountAnalysis,
+    AIPriority,
+    AISuggestion,
+    ChatAnswer,
+    sanitize,
+)
 from webyuz_backend.ai.payload import Masker
-from webyuz_backend.ai.provider import AIError, AIRequest, AIResponse, AnthropicProvider
+from webyuz_backend.ai.provider import AIError, AIRequest, AIResponse, AnthropicProvider, Usage
 from webyuz_backend.ai.rule_catalog import RULE_TITLES
 from webyuz_backend.audit.model import REGISTRY
 from webyuz_backend.integrations.google_ads.gateway import MetricValues, SearchTermDayRow
@@ -39,12 +45,21 @@ class FakeAI:
 
     name = "fake"
 
-    def analyze(self, request: AIRequest) -> AIResponse:
+    def generate(self, request: AIRequest) -> AIResponse:
         self.requests.append(request)
         if self.fail:
             raise self.fail
+        if request.schema is ChatAnswer:
+            return AIResponse(
+                output=ChatAnswer(
+                    answer="K1 en çok harcayan kampanya; F1'e bakın.", finding_refs=["F1", "F77"]
+                ),
+                model="claude-opus-5-5",
+                usage=Usage(input_tokens=200, cache_read_tokens=8_000, output_tokens=300),
+                request_id="req_chat",
+            )
         return AIResponse(
-            analysis=AccountAnalysis(
+            output=AccountAnalysis(
                 summary="Hesap dönüşüm takibinde sorunlu.",
                 priorities=[
                     AIPriority(
@@ -68,8 +83,7 @@ class FakeAI:
                 data_gaps=["Hedef CPA tanımlı değil."],
             ),
             model="claude-opus-5-5",
-            input_tokens=10_000,
-            output_tokens=2_000,
+            usage=Usage(input_tokens=10_000, output_tokens=2_000),
             request_id="req_test",
         )
 
@@ -286,15 +300,22 @@ def _msg(stop: str, parsed: AccountAnalysis | None) -> Any:
     )
 
 
-REQ = AIRequest("claude-opus-5-5", "sys", "user", 16_000, "medium")
+REQ = AIRequest(
+    "claude-opus-5-5",
+    "sys",
+    [{"role": "user", "content": "user"}],
+    AccountAnalysis,
+    16_000,
+    "medium",
+)
 OK = AccountAnalysis(summary="s", priorities=[], suggestions=[], data_gaps=[])
 
 
 def test_anthropic_adapter_sends_structured_request_without_tools() -> None:
     provider, messages = _stub(_msg("end_turn", OK))
-    res = provider.analyze(REQ)
-    assert res.analysis == OK
-    assert res.input_tokens == 100
+    res = provider.generate(REQ)
+    assert res.output == OK
+    assert res.usage.input_tokens == 100
     assert res.request_id == "req_1"
     kw = messages.kwargs
     assert kw["output_format"] is AccountAnalysis
@@ -312,9 +333,9 @@ def test_anthropic_adapter_sends_structured_request_without_tools() -> None:
 def test_anthropic_adapter_reports_refusal_and_truncation(stop: str, code: str) -> None:
     provider, _ = _stub(_msg(stop, None))
     with pytest.raises(AIError) as e:
-        provider.analyze(REQ)
+        provider.generate(REQ)
     assert e.value.code == code
-    assert getattr(e.value, "output_tokens", None) == 50  # billed tokens still counted
+    assert getattr(e.value, "usage", Usage()).output_tokens == 50  # billed tokens still counted
 
 
 def test_anthropic_adapter_maps_connection_errors() -> None:
@@ -324,5 +345,74 @@ def test_anthropic_adapter_maps_connection_errors() -> None:
     err = anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.anthropic.com"))
     provider, _ = _stub(err)
     with pytest.raises(AIError) as e:
-        provider.analyze(REQ)
+        provider.generate(REQ)
     assert e.value.code == "ai_unreachable"
+
+
+# ---- chat -------------------------------------------------------------------
+
+
+def test_chat_reuses_cached_context_and_counts_cost(h: Harness) -> None:
+    acc = audited(h)
+    fake = enable(h)
+    msgs = [
+        {"role": "user", "content": "En pahalı sorun ne?"},
+        {"role": "assistant", "content": "F1."},
+        {"role": "user", "content": "Neden?"},
+    ]
+    r = h.client.post("/api/v1/ai/chat", json={"account_id": acc, "messages": msgs})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["status"] == "succeeded"
+    assert out["finding_refs"] == ["F1"]
+    assert out["dropped_refs"] == 1
+    assert out["campaigns"]["K1"] == "Diş Implant Arama"
+    assert out["findings"]["F1"]["rule_id"]
+    # 200 * 4 + 8000 * 0.4 + 300 * 20 micro-USD
+    assert out["cost_usd_micros"] == 800 + 3200 + 6000
+    req = fake.requests[0]
+    assert req.schema is ChatAnswer
+    assert req.max_output_tokens == 4000
+    first = req.messages[0]["content"]
+    assert first[0]["cache_control"] == {"type": "ephemeral"}
+    assert "<account_data>" in first[0]["text"]
+    assert first[1]["text"] == "En pahalı sorun ne?"
+    assert [m["role"] for m in req.messages] == ["user", "assistant", "user"]
+    # Chat turns count toward the monthly cap but are not analyses.
+    st = h.client.get("/api/v1/ai/status").json()
+    assert st["month_spent_usd_micros"] == out["cost_usd_micros"]
+    assert h.client.get("/api/v1/ai/analyses", params={"account_id": acc}).json()["items"] == []
+
+
+@pytest.mark.parametrize(
+    "msgs",
+    [
+        [{"role": "assistant", "content": "x"}],
+        [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}],
+        [{"role": "user", "content": "a"}, {"role": "user", "content": "b"}],
+        [{"role": "user", "content": "x" * 4001}],
+    ],
+)
+def test_chat_rejects_malformed_conversations(h: Harness, msgs: list[dict[str, str]]) -> None:
+    acc = audited(h)
+    fake = enable(h)
+    r = h.client.post("/api/v1/ai/chat", json={"account_id": acc, "messages": msgs})
+    assert r.status_code == 422
+    assert fake.requests == []
+
+
+def test_chat_failure_is_reported_not_raised(h: Harness) -> None:
+    acc = audited(h)
+    fake = enable(h)
+    fake.fail = AIError("ai_unreachable", "AI sağlayıcısına bağlanılamadı.")
+    out = h.client.post(
+        "/api/v1/ai/chat", json={"account_id": acc, "messages": [{"role": "user", "content": "?"}]}
+    ).json()
+    assert out["status"] == "failed"
+    assert out["error_code"] == "ai_unreachable"
+    assert out["answer"] is None
+
+
+def test_cache_aware_cost() -> None:
+    assert pricing.cost_micros("claude-opus-5-5", 0, 0, cache_write_tokens=100) == 500
+    assert pricing.cost_micros("claude-opus-5-5", 0, 0, cache_read_tokens=3) == 2  # 1.2 rounded up

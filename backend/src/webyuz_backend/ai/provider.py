@@ -11,12 +11,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 import anthropic
-from pydantic import ValidationError
-
-from webyuz_backend.ai.analysis import AccountAnalysis
+from pydantic import BaseModel, ValidationError
 
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -32,28 +30,44 @@ class AIError(Exception):
         self.message = message
 
 
+Message = dict[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class Usage:
+    input_tokens: int = 0  # uncached input
+    cache_write_tokens: int = 0
+    cache_read_tokens: int = 0
+    output_tokens: int = 0  # includes thinking
+
+    @property
+    def total_input(self) -> int:
+        return self.input_tokens + self.cache_write_tokens + self.cache_read_tokens
+
+
 @dataclass(frozen=True, slots=True)
 class AIRequest:
     model: str
     system: str
-    user: str
+    # User/assistant turns; content may be a string or a list of content blocks.
+    messages: list[Message]
+    schema: type[BaseModel]
     max_output_tokens: int
     effort: Effort
 
 
 @dataclass(frozen=True, slots=True)
 class AIResponse:
-    analysis: AccountAnalysis
+    output: BaseModel  # an instance of request.schema
     model: str  # the model that actually served the call (may be a fallback)
-    input_tokens: int
-    output_tokens: int
+    usage: Usage
     request_id: str | None
 
 
 class AIProvider(Protocol):
     name: str
 
-    def analyze(self, request: AIRequest) -> AIResponse: ...
+    def generate(self, request: AIRequest) -> AIResponse: ...
 
 
 # Builds a provider for one call from the API key read out of the vault.
@@ -79,14 +93,14 @@ class AnthropicProvider:
             api_key=api_key, timeout=REQUEST_TIMEOUT_S, max_retries=2
         )
 
-    def analyze(self, request: AIRequest) -> AIResponse:
+    def generate(self, request: AIRequest) -> AIResponse:
         try:
             msg = self._client.beta.messages.parse(
                 model=request.model,
                 max_tokens=request.max_output_tokens,
                 system=request.system,
-                messages=[{"role": "user", "content": request.user}],
-                output_format=AccountAnalysis,
+                messages=request.messages,  # type: ignore[arg-type]
+                output_format=request.schema,
                 output_config={"effort": request.effort},
                 betas=[FALLBACK_BETA],
                 fallbacks="default",
@@ -106,30 +120,30 @@ class AnthropicProvider:
         except ValidationError as exc:
             raise AIError("ai_invalid_output", "AI yanıtı beklenen yapıda değil.") from exc
 
-        usage = msg.usage
-        in_tok = int(usage.input_tokens or 0) + int(
-            getattr(usage, "cache_creation_input_tokens", 0) or 0
+        u = msg.usage
+        usage = Usage(
+            input_tokens=int(u.input_tokens or 0),
+            cache_write_tokens=int(getattr(u, "cache_creation_input_tokens", 0) or 0),
+            cache_read_tokens=int(getattr(u, "cache_read_input_tokens", 0) or 0),
+            output_tokens=int(u.output_tokens or 0),
         )
-        in_tok += int(getattr(usage, "cache_read_input_tokens", 0) or 0)
-        out_tok = int(usage.output_tokens or 0)
         if msg.stop_reason == "refusal":
             raise AIUsageError(
-                "ai_refused", "Model bu isteği yanıtlamayı reddetti.", msg.model, in_tok, out_tok
+                "ai_refused", "Model bu isteği yanıtlamayı reddetti.", msg.model, usage
             )
         if msg.stop_reason == "max_tokens":
             raise AIUsageError(
-                "ai_truncated", "AI yanıtı uzunluk sınırında kesildi.", msg.model, in_tok, out_tok
+                "ai_truncated", "AI yanıtı uzunluk sınırında kesildi.", msg.model, usage
             )
         parsed = msg.parsed_output
-        if not isinstance(parsed, AccountAnalysis):
+        if not isinstance(parsed, request.schema):
             raise AIUsageError(
-                "ai_invalid_output", "AI yanıtı beklenen yapıda değil.", msg.model, in_tok, out_tok
+                "ai_invalid_output", "AI yanıtı beklenen yapıda değil.", msg.model, usage
             )
         return AIResponse(
-            analysis=parsed,
+            output=parsed,
             model=msg.model,
-            input_tokens=in_tok,
-            output_tokens=out_tok,
+            usage=usage,
             request_id=getattr(msg, "_request_id", None),
         )
 
@@ -137,10 +151,7 @@ class AnthropicProvider:
 class AIUsageError(AIError):
     """A failure after the provider billed tokens; usage is kept for cost accounting."""
 
-    def __init__(
-        self, code: str, message: str, model: str, input_tokens: int, output_tokens: int
-    ) -> None:
+    def __init__(self, code: str, message: str, model: str, usage: Usage) -> None:
         super().__init__(code, message)
         self.model = model
-        self.input_tokens = input_tokens
-        self.output_tokens = output_tokens
+        self.usage = usage

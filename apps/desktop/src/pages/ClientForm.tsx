@@ -8,7 +8,7 @@ import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { toast } from "@/components/ui/toast";
 import { useAdsAccounts, useSectors } from "@/hooks/queries";
 import { api, ApiError } from "@/lib/api";
-import { clientFormSchema, type Client, type ClientFormValues } from "@/lib/schemas";
+import { clientFormSchema, type Client, type ClientFormValues, type SectorProfile } from "@/lib/schemas";
 import { formatCustomerId, microsToInput, parseAmountToMicros, splitList } from "@/lib/utils";
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri"] as const;
@@ -181,6 +181,7 @@ function ClientFormBody({ client, onDone }: { client: Client | null; onDone: () 
               ))}
             </Select>
             <FieldError message={err("sector_code")} />
+            <SectorHint profile={sectors.data?.find((s) => s.code === values.sector_code)?.profile ?? null} />
           </div>
           {f("phone", t("clients.form.phone"), { inputMode: "tel", placeholder: "0532 000 00 00" })}
           {f("website", t("clients.form.website"), { inputMode: "url", placeholder: "ornek.com" })}
@@ -244,5 +245,18 @@ function ClientFormBody({ client, onDone }: { client: Client | null; onDone: () 
         </div>
       </form>
     </DialogContent>
+  );
+}
+
+/** What the chosen sector's profile changes in the audit; read-only. */
+export function SectorHint({ profile }: { profile: SectorProfile | null }) {
+  const { t } = useTranslation();
+  if (!profile) return null;
+  const flags = [t(`clients.sectorHint.kpi.${profile.primary_kpi}`), profile.local_service ? t("clients.sectorHint.local") : null, profile.phone_first ? t("clients.sectorHint.phone") : null].filter(Boolean);
+  return (
+    <div className="mt-1 text-2xs text-fg-muted" data-testid="sector-hint">
+      <div>{flags.join(" · ")}</div>
+      {profile.negative_ideas.length ? <div className="text-fg-faint">{t("clients.sectorHint.negatives", { list: profile.negative_ideas.join(", ") })}</div> : null}
+    </div>
   );
 }
