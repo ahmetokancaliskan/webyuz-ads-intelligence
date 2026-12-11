@@ -2,8 +2,9 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: SemVer.
 
-## [Unreleased] — Phase 8 (Click Fraud modülü)
+## [Unreleased] — Phase 8 (Click Fraud modülü, Otopilot)
 ### Eklendi
+- Otopilot modu (ADR-029): varsayılan kapalı; onay penceresiyle açılır. Yalnızca seçilen hesaplarda ve kurallarda (ST-001/002/003/006/008), güveni ≥ %75 bulgular için tam eşleme kampanya negatifi; hesap başına günlük sınır (varsayılan 5); ön doğrulama ve canlı kontrol; Google reddederse hesapta kendini durdurur; kullanıcının geri aldığını tekrarlamaz. Ayarlar → Genel'de Otopilot bölümü ("şu an uygulanabilecekler" önizlemesi, "Şimdi çalıştır"), İşlem Geçmişi'nde "Otopilot" etiketi, bildirimler. `GET /autopilot`, `POST /autopilot/run`, migration `0016_autopilot`.
 - Click Fraud sayfası (ADR-028): geçersiz tıklama, geçerli tıklama, geçersiz oranı ve önceki dönem; tıklama kalitesi sinyalleri (CQ-001 yüksek hesap oranı, CQ-002 artış, CQ-003 ortalamanın üzerindeki kampanya, CQ-004 ortak ağlar açık, CQ-005 günlük sıçrama); kampanya türüne göre IP hariç tutma destek düzeyi; günlük tablo.
 - Senkronizasyonda ayrı `metrics.invalid_clicks` sorgusu (hesap başına 12 → 13 işlem); Google reddederse akış "kullanılamıyor" olarak işaretlenir, senkron başarılı biter. `GET /reports/click-quality`. Migration `0015_invalid_clicks`, `SYNC_DATA_VERSION = 3`.
 ### Değişti

@@ -17,6 +17,9 @@ def test_defaults(client: TestClient) -> None:
         "auto_sync_interval_hours": 24,
         "ai_enabled": False,
         "ai_monthly_budget_usd": 10,
+        "autopilot_account_ids": [],
+        "autopilot_rules": [],
+        "autopilot_daily_limit": 5,
     }
 
 
@@ -27,10 +30,20 @@ def test_patch_persists(client: TestClient) -> None:
     assert client.get("/api/v1/settings").json()["language"] == "en"
 
 
-def test_autopilot_mode_not_available(client: TestClient) -> None:
+def test_autopilot_settings_are_empty_by_default_and_validated(client: TestClient) -> None:
+    s = client.get("/api/v1/settings").json()
+    assert (s["autopilot_account_ids"], s["autopilot_rules"], s["autopilot_daily_limit"]) == (
+        [],
+        [],
+        5,
+    )
+    # Only exact-negative rules can be delegated; keyword pauses (KW-001) cannot.
+    assert client.patch("/api/v1/settings", json={"autopilot_rules": ["KW-001"]}).status_code == 422
+    assert client.patch("/api/v1/settings", json={"autopilot_daily_limit": 21}).status_code == 422
+    r = client.patch("/api/v1/settings", json={"autopilot_rules": ["ST-001", "ST-001", "ST-006"]})
+    assert r.json()["autopilot_rules"] == ["ST-001", "ST-006"]
     r = client.patch("/api/v1/settings", json={"operating_mode": "autopilot"})
-    assert r.status_code == 422
-    assert client.get("/api/v1/settings").json()["operating_mode"] == "audit"
+    assert r.json()["operating_mode"] == "autopilot"
 
 
 def test_assistant_mode_can_be_enabled_and_is_audited(client: TestClient) -> None:

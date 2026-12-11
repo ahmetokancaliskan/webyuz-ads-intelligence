@@ -57,9 +57,15 @@ test("command palette navigates to click fraud, which needs a synced account", a
 test("settings: audit mode is enforced, credentials are write-only", async ({ page }) => {
   await page.goto("/#/settings");
   await expect(page.getByRole("radio", { name: /Denetim modu/ })).toBeChecked();
-  await expect(page.getByRole("radio", { name: /Otopilot/ })).toBeDisabled();
+  // The autopilot needs an explicit confirmation and does nothing without accounts and rules.
+  await expect(page.getByText("Kapalı (Otopilot modu seçili değil)")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Şimdi çalıştır" })).toBeDisabled();
+  await page.getByRole("radio", { name: /^Otopilot/ }).click();
+  await expect(page.getByRole("heading", { name: "Otopilot açılsın mı?" })).toBeVisible();
+  await page.getByRole("button", { name: "Vazgeç" }).click();
+  await expect(page.getByRole("radio", { name: /Denetim modu/ })).toBeChecked();
   // Assistant mode (real changes, each with approval) needs an explicit confirmation.
-  await page.getByRole("radio", { name: /Asistan modu/ }).click();
+  await page.getByRole("radio", { name: /^Asistan modu/ }).click();
   await expect(page.getByRole("heading", { name: "Asistan modu açılsın mı?" })).toBeVisible();
   await page.getByRole("button", { name: "Vazgeç" }).click();
   await expect(page.getByRole("radio", { name: /Denetim modu/ })).toBeChecked();

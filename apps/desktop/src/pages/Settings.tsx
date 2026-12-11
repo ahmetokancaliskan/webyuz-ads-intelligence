@@ -1,10 +1,11 @@
 import * as Tabs from "@radix-ui/react-tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, DatabaseBackup, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
+import { CheckCircle2, DatabaseBackup, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 
+import { AutopilotPanel } from "@/components/settings/AutopilotPanel";
 import { ExportBackupButton, ImportBackupButton } from "@/components/settings/BackupTransfer";
 import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/confirm";
@@ -37,7 +38,7 @@ export function SettingsPage() {
             </Tabs.Trigger>
           ))}
         </Tabs.List>
-        <Tabs.Content value="general"><GeneralTab /></Tabs.Content>
+        <Tabs.Content value="general"><GeneralTab /><AutopilotPanel /></Tabs.Content>
         <Tabs.Content value="google"><GoogleTab /><SyncLimits /></Tabs.Content>
         <Tabs.Content value="ai"><AITab /></Tabs.Content>
         <Tabs.Content value="data"><DataTab /></Tabs.Content>
@@ -67,11 +68,12 @@ function GeneralTab() {
   if (!s.data) return <Skeleton className="h-40 w-full" />;
   const set = (p: Partial<AppSettings>) => patch.mutate(p);
   const setMode = async (m: AppSettings["operating_mode"]) => {
-    if (m === "assistant") {
+    if (m === "assistant" || m === "autopilot") {
+      const key = m === "assistant" ? "assistant" : "autopilot";
       const ok = await confirmDialog({
-        title: t("settings.assistantConfirmTitle"),
-        body: t("settings.assistantConfirmBody"),
-        confirmLabel: t("settings.assistantConfirm"),
+        title: t(`settings.${key}ConfirmTitle`),
+        body: t(`settings.${key}ConfirmBody`),
+        confirmLabel: t(`settings.${key}Confirm`),
         cancelLabel: t("common.cancel"),
         danger: true,
       });
@@ -96,7 +98,6 @@ function GeneralTab() {
       <Row label={t("settings.mode")}>
         <div className="grid gap-2">
           {operatingModes.map((m) => {
-            const enabled = m !== "autopilot"; // autopilot: Phase 8
             const active = s.data.operating_mode === m;
             return (
               <label
@@ -104,14 +105,12 @@ function GeneralTab() {
                 className={cn(
                   "flex items-start gap-2.5 rounded-md border px-3 py-2",
                   active ? "border-accent bg-accent-soft/40" : "border-border",
-                  !enabled && "cursor-not-allowed opacity-55",
                 )}
               >
-                <input type="radio" name="mode" className="mt-0.5 accent-[var(--accent)]" checked={active} disabled={!enabled} onChange={() => void setMode(m)} />
+                <input type="radio" name="mode" className="mt-0.5 accent-[var(--accent)]" checked={active} onChange={() => void setMode(m)} />
                 <span>
                   <span className="flex items-center gap-2 text-xs font-medium">
                     {t(`settings.modes.${m}`)}
-                    {!enabled ? <Badge><Lock className="size-2.5" /> {t("common.planned")}</Badge> : null}
                   </span>
                   <span className="mt-0.5 block text-2xs text-fg-muted">{t(`settings.modes.${m}Desc`)}</span>
                 </span>

@@ -61,6 +61,9 @@ Uygulama kendi Google Cloud projenizle çalışır. Adımlar `GOOGLE_ADS_API_SET
 
 Sınırlar: dönüşüm getiren arama terimi negatiflenemez, 24 saatte en fazla 10 duraklatma, MCC hesaplarında değişiklik yok.
 
+### Otopilot (isteğe bağlı)
+**Ayarlar → Genel**'de çalışma modunu **Otopilot** yapın (onay penceresi çıkar), sonra Otopilot bölümünde izin verdiğiniz kuralları, hesapları ve günlük sınırı seçin. Hiçbiri seçilmezse otopilot hiçbir şey yapmaz. Otopilot yalnızca seçtiğiniz kurallara uyan arama terimlerini **tam eşleme negatif** olarak ekler; bütçe, teklif, hedefleme, dönüşüm hedefi ve anahtar kelime durumuna dokunmaz. Bölüm, "şu an uygulanabilecek" terimleri hiçbir şey yapmadan gösterir. Değişiklikler İşlem Geçmişi'nde "Otopilot" etiketiyle görünür ve geri alınabilir; geri aldığınızı tekrar yapmaz. Google bir değişikliği reddederse otopilot o hesapta durur ve bildirim gösterir.
+
 ## 7. Yedekleme ve taşıma
 - **Ayarlar → Veri ve yedekleme → Şimdi yedekle**. Uygulama ayrıca her sürüm yükseltmesinden ve geri yüklemeden önce kendiliğinden yedek alır.
 - **Geri yükle:** Listeden bir yedek seçin; geri yükleme uygulamanın bir sonraki açılışında yapılır (önce mevcut veri yedeklenir).

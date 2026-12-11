@@ -15,6 +15,7 @@ const change = (over: Partial<Change> = {}): Change => ({
   params: { text: "diş hekimi iş ilanı", match_type: "EXACT" },
   label: "diş hekimi iş ilanı · Diş Implant Arama",
   risk: "low",
+  origin: "user",
   status: "draft",
   finding_fingerprint: "ST-001|search_term|x",
   revert_of_id: null,
@@ -33,6 +34,11 @@ const change = (over: Partial<Change> = {}): Change => ({
 
 describe("change history", () => {
   afterEach(cleanup);
+
+  it("tags changes made by the autopilot", () => {
+    render(<ChangeRow c={change({ origin: "autopilot", status: "applied" })} assistantMode busy={false} onStep={() => undefined} now={NOW} />);
+    expect(screen.getByText("Otopilot")).toBeInTheDocument();
+  });
 
   it("only offers apply in Assistant mode with a fresh pre-check", () => {
     const validated = change({ status: "validated", validated_at: "2026-12-11T09:55:00Z", validation_expires_at: "2026-12-11T10:10:00Z" });

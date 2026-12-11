@@ -22,6 +22,8 @@ function target(n: Item): { to: string; label: string } | null {
   if (n.kind === "sync_failed") return { to: "/campaigns", label: "notifications.goAccount" };
   if (n.kind === "budget_high") return { to: "/settings?tab=google", label: "notifications.goSettings" };
   if (n.kind.startsWith("db_")) return { to: "/settings?tab=data", label: "notifications.goSettings" };
+  if (n.kind === "autopilot_applied") return { to: "/history", label: "notifications.goHistory" };
+  if (n.kind === "autopilot_stopped") return { to: "/settings?tab=general", label: "notifications.goSettings" };
   return null;
 }
 

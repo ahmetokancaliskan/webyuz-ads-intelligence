@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, StringConstraints, field_validator
 
 from webyuz_backend.schemas.common import ApiModel
 
@@ -11,10 +11,13 @@ from webyuz_backend.schemas.common import ApiModel
 class OperatingMode(StrEnum):
     AUDIT = "audit"  # read-only (default)
     ASSISTANT = "assistant"  # Phase 5
-    AUTOPILOT = "autopilot"  # Phase 8+
+    AUTOPILOT = "autopilot"  # Phase 8 (ADR-029)
 
 
-AVAILABLE_MODES = frozenset({OperatingMode.AUDIT, OperatingMode.ASSISTANT})
+AVAILABLE_MODES = frozenset({OperatingMode.AUDIT, OperatingMode.ASSISTANT, OperatingMode.AUTOPILOT})
+# Findings whose change is an exact-match campaign negative (low risk, reversible).
+AutopilotRule = Literal["ST-001", "ST-002", "ST-003", "ST-006", "ST-008"]
+AccountId = Annotated[str, StringConstraints(min_length=1, max_length=36)]
 
 
 class AppSettings(ApiModel):
@@ -33,6 +36,11 @@ class AppSettings(ApiModel):
     # started by the user, and blocked once this month's spend would pass the cap.
     ai_enabled: bool = False
     ai_monthly_budget_usd: int = Field(default=10, ge=1, le=1000)
+    # Autopilot (Phase 8, ADR-029): acts only in "autopilot" mode, only on the
+    # accounts and rules listed here, at most this many changes per account a day.
+    autopilot_account_ids: list[AccountId] = Field(default_factory=list, max_length=200)
+    autopilot_rules: list[AutopilotRule] = Field(default_factory=list, max_length=5)
+    autopilot_daily_limit: int = Field(default=5, ge=1, le=20)
 
 
 class AppSettingsPatch(ApiModel):
@@ -46,12 +54,18 @@ class AppSettingsPatch(ApiModel):
     auto_sync_interval_hours: int | None = Field(default=None, ge=6, le=168)
     ai_enabled: bool | None = None
     ai_monthly_budget_usd: int | None = Field(default=None, ge=1, le=1000)
+    autopilot_account_ids: list[AccountId] | None = Field(default=None, max_length=200)
+    autopilot_rules: list[AutopilotRule] | None = Field(default=None, max_length=5)
+    autopilot_daily_limit: int | None = Field(default=None, ge=1, le=20)
 
     @field_validator("operating_mode")
     @classmethod
     def _mode_available(cls, v: OperatingMode | None) -> OperatingMode | None:
         if v is not None and v not in AVAILABLE_MODES:
-            raise ValueError(
-                "Bu çalışma modu henüz kullanılamıyor. Otomatik pilot Phase 8 ile gelecek."
-            )
+            raise ValueError("Bu çalışma modu kullanılamıyor.")
         return v
+
+    @field_validator("autopilot_account_ids", "autopilot_rules")
+    @classmethod
+    def _unique(cls, v: list[str] | None) -> list[str] | None:
+        return None if v is None else list(dict.fromkeys(v))

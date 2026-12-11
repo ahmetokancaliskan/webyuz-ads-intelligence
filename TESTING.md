@@ -47,13 +47,14 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 - 1000 müşteri profili: ilk 100'ün listesi **33,5 ms**, Türkçe katlanmış arama **11,4 ms** (TestClient, aynı süreç, Linux konteyner).
 - Bu değerler düşük/orta seviye Windows donanımı için kanıt değildir; Windows ölçümü Phase 1 kabulünde ve Phase 7'de tekrarlanacaktır.
 
-## Phase 8 sonuçları — Click Fraud modülü (2026-12-11)
+## Phase 8 sonuçları — Click Fraud ve Otopilot (2026-12-11)
 | Kontrol | Sonuç |
 |---|---|
-| ruff, mypy --strict (137 dosya), bandit, pip-audit, pnpm audit | Temiz |
-| pytest | **267 geçti**, 2 atlandı (yalnız Windows); yeni `test_click_quality.py` (10 test) |
-| tsc, ESLint, Vitest | Temiz, **82 geçti** (23 dosya) |
-| Playwright e2e | **19/19 geçti** (komut paleti → Click Fraud, eşitlenmiş hesap olmadan rakam yok) |
+| ruff, mypy --strict (141 dosya), bandit, pip-audit, pnpm audit | Temiz |
+| pytest | **279 geçti**, 2 atlandı (yalnız Windows); yeni `test_click_quality.py` (10) ve `test_autopilot.py` (12) |
+| tsc, ESLint, Vitest | Temiz, **85 geçti** (24 dosya) |
+| Playwright e2e | **19/19 geçti** (komut paleti → Click Fraud, eşitlenmiş hesap olmadan rakam yok; Otopilot onay penceresi, kapalıyken "Şimdi çalıştır" pasif) |
+| Otopilot (`test_autopilot.py`) | Varsayılan kapalı ve önizleme hiçbir şey oluşturmaz; tam eşleme negatifin uygulanması, `origin`/`actor` kaydı ve bildirim; tekrar yok; kullanıcının geri aldığı tekrarlanmaz; reddedilen bulgu ve izin verilmeyen kural atlanır; günlük sınır ve 24 saat sonra devam; Google ön doğrulamayı veya uygulamayı reddedince hesapta durma ve yeniden açınca devam; API bütçesi dolunca durmama; 48 saatten eski veride işlem yapmama; kullanıcı taslağını ve ifade eşlemeyi uygulayamama; yeni senkron olmadan yeniden denetim yapmama |
 | Click Fraud (`test_click_quality.py`) | Sorguda kişisel veri yok (`click_view` okunmaz), senkronda saklama ve aynı gün satırlarının birleşmesi, oran tanımı, sinyaller ve sıralama, reddedilen sorguda senkronun sürmesi ve "kullanılamıyor" durumu, geçici hatada yeniden deneme, pencerenin yeniden yazılması, doğrulama hataları, düşük hacimde değerlendirme yapılmaması, önceki döneme göre artış, sıçrama için en az 7 günlük taban, IP hariç tutma düzeyleri |
 
 ## Phase 7 sonuçları — üretim sertleştirme (2026-12-11)

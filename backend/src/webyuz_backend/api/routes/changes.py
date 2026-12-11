@@ -49,7 +49,7 @@ def list_changes(
     mode = load_settings(session).operating_mode
     return ChangeList(
         items=_out(svc, svc.list_changes(account_id)),
-        assistant_mode=mode is OperatingMode.ASSISTANT,
+        assistant_mode=mode in (OperatingMode.ASSISTANT, OperatingMode.AUTOPILOT),
     )
 
 

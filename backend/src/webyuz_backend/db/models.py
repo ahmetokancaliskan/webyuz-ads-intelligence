@@ -638,6 +638,7 @@ class ChangeRequest(Base):
             "'remove_campaign_negative')",
             name="change_action_valid",
         ),
+        CheckConstraint("origin IN ('user','autopilot')", name="change_origin_valid"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -652,6 +653,9 @@ class ChangeRequest(Base):
     params: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     label: Mapped[str] = mapped_column(String(600))
     risk: Mapped[str] = mapped_column(String(10))
+    # Who drafted and approved it: the user, or the autopilot within the user's
+    # rules (Phase 8, ADR-029).
+    origin: Mapped[str] = mapped_column(String(10), default="user", server_default="user")
     status: Mapped[str] = mapped_column(String(12), default="draft")
     finding_fingerprint: Mapped[str | None] = mapped_column(String(600))
     revert_of_id: Mapped[str | None] = mapped_column(

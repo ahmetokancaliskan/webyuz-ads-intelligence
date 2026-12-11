@@ -31,6 +31,8 @@ BUDGET_WARN_RATIO = 0.9
 READ_STATE_RETENTION_DAYS = 30
 RECOVERY_ALERT_DAYS = 30
 RECOVERY_KINDS = {"corrupt_restored", "corrupt_reset", "migration_rolled_back"}
+AUTOPILOT_APPLIED_DAYS = 7
+AUTOPILOT_STOPPED_DAYS = 30
 
 
 @dataclass(slots=True)
@@ -126,7 +128,51 @@ def _derive(session: Session, now: datetime) -> list[Notification]:
             )
         )
 
-    budget = load_settings(session).ads_daily_operation_budget
+    # Autopilot (ADR-029): what it changed (7 days) and where it stopped itself.
+    settings = load_settings(session)
+    names = {
+        a.id: a.descriptive_name or a.customer_id for a in session.scalars(select(GoogleAdsAccount))
+    }
+    for e in session.scalars(
+        select(AuditLogEntry).where(
+            AuditLogEntry.action == "autopilot.applied",
+            AuditLogEntry.occurred_at >= now - timedelta(days=AUTOPILOT_APPLIED_DAYS),
+        )
+    ):
+        account = e.entity_id or ""
+        out.append(
+            Notification(
+                f"autopilot_applied:{e.id}",
+                "autopilot_applied",
+                "info",
+                {"account": names.get(account, "?"), "count": int(e.details.get("count") or 0)},
+                "ads_account",
+                account,
+                e.occurred_at,
+            )
+        )
+    for e in session.scalars(
+        select(AuditLogEntry).where(
+            AuditLogEntry.action == "autopilot.stopped",
+            AuditLogEntry.occurred_at >= now - timedelta(days=AUTOPILOT_STOPPED_DAYS),
+        )
+    ):
+        account = e.entity_id or ""
+        if account in settings.autopilot_account_ids:  # re-enabled by the user
+            continue
+        out.append(
+            Notification(
+                f"autopilot_stopped:{e.id}",
+                "autopilot_stopped",
+                "warning",
+                {"account": names.get(account, "?"), "code": str(e.details.get("code") or "?")},
+                "ads_account",
+                account,
+                e.occurred_at,
+            )
+        )
+
+    budget = settings.ads_daily_operation_budget
     used = operations_used_24h(session, now)
     if used >= budget * BUDGET_WARN_RATIO:
         out.append(

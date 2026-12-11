@@ -28,6 +28,9 @@ export const appSettingsSchema = z.object({
   auto_sync_interval_hours: z.number().int().default(24),
   ai_enabled: z.boolean().default(false),
   ai_monthly_budget_usd: z.number().int().default(10),
+  autopilot_account_ids: z.array(z.string()).default([]),
+  autopilot_rules: z.array(z.string()).default([]),
+  autopilot_daily_limit: z.number().int().default(5),
 });
 export type AppSettings = z.infer<typeof appSettingsSchema>;
 
@@ -691,6 +694,7 @@ export const changeSchema = z.object({
   params: z.record(z.string(), z.unknown()),
   label: z.string(),
   risk: z.enum(["low", "medium", "high"]),
+  origin: z.enum(["user", "autopilot"]).default("user"),
   status: z.enum(changeStatuses),
   finding_fingerprint: z.string().nullable(),
   revert_of_id: z.string().nullable(),
@@ -855,3 +859,31 @@ export const reportExportSchema = z.object({
 });
 export type ReportExport = z.infer<typeof reportExportSchema>;
 export type ReportFormat = ReportExport["format"];
+
+/** Rules whose finding becomes an exact-match negative: the only work the autopilot may do (ADR-029). */
+export const autopilotRules = ["ST-001", "ST-002", "ST-003", "ST-006", "ST-008"] as const;
+export const autopilotStatusSchema = z.object({
+  active: z.boolean(),
+  rules: z.array(z.string()),
+  daily_limit: z.number().int(),
+  min_confidence: z.number(),
+  accounts: z.array(
+    z.object({
+      account_id: z.string(),
+      customer_id: z.string(),
+      account_name: z.string().nullable(),
+      currency_code: z.string().nullable(),
+      enrolled: z.boolean(),
+      used_24h: z.number().int(),
+      last_synced_at: z.string().nullable(),
+      data_fresh: z.boolean(),
+      candidates: z.array(
+        z.object({ fingerprint: z.string(), rule_id: z.string(), entity_label: z.string(), confidence: z.number(), impact_high_micros: z.number().nullable() }),
+      ),
+    }),
+  ),
+});
+export type AutopilotStatus = z.infer<typeof autopilotStatusSchema>;
+export const autopilotRunSchema = z.object({
+  accounts: z.array(z.object({ account_id: z.string(), applied: z.number().int(), stopped: z.string().nullable(), skipped: z.string().nullable() })),
+});

@@ -13,7 +13,7 @@ Kritik hata varken sonraki faza geçilmez.
 | **5 — Kontrollü optimizasyon** ✅ (canlı doğrulama bekliyor) | Onay sistemi, mutasyon (4 geri alınabilir işlem), `validate_only`, işlem geçmişi, geri alma, risk kontrolleri, Asistan modu (ADR-022) | 3 | Kullanıcı onayı, test hesabında doğrulama |
 | **6 — Genişletilmiş entegrasyonlar** ✅ (GBP hariç; canlı doğrulama bekliyor) | Web denetimi (ADR-023), PageSpeed, GA4 + GTM (ADR-024), raporlama PDF/Excel/CSV, TR/EN (ADR-025); Business Profile bloke | 2 | GBP API erişim başvurusu; PSI anahtarı isteğe bağlı |
 | **7 — Üretim sertleştirme** ✅ | Kurtarma senaryoları ve servis yeniden başlatma, şifreli yedek, cargo audit, yük testi, kullanıcı kılavuzu (ADR-026); dağıtım imzasız + elle güncelleme (ADR-027) | 1–6 | Kod imzalama sertifikası (ücretli) |
-| 8 — Gelecek | ✅ Click Fraud modülü (Google geçersiz tıklama verisi, ADR-028) · ○ site takip SDK'sı + WebYüz Protect AI, Meta Ads, SaaS, lisanslama, multi-tenant, Otopilot | 7 | — |
+| 8 — Gelecek | ✅ Click Fraud modülü (Google geçersiz tıklama verisi, ADR-028) · ✅ Otopilot (ADR-029) · ○ site takip SDK'sı + WebYüz Protect AI, Meta Ads, SaaS, lisanslama, multi-tenant | 7 | — |
 
 ## Phase 2 görev kırılımı (sıralı)
 1. ✅ `integrations/google_auth`: loopback sunucu (tek kullanımlık, 127.0.0.1, rastgele port, 5 dk zaman aşımı), PKCE, `state`, token değişimi,

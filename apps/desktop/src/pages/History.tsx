@@ -160,6 +160,7 @@ export function ChangeRow({ c, assistantMode, busy, onStep, now = new Date() }: 
         <Badge tone={statusTone[c.status]}>{t(`changes.status.${c.status}`)}</Badge>
         <span className="font-medium">{t(`changes.action.${c.action}`)}</span>
         {c.revert_of_id ? <Badge>{t("changes.undoOf")}</Badge> : null}
+        {c.origin === "autopilot" ? <Badge tone="accent">{t("changes.byAutopilot")}</Badge> : null}
         <Badge tone={c.risk === "low" ? "neutral" : "warning"}>{t(`changes.risk.${c.risk}`)}</Badge>
       </div>
       <div>

@@ -87,6 +87,7 @@ erDiagram
 | site_pages | P6 ✅ | audit_id FK (CASCADE), position, source (site/ad), is_home, url, final_url, status_code, error_code, redirects JSON, elapsed_ms, bytes, facts JSON (başlık, viewport, GTM/GA4/AW kimlikleri, tel/form/WhatsApp, robots, canonical, güvensiz kaynak sayısı) | |
 | reports | P6 ✅ (`0014_reports`) | client_id FK (CASCADE), ads_account_id FK (SET NULL), date_from/date_to, language (tr/en; CHECK), format (csv/xlsx/pdf; CHECK), file_name, bytes, sha256, coverage_complete, created_at; indeks (client_id, created_at) | Dosya veri klasöründe `reports/<id>.<biçim>`; tabloda yol değil yalnızca ad tutulur. Müşteri başına en yeni 50 rapor (ADR-025) |
 | invalid_click_daily_metrics | P8 ✅ (`0015_invalid_clicks`) | PK (ads_account_id, campaign_id, date), clicks, invalid_clicks | Google'ın geçersiz saydığı tıklamalar (ADR-028); kişi/IP verisi yok. Aynı migration `sync_jobs.invalid_clicks_status` (ok/unavailable) ve `invalid_clicks_error` ekler |
+| change_requests.origin | P8 ✅ (`0016_autopilot`) | `user` (varsayılan) / `autopilot`; CHECK | Otopilotun yaptığı değişiklikler (ADR-029) |
 
 ## Bütünlük, yedek, geri yükleme
 - `GET /api/v1/maintenance/integrity` → `PRAGMA integrity_check` + `foreign_key_check`.

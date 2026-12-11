@@ -42,6 +42,7 @@ class ChangeOut(OutModel):
     params: dict[str, Any]
     label: str
     risk: Literal["low", "medium", "high"]
+    origin: Literal["user", "autopilot"]
     status: ChangeStatus
     finding_fingerprint: str | None
     revert_of_id: str | None
@@ -59,4 +60,5 @@ class ChangeOut(OutModel):
 
 class ChangeList(BaseModel):
     items: list[ChangeOut]
+    # True in Assistant and Autopilot mode: the user may apply changes.
     assistant_mode: bool

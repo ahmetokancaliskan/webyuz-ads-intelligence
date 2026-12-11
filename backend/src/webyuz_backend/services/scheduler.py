@@ -43,8 +43,11 @@ class AutoSyncScheduler:
         *,
         poll_seconds: float = POLL_SECONDS,
         first_tick_seconds: float = FIRST_TICK_SECONDS,
+        after_tick: Callable[[], object] | None = None,
     ) -> None:
         self._session_factory = session_factory
+        # Runs after every tick (the autopilot, ADR-029); its errors are contained too.
+        self._after_tick = after_tick
         self._worker = worker
         self._poll = poll_seconds
         self._first = first_tick_seconds
@@ -111,6 +114,11 @@ class AutoSyncScheduler:
                 self.tick()
             except Exception:  # a bad tick must not kill the scheduler
                 log.exception("scheduler.tick_failed")
+            if self._after_tick is not None:
+                try:
+                    self._after_tick()
+                except Exception:
+                    log.exception("scheduler.after_tick_failed")
 
     def start(self) -> None:
         if self._thread is None:

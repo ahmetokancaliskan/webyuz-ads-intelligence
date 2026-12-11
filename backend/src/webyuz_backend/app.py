@@ -30,6 +30,7 @@ from webyuz_backend.api.routes import (
     sync,
     system,
 )
+from webyuz_backend.api.routes import autopilot as autopilot_routes
 from webyuz_backend.api.routes import settings as settings_routes
 from webyuz_backend.config import Environment, Settings
 from webyuz_backend.db import maintenance as db_maintenance
@@ -41,6 +42,7 @@ from webyuz_backend.logging_setup import get_logger
 from webyuz_backend.repositories.audit import AuditLogRepository
 from webyuz_backend.security.auth import LocalAuthMiddleware, allowed_hosts_for
 from webyuz_backend.security.redaction import redact_text
+from webyuz_backend.services.autopilot import AutopilotRunner
 from webyuz_backend.services.changes import ChangeService
 from webyuz_backend.services.errors import ServiceError
 from webyuz_backend.services.scheduler import AutoSyncScheduler
@@ -175,7 +177,8 @@ def create_app(
     worker = SyncWorker(
         session_factory, secret_store, settings.keyring_service, runtime, inline=sync_inline
     )
-    scheduler = AutoSyncScheduler(session_factory, worker)
+    autopilot = AutopilotRunner(session_factory, secret_store, settings.keyring_service, runtime)
+    scheduler = AutoSyncScheduler(session_factory, worker, after_tick=autopilot.tick)
     if start_scheduler:
         scheduler.start()
     app.state.webyuz = AppState(
@@ -187,6 +190,7 @@ def create_app(
         google=runtime,
         sync=worker,
         scheduler=scheduler,
+        autopilot=autopilot,
         ai_provider_factory=ai_provider_factory or AnthropicProvider,
         site_audit=site_worker,
     )
@@ -206,6 +210,7 @@ def create_app(
         site_audit.router,
         report_exports.router,
         click_quality.router,
+        autopilot_routes.router,
     ):
         app.include_router(r, prefix=API_PREFIX)
 

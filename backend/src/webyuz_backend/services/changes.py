@@ -15,7 +15,9 @@ Life of a change request:
    opposite action, which goes through the same validate / apply steps.
 
 AI output can never create, validate or apply a change request: this module is
-only reachable from the user's own actions through the API.
+only reachable from the user's own actions through the API, and from the
+autopilot (``services/autopilot.py``, ADR-029), which may only draft and apply
+exact-match negatives within the rules, accounts and daily limit the user set.
 """
 
 from __future__ import annotations
@@ -79,6 +81,7 @@ REVERSE = {
 }
 
 _APPLY_LOCK = threading.Lock()
+Origin = Literal["user", "autopilot"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,6 +177,7 @@ class ChangeService:
         *,
         fingerprint: str | None = None,
         now: datetime | None = None,
+        origin: Origin = "user",
     ) -> ChangeRequest:
         now = now or datetime.now(UTC)
         account = self._account(account_id)
@@ -227,6 +231,7 @@ class ChangeService:
             params=params,
             label=f"{text} · {campaign.name}",
             risk="low" if match_type == "EXACT" else "medium",
+            origin=origin,
             finding_fingerprint=fingerprint,
             created_at=now,
         )
@@ -282,7 +287,12 @@ class ChangeService:
         return ch
 
     def from_finding(
-        self, account_id: str, fingerprint: str, now: datetime | None = None
+        self,
+        account_id: str,
+        fingerprint: str,
+        now: datetime | None = None,
+        *,
+        origin: Origin = "user",
     ) -> list[ChangeRequest]:
         """Drafts for a finding of the latest audit: exact-match negatives in the
         campaigns where the search term appeared, or a keyword pause."""
@@ -301,6 +311,8 @@ class ChangeService:
         if finding is None or run is None:
             raise NotFoundError("Bulgu son denetimde yok.", code="finding_not_found")
         if finding.rule_id in PAUSE_RULES and finding.entity_type == "keyword":
+            if origin != "user":  # the autopilot only adds exact negatives (ADR-029)
+                raise ServiceError("Otopilot anahtar kelime duraklatmaz.", code="not_low_risk")
             ad_group_id, _, criterion_id = finding.entity_id.partition("~")
             return [
                 self.create_keyword_pause(
@@ -322,7 +334,13 @@ class ChangeService:
                 raise ServiceError("Terimin kampanyası bulunamadı.", code="term_not_found")
             return [
                 self.create_negative(
-                    account.id, cid, finding.entity_label, "EXACT", fingerprint=fingerprint, now=now
+                    account.id,
+                    cid,
+                    finding.entity_label,
+                    "EXACT",
+                    fingerprint=fingerprint,
+                    now=now,
+                    origin=origin,
                 )
                 for cid in campaigns[:MAX_NEGATIVE_CAMPAIGNS]
             ]
@@ -476,20 +494,39 @@ class ChangeService:
         self._event(ch, "validated", a.mutator.operations_used)
         return ch
 
-    def apply(self, change_id: str, now: datetime | None = None) -> ChangeRequest:
+    def apply(
+        self, change_id: str, now: datetime | None = None, *, actor: Origin = "user"
+    ) -> ChangeRequest:
         if not _APPLY_LOCK.acquire(blocking=False):
             raise ConflictError("Başka bir değişiklik uygulanıyor.", code="apply_busy")
         try:
-            return self._apply(change_id, now or datetime.now(UTC))
+            return self._apply(change_id, now or datetime.now(UTC), actor)
         finally:
             _APPLY_LOCK.release()
 
-    def _apply(self, change_id: str, now: datetime) -> ChangeRequest:
-        if load_settings(self.session).operating_mode is not OperatingMode.ASSISTANT:
-            raise ServiceError(
-                "Değişiklik uygulamak için Ayarlar'da Asistan modunu açın.", code="audit_mode"
-            )
+    def _check_actor(self, ch: ChangeRequest, actor: Origin) -> None:
+        settings = load_settings(self.session)
+        mode = settings.operating_mode
+        if actor == "user":
+            if mode not in (OperatingMode.ASSISTANT, OperatingMode.AUTOPILOT):
+                raise ServiceError(
+                    "Değişiklik uygulamak için Ayarlar'da Asistan modunu açın.", code="audit_mode"
+                )
+            return
+        # The autopilot re-checks its whole mandate at the moment of applying.
+        if (
+            mode is not OperatingMode.AUTOPILOT
+            or ch.origin != "autopilot"
+            or ch.action != "add_campaign_negative"
+            or ch.risk != "low"
+            or ch.params.get("match_type") != "EXACT"
+            or ch.ads_account_id not in settings.autopilot_account_ids
+        ):
+            raise ServiceError("Otopilot bu değişikliği uygulayamaz.", code="autopilot_not_allowed")
+
+    def _apply(self, change_id: str, now: datetime, actor: Origin = "user") -> ChangeRequest:
         ch = self._get(change_id)
+        self._check_actor(ch, actor)
         if ch.status != "validated" or ch.validated_at is None:
             raise ConflictError("Önce ön doğrulama yapılmalı.", code="not_validated")
         if now - _aware(ch.validated_at) > VALIDATION_TTL:
@@ -507,7 +544,7 @@ class ChangeService:
         if claimed.rowcount != 1:  # type: ignore[attr-defined]
             raise ConflictError("Bu değişiklik zaten işleniyor.", code="change_not_open")
         self.session.refresh(ch)
-        self._event(ch, "approved")
+        self._event(ch, "approved", actor=actor)
         self.session.commit()
 
         try:
@@ -541,7 +578,7 @@ class ChangeService:
             "change.applied",
             entity_type="change_request",
             entity_id=ch.id,
-            details={"action": ch.action, "account": ch.ads_account_id},
+            details={"action": ch.action, "account": ch.ads_account_id, "actor": actor},
         )
         log.info("changes.applied", change_id=ch.id, action=ch.action)
         return ch

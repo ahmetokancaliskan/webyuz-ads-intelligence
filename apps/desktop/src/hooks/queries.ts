@@ -6,6 +6,7 @@ import type { AppSettings } from "@/lib/schemas";
 export const qk = {
   system: ["system"] as const,
   settings: ["settings"] as const,
+  autopilot: ["autopilot"] as const,
   credentials: ["credentials"] as const,
   clients: (q: ClientQuery) => ["clients", q] as const,
   sectors: ["sectors"] as const,

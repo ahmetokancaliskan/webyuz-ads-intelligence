@@ -354,6 +354,7 @@ def test_ai_code_cannot_reach_write_access() -> None:
     root = Path(__file__).resolve().parents[1] / "src" / "webyuz_backend"
     forbidden = {
         "webyuz_backend.services.changes",
+        "webyuz_backend.services.autopilot",
         "webyuz_backend.integrations.google_ads.mutations",
     }
     files = [*(root / "ai").glob("*.py"), root / "services" / "ai.py", root / "api/routes/ai.py"]

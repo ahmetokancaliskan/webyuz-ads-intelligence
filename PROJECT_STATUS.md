@@ -1,6 +1,6 @@
 # Proje durumu
 
-Son güncelleme: 2026-12-11 · Sürüm 0.1.0+ · Aktif faz: **Phase 8 — Click Fraud modülü tamam** · Phase 2 canlı doğrulama bekliyor
+Son güncelleme: 2026-12-11 · Sürüm 0.1.0+ · Aktif faz: **Phase 8 — Click Fraud ve Otopilot tamam** · Phase 2 canlı doğrulama bekliyor
 
 ## Tamamlanan
 ### Phase 0 — Keşif & Mimari
@@ -74,7 +74,8 @@ Son güncelleme: 2026-12-11 · Sürüm 0.1.0+ · Aktif faz: **Phase 8 — Click 
 
 ### Phase 8 — Gelecek genişlemeler (devam ediyor)
 - Click Fraud modülü (ADR-028): Google'ın geçersiz saydığı tıklamalar her senkronda ayrı sorguyla okunur (hesap başına 13 işlem), kampanya/gün olarak saklanır; tıklama kalitesi sinyalleri CQ-001..005, kampanya türüne göre IP hariç tutma destek düzeyi. Kişisel veri, IP veya `click_view` yok; IP hariç tutma yazılmaz.
-- Bekleyen Phase 8 başlıkları: site takip SDK'sı + WebYüz Protect AI, Meta Ads, SaaS/lisanslama/multi-tenant, Otopilot.
+- Otopilot (ADR-029): yalnızca tam eşleme negatif, kullanıcının seçtiği hesap/kural/günlük sınır içinde; varsayılan kapalı; hata olursa hesapta kendini durdurur.
+- Bekleyen Phase 8 başlıkları: site takip SDK'sı + WebYüz Protect AI, Meta Ads, SaaS/lisanslama/multi-tenant.
 
 ## Devam eden (Phase 2 kalan)
 - Adım 8: GAQL sorgularının gerçek test hesabıyla canlı doğrulaması (kullanıcının API bilgilerini girmesini bekliyor).
@@ -85,7 +86,7 @@ Son güncelleme: 2026-12-11 · Sürüm 0.1.0+ · Aktif faz: **Phase 8 — Click 
 - Phase 5 kod olarak tamam; mutate isteklerinin test hesabında canlı doğrulaması bekliyor.
 - Phase 6 kod olarak tamam (GBP hariç); GA4/GTM ve PSI gerçek hesapla doğrulanmadı.
 - Phase 7 tamam (imzasız kurulum, elle güncelleme).
-- Phase 8: Click Fraud modülü kod olarak tamam (`metrics.invalid_clicks` uyumluluğu canlı doğrulama bekliyor); sıradaki başlık kullanıcı seçimi bekliyor (SDK + Protect AI, Meta Ads, SaaS/lisanslama, Otopilot).
+- Phase 8: Click Fraud modülü kod olarak tamam (`metrics.invalid_clicks` uyumluluğu canlı doğrulama bekliyor); Otopilot kod olarak tamam (canlı doğrulama yok); sıradaki başlık kullanıcı seçimi bekliyor (SDK + Protect AI, Meta Ads, SaaS/lisanslama).
 
 ## Dış bağımlılıklar nedeniyle bloke / doğrulanmamış
 | Konu | Neden | Gereken |
