@@ -76,8 +76,16 @@ def _self_check() -> None:
 
     gw = GoogleAdsGateway(AdsCredentials("x" * 22, "id", "secret", "refresh"))
     client = gw._client(None)
-    for name in ("CustomerService", "GoogleAdsService"):
+    for name in (
+        "CustomerService",
+        "GoogleAdsService",
+        "AdGroupCriterionService",
+        "CampaignCriterionService",
+        "CampaignService",
+    ):
         client.get_service(name)
+    for type_name in ("MutateAdGroupCriteriaRequest", "MutateCampaignCriteriaRequest"):
+        client.get_type(type_name)
     # The AI SDK must load too (no request is made; the key is a dummy).
     from webyuz_backend.ai.provider import AnthropicProvider
 

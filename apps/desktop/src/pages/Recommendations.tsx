@@ -14,6 +14,7 @@ import { formatCustomerId, formatDateTime } from "@/lib/utils";
 import { useUi } from "@/stores/ui";
 
 import { FindingRow, type StateFilter } from "./AuditCenter";
+import { useProposeChange } from "./History";
 
 type Item = AuditInbox["items"][number];
 
@@ -38,6 +39,7 @@ export function RecommendationsPage() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["audit"] }),
     onError: () => toast(t("audit.stateFailed"), "danger"),
   });
+  const propose = useProposeChange();
 
   const data = inbox.data;
   const accounts = useMemo(() => {
@@ -109,8 +111,9 @@ export function RecommendationsPage() {
                     key={`${i.account_id}|${i.finding.fingerprint}`}
                     f={i.finding}
                     currency={i.currency_code}
-                    busy={decide.isPending}
+                    busy={decide.isPending || propose.isPending}
                     onDecide={(s) => decide.mutate({ accountId: i.account_id, fingerprint: i.finding.fingerprint, status: s })}
+                    onPropose={() => propose.mutate({ accountId: i.account_id, fingerprint: i.finding.fingerprint })}
                     header={
                       <div className="flex flex-wrap items-center gap-2 text-2xs text-fg-faint">
                         <Link to="/audit" className="font-medium text-accent hover:underline" onClick={() => setReportAccountId(i.account_id)}>

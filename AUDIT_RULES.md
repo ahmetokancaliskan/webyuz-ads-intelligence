@@ -63,7 +63,10 @@ Bir kategorinin `required_data`'sı yoksa o kategori puanlanmaz ve ağırlık da
 Ağırlıklar sektör ve kampanya türüne göre ayarlanabilir. UI'da Google'ın optimizasyon puanından ayrı olduğu açıkça belirtilir.
 
 ## Katalog
-✓ = Phase 5'te auto-fix adayı (her zaman kullanıcı onaylı). İlk sürümde önce Search kampanyaları için yüksek değerli ve doğrulanabilir kurallar
+Phase 5 (ADR-022) ile şu bulgulardan **değişiklik taslağı** oluşturulabilir (her zaman ön doğrulama + tek tek onay):
+ST-001/002/003/006/008 → terimin göründüğü kampanyalara (en fazla 5) tam eşleme negatif anahtar kelime; KW-001/KW-014 → anahtar kelimeyi duraklat.
+Diğer ✓ kurallar henüz taslak üretmez.
+✓ = auto-fix adayı (her zaman kullanıcı onaylı). İlk sürümde önce Search kampanyaları için yüksek değerli ve doğrulanabilir kurallar
 (KW-001/008/010/014, ST-001/002/004/006/007/009, CMP-001/003/004/005/007, AD-001/009/012, LOC-001/004/005, DT-006, CNV-001/002/003/004, BUD-001/003/006, TEC-001) uygulanır.
 
 

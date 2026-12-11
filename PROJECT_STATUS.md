@@ -50,13 +50,21 @@ Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 3 tamam (can
 - Sohbet asistanı: hesap bağlamı önbellekli, konuşma kaydedilmez, aylık sınıra dahil.
 - Kalan: AI çıktısının ve sektör listelerinin gerçek hesap verisiyle değerlendirilmesi (canlı erişim ve AI anahtarı gerekiyor).
 
+### Phase 5 — Kontrollü optimizasyon (ADR-022)
+- Dört geri alınabilir işlem: anahtar kelime duraklat/etkinleştir, kampanya negatif anahtar kelimesi ekle/kaldır. Bütçe, teklif, dönüşüm hedefi ve hedefleme kodda erişilemez.
+- Taslak → `validate_only` ön doğrulama (canlı durum okunur) → Asistan modunda tek tek onay → uygulamadan hemen önce durum yeniden kontrolü → uygulama; çift uygulama koruması, sonuç bilinmiyorsa otomatik tekrar yok, geri alma aynı akıştan.
+- Risk kontrolleri: dönüşüm getiren terim negatiflenemez (90 gün), 24 saatte en fazla 10 duraklatma, MCC'de değişiklik yok, ön doğrulama 15 dk geçerli, API işlemleri günlük bütçeye dahil.
+- İşlem Geçmişi sayfası, Denetim Merkezi ve Optimizasyon Önerileri'nde "Değişiklik taslağı oluştur", Ayarlar'da onaylı Asistan modu. Migration `0011_change_requests`.
+- Gerçek hesapta hiçbir değişiklik yapılmadı; canlı doğrulama test hesabı gerektiriyor.
+
 ## Devam eden (Phase 2 kalan)
 - Adım 8: GAQL sorgularının gerçek test hesabıyla canlı doğrulaması (kullanıcının API bilgilerini girmesini bekliyor).
 
 ## Bekleyen (sıradaki)
 - Phase 3 kalibrasyonu: eşiklerin gerçek hesap verisiyle gözden geçirilmesi (canlı erişim gerekiyor).
 - Phase 4 kod olarak tamam; AI sağlayıcı seçimi kullanıcı onayı bekliyor (önerilen ve uygulanan: Anthropic Claude).
-- Phase 5: onaylı değişiklik uygulama (validate_only, anlık durum kontrolü, geri alma).
+- Phase 5 kod olarak tamam; mutate isteklerinin test hesabında canlı doğrulaması bekliyor.
+- Phase 6: genişletilmiş entegrasyonlar (GA4, GTM, PageSpeed, Business Profile, web denetimi, raporlar).
 
 ## Dış bağımlılıklar nedeniyle bloke / doğrulanmamış
 | Konu | Neden | Gereken |
@@ -66,6 +74,7 @@ Son güncelleme: 2026-12-10 · Sürüm 0.1.0+ · Aktif faz: **Phase 3 tamam (can
 | Phase 2 canlı testleri ve Phase 3 yeni GAQL alanları (gösterim payı, saat/cihaz, konum görünümleri) | API bilgileri yok | Developer token (≥ Explorer), Desktop OAuth istemcisi, test hesabı |
 | OAuth yayın durumu kararı | Kullanıcı kararı | Testing (7 gün) vs In production doğrulanmamış (önerilen) |
 | Kod imzalama | Ücretli sertifika | Phase 7'de karar |
+| Phase 5 mutasyonlarının canlı doğrulaması | API bilgileri ve test hesabı yok | Test hesabı + Asistan modu + her değişiklik için onay |
 | Gerçek AI analizi | Kullanıcının Anthropic API anahtarı ve ücretli kullanım onayı | Ayarlar → Yapay zekâ'da anahtar + AI'ı açma |
 
 ## Riskler

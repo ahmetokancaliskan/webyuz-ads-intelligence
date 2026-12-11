@@ -14,7 +14,7 @@ class OperatingMode(StrEnum):
     AUTOPILOT = "autopilot"  # Phase 8+
 
 
-AVAILABLE_MODES = frozenset({OperatingMode.AUDIT})
+AVAILABLE_MODES = frozenset({OperatingMode.AUDIT, OperatingMode.ASSISTANT})
 
 
 class AppSettings(ApiModel):
@@ -52,6 +52,6 @@ class AppSettingsPatch(ApiModel):
     def _mode_available(cls, v: OperatingMode | None) -> OperatingMode | None:
         if v is not None and v not in AVAILABLE_MODES:
             raise ValueError(
-                "Bu çalışma modu henüz kullanılamıyor. Asistan modu Phase 5 ile gelecek."
+                "Bu çalışma modu henüz kullanılamıyor. Otomatik pilot Phase 8 ile gelecek."
             )
         return v

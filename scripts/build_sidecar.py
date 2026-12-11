@@ -40,6 +40,10 @@ COLLECT_SUBMODULES = [
     f"google.ads.googleads.{ADS_VERSION}.enums",
     f"google.ads.googleads.{ADS_VERSION}.services.services.customer_service",
     f"google.ads.googleads.{ADS_VERSION}.services.services.google_ads_service",
+    # Phase 5 write access (keyword status, campaign negative keywords).
+    f"google.ads.googleads.{ADS_VERSION}.services.services.ad_group_criterion_service",
+    f"google.ads.googleads.{ADS_VERSION}.services.services.campaign_criterion_service",
+    f"google.ads.googleads.{ADS_VERSION}.services.services.campaign_service",
     "google.ads.googleads.interceptors",
 ]
 COPY_METADATA = ["google-ads", "google-api-core", "grpcio", "anthropic"]

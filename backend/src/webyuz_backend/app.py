@@ -17,6 +17,7 @@ from webyuz_backend.api.deps import AppState
 from webyuz_backend.api.routes import (
     ai,
     audit,
+    changes,
     clients,
     credentials,
     google,
@@ -34,6 +35,7 @@ from webyuz_backend.integrations.google_auth.runtime import GoogleRuntime
 from webyuz_backend.logging_setup import get_logger
 from webyuz_backend.security.auth import LocalAuthMiddleware, allowed_hosts_for
 from webyuz_backend.security.redaction import redact_text
+from webyuz_backend.services.changes import ChangeService
 from webyuz_backend.services.errors import ServiceError
 from webyuz_backend.services.scheduler import AutoSyncScheduler
 from webyuz_backend.services.sync import SyncWorker
@@ -104,6 +106,10 @@ def create_app(
     interrupted = SyncWorker.mark_interrupted(session_factory)
     if interrupted:
         log.info("sync.interrupted_jobs_closed", count=interrupted)
+    with session_factory() as session:
+        unknown = ChangeService.mark_interrupted(session)
+    if unknown:
+        log.warning("changes.interrupted_outcome_unknown", count=unknown)
     worker = SyncWorker(
         session_factory, secret_store, settings.keyring_service, runtime, inline=sync_inline
     )
@@ -133,6 +139,7 @@ def create_app(
         notifications.router,
         audit.router,
         ai.router,
+        changes.router,
     ):
         app.include_router(r, prefix=API_PREFIX)
 

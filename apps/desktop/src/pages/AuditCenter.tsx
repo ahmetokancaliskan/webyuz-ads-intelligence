@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Check, Clock, Loader2, Play, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, Check, Clock, FilePlus2, Loader2, Play, RotateCcw, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -13,6 +13,7 @@ import { qk } from "@/hooks/queries";
 import { api, ApiError } from "@/lib/api";
 import type { AuditFinding, AuditRun, FindingStatus, Severity } from "@/lib/schemas";
 import { formatDateTime, formatMicros } from "@/lib/utils";
+import { isProposable, useProposeChange } from "@/pages/History";
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 const CATEGORIES = ["CNV", "KW", "ST", "CMP", "BUD", "AD", "LOC", "TEC"] as const;
@@ -90,6 +91,7 @@ export function AuditCenterPage() {
     onError: () => toast(t("audit.stateFailed"), "danger"),
   });
 
+  const propose = useProposeChange();
   const r = latest.data;
   const findings = useMemo(() => filterFindings(r?.findings ?? [], stateFilter, category), [r, stateFilter, category]);
 
@@ -158,7 +160,14 @@ export function AuditCenterPage() {
               ) : (
                 <div className="divide-y divide-border">
                   {SEVERITIES.flatMap((sev) => findings.filter((f) => f.severity === sev)).map((f) => (
-                    <FindingRow key={f.fingerprint} f={f} currency={r.currency_code} busy={decide.isPending} onDecide={(status) => decide.mutate({ fingerprint: f.fingerprint, status })} />
+                    <FindingRow
+                      key={f.fingerprint}
+                      f={f}
+                      currency={r.currency_code}
+                      busy={decide.isPending || propose.isPending}
+                      onDecide={(status) => decide.mutate({ fingerprint: f.fingerprint, status })}
+                      onPropose={() => propose.mutate({ accountId, fingerprint: f.fingerprint })}
+                    />
                   ))}
                 </div>
               )}
@@ -235,7 +244,22 @@ function RunSummary({ run, lastSyncedAt }: { run: AuditRun; lastSyncedAt: string
   );
 }
 
-export function FindingRow({ f, currency, busy, onDecide, header }: { f: AuditFinding; currency: string | null; busy: boolean; onDecide: (s: FindingStatus | null) => void; header?: React.ReactNode }) {
+export function FindingRow({
+  f,
+  currency,
+  busy,
+  onDecide,
+  onPropose,
+  header,
+}: {
+  f: AuditFinding;
+  currency: string | null;
+  busy: boolean;
+  onDecide: (s: FindingStatus | null) => void;
+  /** Creates change drafts (Phase 5) for findings that have a safe action. */
+  onPropose?: () => void;
+  header?: React.ReactNode;
+}) {
   const { t } = useTranslation();
   const fmt = useFormatters(currency);
   const { locale } = fmt;
@@ -267,6 +291,11 @@ export function FindingRow({ f, currency, busy, onDecide, header }: { f: AuditFi
         </div>
       ) : null}
       <div className="mt-1 flex flex-wrap items-center gap-2">
+        {onPropose && isProposable(f) ? (
+          <Button size="sm" variant="primary" disabled={busy} onClick={onPropose} title={t("audit.proposeNote")}>
+            <FilePlus2 /> {t("audit.propose")}
+          </Button>
+        ) : null}
         {f.state == null ? (
           <>
             <Button size="sm" disabled={busy} onClick={() => onDecide("accepted")}>

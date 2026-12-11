@@ -40,12 +40,10 @@ erDiagram
   google_ads_accounts ||--o{ audit_runs : ""
   audit_runs ||--o{ audit_findings : ""
   google_ads_accounts ||--o{ finding_states : ""
-  audit_findings ||--o{ recommendations : ""
-  recommendations ||--o{ approval_requests : ""
-  approval_requests ||--o{ optimization_actions : ""
-  optimization_actions ||--|| change_snapshots : "önceki değer"
-  optimization_actions ||--o{ change_history : ""
-  recommendations ||--o{ ai_analysis : ""
+  google_ads_accounts ||--o{ change_requests : ""
+  change_requests ||--o{ change_events : ""
+  change_requests |o--o| change_requests : "geri alma"
+  google_ads_accounts ||--o{ ai_analyses : ""
 ```
 
 ## Tablolar
@@ -78,12 +76,9 @@ erDiagram
 | audit_runs | P3 | ads_account_id FK CASCADE, idx (ads_account_id, started_at), date_from/date_to, rule_set_version, health_score (NULL = yetersiz veri), coverage, category_scores JSON, skipped_rules JSON, rules_run | Hesap başına son 20 çalıştırma tutulur. Kural kataloğu kodda (`audit/rules`), tablo yok |
 | audit_findings | P3 | run_id FK CASCADE, fingerprint, rule_id, rule_version, category, severity, confidence, entity_type/id/label, evidence JSON, impact_low/high_micros | Metin değil kanıt saklanır; tahmini etki aralık olarak, hesap para biriminde |
 | finding_states | P3 | PK (ads_account_id, fingerprint), status (accepted/rejected/snoozed), snooze_until | Kullanıcı kararı çalıştırmalar arasında korunur |
-| recommendations | P5 | finding ref, structured change, status (applied/reverted) | Uygulanabilir değişiklik önerileri onay akışıyla birlikte gelir |
 | ai_analyses | P4 ✅ (`0009_ai_analyses`, `0010_ai_chat_usage`) | kind (analysis/chat), cache_write/cache_read token, ads_account_id, audit_run_id (SET NULL), provider, model, status (succeeded/failed), error_code, input/output token, cost_usd_micros, payload_sha256, request_id, result JSON (temizlenmiş analiz + yerel F/K referans haritası) | İstek metni saklanmaz; aylık harcama bu tablodan hesaplanır |
-| approval_requests | P5 | recommendation FK, requested_change JSON, current_value JSON, risk, approved_by/at | |
-| optimization_actions | P5 | approval FK, idempotency_key UNIQUE, status, validate_only_result, api_response, partial_failure JSON | |
-| change_snapshots | P5 | action FK UNIQUE, before JSON, after JSON, resource_name | Geri alma kaynağı |
-| change_history | P5 | action FK, event, occurred_at | |
+| change_requests | P5 ✅ (`0011_change_requests`) | ads_account_id FK (CASCADE), idempotency_key UNIQUE, action (pause_keyword/enable_keyword/add_campaign_negative/remove_campaign_negative; CHECK), target JSON (kimlikler), params JSON (metin, eşleme, durum), label, risk, status (draft/validated/applying/applied/failed/rejected/reverted/interrupted; CHECK), finding_fingerprint, revert_of_id (öz FK, SET NULL), before/after JSON (Google'dan okunan durum), resource_name, error_code, created/validated/approved/applied/reverted_at; indeks (ads_account_id, created_at) | Öneri, onay, uygulama ve geri alma tek kayıtta (ADR-022); planlanan `recommendations/approval_requests/optimization_actions/change_snapshots/change_history` tablolarının yerini alır |
+| change_events | P5 ✅ | change_id FK (CASCADE), event (created/validated/validation_failed/approved/applied/failed/rejected/reverted/interrupted), occurred_at, operations (API işlemi), details JSON | Yalnızca eklenir; işlem sayısı günlük API bütçesine katılır |
 | reports | P6 | client FK, period, language, format, file_path | |
 
 ## Bütünlük, yedek, geri yükleme

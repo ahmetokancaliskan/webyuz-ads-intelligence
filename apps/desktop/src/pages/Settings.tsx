@@ -65,6 +65,19 @@ function GeneralTab() {
   const patch = usePatchSettings();
   if (!s.data) return <Skeleton className="h-40 w-full" />;
   const set = (p: Partial<AppSettings>) => patch.mutate(p);
+  const setMode = async (m: AppSettings["operating_mode"]) => {
+    if (m === "assistant") {
+      const ok = await confirmDialog({
+        title: t("settings.assistantConfirmTitle"),
+        body: t("settings.assistantConfirmBody"),
+        confirmLabel: t("settings.assistantConfirm"),
+        cancelLabel: t("common.cancel"),
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    set({ operating_mode: m });
+  };
   return (
     <Panel className="max-w-3xl">
       <Row label={t("settings.language")}>
@@ -82,7 +95,7 @@ function GeneralTab() {
       <Row label={t("settings.mode")}>
         <div className="grid gap-2">
           {operatingModes.map((m) => {
-            const enabled = m === "audit";
+            const enabled = m !== "autopilot"; // autopilot: Phase 8
             const active = s.data.operating_mode === m;
             return (
               <label
@@ -93,7 +106,7 @@ function GeneralTab() {
                   !enabled && "cursor-not-allowed opacity-55",
                 )}
               >
-                <input type="radio" name="mode" className="mt-0.5 accent-[var(--accent)]" checked={active} disabled={!enabled} onChange={() => set({ operating_mode: m })} />
+                <input type="radio" name="mode" className="mt-0.5 accent-[var(--accent)]" checked={active} disabled={!enabled} onChange={() => void setMode(m)} />
                 <span>
                   <span className="flex items-center gap-2 text-xs font-medium">
                     {t(`settings.modes.${m}`)}

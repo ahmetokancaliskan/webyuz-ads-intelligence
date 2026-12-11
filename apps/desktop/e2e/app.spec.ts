@@ -56,7 +56,12 @@ test("command palette navigates and planned modules state their phase", async ({
 test("settings: audit mode is enforced, credentials are write-only", async ({ page }) => {
   await page.goto("/#/settings");
   await expect(page.getByRole("radio", { name: /Denetim modu/ })).toBeChecked();
-  await expect(page.getByRole("radio", { name: /Asistan modu/ })).toBeDisabled();
+  await expect(page.getByRole("radio", { name: /Otopilot/ })).toBeDisabled();
+  // Assistant mode (real changes, each with approval) needs an explicit confirmation.
+  await page.getByRole("radio", { name: /Asistan modu/ }).click();
+  await expect(page.getByRole("heading", { name: "Asistan modu açılsın mı?" })).toBeVisible();
+  await page.getByRole("button", { name: "Vazgeç" }).click();
+  await expect(page.getByRole("radio", { name: /Denetim modu/ })).toBeChecked();
 
   await page.getByRole("tab", { name: "Google API" }).click();
   const field = page.getByLabel("OAuth istemci kimliği (Masaüstü uygulaması türü)");
@@ -143,4 +148,11 @@ test("notifications page is empty and honest without connections", async ({ page
   await page.goto("/#/notifications");
   await expect(page.getByText("Bildirim yok")).toBeVisible();
   await expect(page.locator("main")).not.toContainText("henüz kullanılamıyor");
+});
+
+test("change history is available and shows no invented changes", async ({ page }) => {
+  await page.goto("/#/history");
+  await expect(page.getByRole("heading", { name: "İşlem Geçmişi" })).toBeVisible();
+  await expect(page.getByText("İşlem Geçmişi henüz kullanılamıyor")).toHaveCount(0);
+  await expect(page.getByTestId("change")).toHaveCount(0);
 });

@@ -8,6 +8,8 @@ import {
   aiPreviewSchema,
   aiStatusSchema,
   chatOutSchema,
+  changeListSchema,
+  changeSchema,
   adReportSchema,
   adsAccountSchema,
   apiErrorSchema,
@@ -148,6 +150,13 @@ export const api = {
   aiAnalyze: (accountId: string) => request("POST", "/ai/analyses", aiAnalysisSchema, { account_id: accountId }),
   aiChat: (accountId: string, messages: ChatTurn[]) => request("POST", "/ai/chat", chatOutSchema, { account_id: accountId, messages }),
   aiHistory: (accountId: string) => request("GET", `/ai/analyses${qs({ account_id: accountId })}`, aiAnalysisListSchema),
+  changes: (accountId: string) => request("GET", `/changes${qs({ account_id: accountId })}`, changeListSchema),
+  proposeFromFinding: (accountId: string, fingerprint: string) =>
+    request("POST", "/changes/from-finding", changeSchema.array(), { account_id: accountId, fingerprint }),
+  proposeNegative: (accountId: string, campaignId: string, text: string, matchType: "EXACT" | "PHRASE") =>
+    request("POST", "/changes/negative", changeSchema, { account_id: accountId, campaign_id: campaignId, text, match_type: matchType }),
+  changeAction: (id: string, step: "validate" | "apply" | "reject" | "revert") =>
+    request("POST", `/changes/${encodeURIComponent(id)}/${step}`, changeSchema),
   latestAudit: (accountId: string) => request("GET", `/audit/latest${qs({ account_id: accountId })}`, auditRunSchema.nullable()),
   runAudit: (accountId: string) => request("POST", "/audit/run", auditRunSchema, { account_id: accountId }),
   setFindingState: (accountId: string, fingerprint: string, status: FindingStatus | null, snoozeDays?: number) =>

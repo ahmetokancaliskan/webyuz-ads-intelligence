@@ -97,6 +97,14 @@ Uygulama: `ai/provider.py` (arayüz + Anthropic), `ai/payload.py` (küçültme, 
 temizleme), `ai/pricing.py` (USD mikro birim maliyet, önbellek çarpanları), `services/ai.py` (analiz + sohbet; kapılar: açık mı → anahtar → denetim var mı → aylık
 sınır → tek analiz), `api/routes/ai.py`. Test ortamında sağlayıcı `create_app(ai_provider_factory=...)` ile sahtesiyle değiştirilir.
 
+## 7a. Onaylı değişiklik (Phase 5 — uygulandı, ADR-022)
+
+`integrations/google_ads/mutations.py` (`AdsMutator`): yazma erişimi okuma ağ geçidinden ayrı; yalnızca anahtar kelime durumu ve
+kampanya negatif anahtar kelimesi. `services/changes.py` (`ChangeService`): taslak → `validate_only` ön doğrulama (canlı ön koşul
+okuması, `before`) → Asistan modunda tek tek onay → koşullu durum talebi + canlı durum yeniden kontrolü → gerçek istek → olay kaydı,
+denetim günlüğü ve yerel kopyanın güncellenmesi. Geri alma ters işlemin yeni taslağıdır. `api/routes/changes.py` ince; AI katmanı
+bu modüllere erişemez (test). Testlerde yazıcı `GoogleRuntime(mutator_factory=...)` ile sahtesiyle değiştirilir.
+
 ## 8. UI sistemi
 
 - Tipografi: Segoe UI Variable (Windows yerel), sayılar `tabular-nums`, kod/ID'ler Cascadia Mono.

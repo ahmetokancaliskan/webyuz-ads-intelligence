@@ -595,8 +595,77 @@ class AIAnalysis(Base):
     result: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 
+class ChangeRequest(Base):
+    """One proposed change to a Google Ads account and its whole life (Phase 5, ADR-022).
+
+    draft -> validated (validate_only passed) -> applying -> applied / failed;
+    draft/validated -> rejected; applied -> reverted (by an applied undo request);
+    applying at startup -> interrupted (outcome unknown; verify in Google Ads).
+    """
+
+    __tablename__ = "change_requests"
+    __table_args__ = (
+        Index("ix_change_requests_account_created", "ads_account_id", "created_at"),
+        CheckConstraint(
+            "status IN ('draft','validated','applying','applied','failed','rejected',"
+            "'reverted','interrupted')",
+            name="change_status_valid",
+        ),
+        CheckConstraint(
+            "action IN ('pause_keyword','enable_keyword','add_campaign_negative',"
+            "'remove_campaign_negative')",
+            name="change_action_valid",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE")
+    )
+    idempotency_key: Mapped[str] = mapped_column(String(36), unique=True, default=new_id)
+    action: Mapped[str] = mapped_column(String(32))
+    # IDs the action works on (campaign_id / ad_group_id + criterion_id / resource_name).
+    target: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    # Values to set (text, match_type, status).
+    params: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    label: Mapped[str] = mapped_column(String(600))
+    risk: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(12), default="draft")
+    finding_fingerprint: Mapped[str | None] = mapped_column(String(600))
+    revert_of_id: Mapped[str | None] = mapped_column(
+        ForeignKey("change_requests.id", ondelete="SET NULL")
+    )
+    # Live state read from Google right before validation / apply.
+    before: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    after: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    resource_name: Mapped[str | None] = mapped_column(String(255))
+    error_code: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reverted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ChangeEvent(Base):
+    """Append-only history of a change request; also counts its API operations."""
+
+    __tablename__ = "change_events"
+    __table_args__ = (
+        Index("ix_change_events_change", "change_id"),
+        Index("ix_change_events_occurred", "occurred_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    change_id: Mapped[str] = mapped_column(ForeignKey("change_requests.id", ondelete="CASCADE"))
+    event: Mapped[str] = mapped_column(String(24))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    operations: Mapped[int] = mapped_column(default=0)
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+
+
 class AuditLogEntry(Base):
-    """Application-level audit trail (local actions). Ads mutations use change_history (Phase 5)."""
+    """Application-level audit trail (local actions). Ads changes: change_requests/events."""
 
     __tablename__ = "audit_log"
     __table_args__ = (Index("ix_audit_log_occurred_at", "occurred_at"),)

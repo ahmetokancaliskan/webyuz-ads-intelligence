@@ -14,6 +14,7 @@ import { CampaignsPage } from "@/pages/Campaigns";
 import { ClientsPage } from "@/pages/Clients";
 import { ConversionsPage } from "@/pages/Conversions";
 import { GoogleAccountsPage } from "@/pages/GoogleAccounts";
+import { HistoryPage } from "@/pages/History";
 import { KeywordsPage } from "@/pages/Keywords";
 import { NotificationsPage } from "@/pages/Notifications";
 import { OverviewPage } from "@/pages/Overview";
@@ -35,6 +36,7 @@ const AVAILABLE: Record<string, React.ComponentType> = {
   recommendations: RecommendationsPage,
   budget: BudgetPage,
   aiAssistant: AIAssistantPage,
+  history: HistoryPage,
   notifications: NotificationsPage,
   settings: SettingsPage,
 };

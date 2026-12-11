@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -35,6 +36,7 @@ from webyuz_backend.integrations.google_ads.client import (
     classify_google_ads_exception,
 )
 from webyuz_backend.integrations.google_ads.gateway import AdsCredentials, AdsError
+from webyuz_backend.integrations.google_ads.mutations import GoogleAdsMutator
 
 CREDS = AdsCredentials("dev-token-xxxxxxxx", "id", "secret", "refresh")
 
@@ -233,3 +235,91 @@ def test_conversion_actions_distinguish_unset_from_false(
     assert b.primary_for_goal is None
     assert b.default_value is None
     assert b.default_currency_code is None
+
+
+# ---- write access (Phase 5): real request types, RPC stubbed --------------------
+
+
+class _RecordingService:
+    def __init__(self, real: Any, sent: list[Any]) -> None:
+        self._real = real
+        self._sent = sent
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("mutate_"):
+
+            def send(*, request: Any) -> Any:
+                self._sent.append(request)
+                return SimpleNamespace(results=[SimpleNamespace(resource_name="rn/1")])
+
+            return send
+        return getattr(self._real, name)
+
+
+class _RecordingClient:
+    def __init__(self, real: Any, sent: list[Any]) -> None:
+        self._real = real
+        self._sent = sent
+
+    def get_service(self, name: str) -> Any:
+        return _RecordingService(self._real.get_service(name), self._sent)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._real, name)
+
+
+@pytest.fixture
+def mutator(monkeypatch: pytest.MonkeyPatch) -> tuple[GoogleAdsMutator, list[Any]]:
+    m = GoogleAdsMutator(CREDS)
+    sent: list[Any] = []
+    real = m._client
+    monkeypatch.setattr(m, "_client", lambda login: _RecordingClient(real(login), sent))
+    return m, sent
+
+
+def test_keyword_status_request_is_a_masked_update(
+    mutator: tuple[GoogleAdsMutator, list[Any]],
+) -> None:
+    m, sent = mutator
+    assert m.set_keyword_status("1234567890", None, "101", "5001", "PAUSED", validate_only=True)
+    req = sent[0]
+    assert req.customer_id == "1234567890"
+    assert req.validate_only is True
+    op = req.operations[0]
+    assert op.update.resource_name == "customers/1234567890/adGroupCriteria/101~5001"
+    assert op.update.status.name == "PAUSED"
+    assert sorted(op.update_mask.paths) == ["resource_name", "status"]
+    assert m.operations_used == 1
+
+
+def test_negative_keyword_request_creates_a_negative_criterion(
+    mutator: tuple[GoogleAdsMutator, list[Any]],
+) -> None:
+    m, sent = mutator
+    m.add_campaign_negative(
+        "1234567890", "1111111111", "11", "iş ilanı", "EXACT", validate_only=False
+    )
+    req = sent[0]
+    assert req.validate_only is False
+    c = req.operations[0].create
+    assert c.campaign == "customers/1234567890/campaigns/11"
+    assert c.negative is True
+    assert c.keyword.text == "iş ilanı"
+    assert c.keyword.match_type.name == "EXACT"
+
+
+def test_remove_only_accepts_this_customers_campaign_criteria(
+    mutator: tuple[GoogleAdsMutator, list[Any]],
+) -> None:
+    m, sent = mutator
+    rn = "customers/1234567890/campaignCriteria/11~901"
+    m.remove_campaign_criterion("1234567890", None, rn, validate_only=True)
+    assert sent[0].operations[0].remove == rn
+    for bad in (
+        "customers/9999999999/campaignCriteria/11~901",
+        "customers/1234567890/campaigns/11",
+    ):
+        with pytest.raises(AdsError, match="invalid_resource_name"):
+            m.remove_campaign_criterion("1234567890", None, bad, validate_only=True)
+    with pytest.raises(AdsError, match="invalid_id"):
+        m.campaign_status("1234567890", None, "11 OR 1=1")

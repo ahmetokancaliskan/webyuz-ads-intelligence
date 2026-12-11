@@ -30,6 +30,7 @@ from webyuz_backend.db.models import (
     AdGroup,
     Campaign,
     CampaignDailyMetric,
+    ChangeEvent,
     ConversionAction,
     GoogleAdsAccount,
     GoogleConnection,
@@ -89,7 +90,13 @@ def operations_used_24h(session: Session, now: datetime | None = None) -> int:
             (SyncJob.finished_at >= since) | (SyncJob.status == "running")
         )
     )
-    return int(used or 0)
+    # Phase 5: reads and mutates made for change requests share the same daily budget.
+    changes = session.scalar(
+        select(func.coalesce(func.sum(ChangeEvent.operations), 0)).where(
+            ChangeEvent.occurred_at >= since
+        )
+    )
+    return int(used or 0) + int(changes or 0)
 
 
 def ensure_budget(session: Session, needed: int) -> None:
@@ -131,6 +138,23 @@ def pick_access_path(account: GoogleAdsAccount) -> AccountAccess | None:
     paths = [p for p in account.access if p.connection.status == "active"]
     paths.sort(key=lambda p: (p.login_customer_id is not None, p.login_customer_id or ""))
     return paths[0] if paths else None
+
+
+def load_ads_credentials(
+    session: Session, store: SecretStore | None, service_name: str, conn: GoogleConnection
+) -> AdsCredentials | None:
+    """Developer token, OAuth client and the connection's refresh token from the vault."""
+    if store is None:
+        return None
+    creds = CredentialService(session, store, service_name)
+    dev = creds.read_for_internal_use(CredentialKind.GOOGLE_ADS_DEVELOPER_TOKEN)
+    cid = creds.read_for_internal_use(CredentialKind.GOOGLE_OAUTH_CLIENT_ID)
+    secret = creds.read_for_internal_use(CredentialKind.GOOGLE_OAUTH_CLIENT_SECRET)
+    ref = SecretRefRepository(session).get("google_refresh_token", f"connection:{conn.id}")
+    refresh = store.get(ref.vault_service, ref.vault_username) if ref else None
+    if not (dev and cid and secret and refresh):
+        return None
+    return AdsCredentials(dev, cid, secret, refresh)
 
 
 @dataclass(frozen=True, slots=True)
@@ -276,17 +300,7 @@ class SyncWorker:
         log.info("sync.job_failed", job_id=job.id, error=code)
 
     def _credentials(self, session: Session, conn: GoogleConnection) -> AdsCredentials | None:
-        if self._store is None:
-            return None
-        creds = CredentialService(session, self._store, self._service_name)
-        dev = creds.read_for_internal_use(CredentialKind.GOOGLE_ADS_DEVELOPER_TOKEN)
-        cid = creds.read_for_internal_use(CredentialKind.GOOGLE_OAUTH_CLIENT_ID)
-        secret = creds.read_for_internal_use(CredentialKind.GOOGLE_OAUTH_CLIENT_SECRET)
-        ref = SecretRefRepository(session).get("google_refresh_token", f"connection:{conn.id}")
-        refresh = self._store.get(ref.vault_service, ref.vault_username) if ref else None
-        if not (dev and cid and secret and refresh):
-            return None
-        return AdsCredentials(dev, cid, secret, refresh)
+        return load_ads_credentials(session, self._store, self._service_name, conn)
 
     def _run(self, session: Session, job_id: str) -> None:
         job = session.get(SyncJob, job_id)

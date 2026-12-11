@@ -42,6 +42,7 @@ from webyuz_backend.integrations.google_ads.gateway import (
     SearchTermDayRow,
     SegmentDayRow,
 )
+from webyuz_backend.integrations.google_ads.mutations import KeywordState, NegativeKeyword
 from webyuz_backend.integrations.google_auth.oauth import ADWORDS_SCOPE, OAuthEndpoints
 from webyuz_backend.integrations.google_auth.pkce import challenge_s256
 from webyuz_backend.integrations.google_auth.runtime import GoogleRuntime
@@ -231,6 +232,124 @@ class FakeGateway:
         return [r for r in rows if date_from <= r.date <= date_to]
 
 
+@dataclass
+class FakeAdsLive:
+    """The 'real' Google Ads state that the fake mutator reads and changes.
+
+    Keyword and campaign statuses start from the sync tree; changes are kept here.
+    """
+
+    tree: dict[str, Any]
+    keyword_status: dict[tuple[str, str, str], str] = field(default_factory=dict)
+    campaign_status: dict[tuple[str, str], str | None] = field(default_factory=dict)
+    negatives: dict[tuple[str, str], list[NegativeKeyword]] = field(default_factory=dict)
+    # (method, customer_id, args..., validate_only)
+    calls: list[tuple[Any, ...]] = field(default_factory=list)
+    # method name -> errors to raise, in order (only on real, non-validate calls when
+    # the key ends with ":apply")
+    fail: dict[str, list[Exception]] = field(default_factory=dict)
+    _next_id: int = 900
+
+    def _maybe_fail(self, key: str) -> None:
+        queue = self.fail.get(key, [])
+        if queue:
+            raise queue.pop(0)
+
+
+class FakeMutator:
+    def __init__(self, live: FakeAdsLive) -> None:
+        self.live = live
+        self._ops = 0
+
+    @property
+    def operations_used(self) -> int:
+        return self._ops
+
+    def keyword_state(
+        self, customer_id: str, login: str | None, ad_group_id: str, criterion_id: str
+    ) -> KeywordState | None:
+        self._ops += 1
+        self.live._maybe_fail("keyword_state")
+        for k in self.live.tree.get("keywords", {}).get(customer_id, []):
+            if k.ad_group_id == ad_group_id and k.criterion_id == criterion_id:
+                status = self.live.keyword_status.get(
+                    (customer_id, ad_group_id, criterion_id), k.status
+                )
+                return KeywordState(status, k.text, k.match_type)
+        return None
+
+    def campaign_status(self, customer_id: str, login: str | None, campaign_id: str) -> str | None:
+        self._ops += 1
+        key = (customer_id, campaign_id)
+        if key in self.live.campaign_status:
+            return self.live.campaign_status[key]
+        for c in self.live.tree.get("campaigns", {}).get(customer_id, []):
+            if c.campaign_id == campaign_id:
+                return str(c.status)
+        return None
+
+    def campaign_negatives(
+        self, customer_id: str, login: str | None, campaign_id: str
+    ) -> list[NegativeKeyword]:
+        self._ops += 1
+        return list(self.live.negatives.get((customer_id, campaign_id), []))
+
+    def set_keyword_status(
+        self,
+        customer_id: str,
+        login: str | None,
+        ad_group_id: str,
+        criterion_id: str,
+        status: str,
+        *,
+        validate_only: bool,
+    ) -> str:
+        self._ops += 1
+        self.live.calls.append(
+            ("set_keyword_status", customer_id, ad_group_id, criterion_id, status, validate_only)
+        )
+        self.live._maybe_fail("set_keyword_status" + ("" if validate_only else ":apply"))
+        if not validate_only:
+            self.live.keyword_status[(customer_id, ad_group_id, criterion_id)] = status
+        return f"customers/{customer_id}/adGroupCriteria/{ad_group_id}~{criterion_id}"
+
+    def add_campaign_negative(
+        self,
+        customer_id: str,
+        login: str | None,
+        campaign_id: str,
+        text: str,
+        match_type: str,
+        *,
+        validate_only: bool,
+    ) -> str:
+        self._ops += 1
+        self.live.calls.append(
+            ("add_campaign_negative", customer_id, campaign_id, text, match_type, validate_only)
+        )
+        self.live._maybe_fail("add_campaign_negative" + ("" if validate_only else ":apply"))
+        if validate_only:
+            return ""
+        self.live._next_id += 1
+        rn = f"customers/{customer_id}/campaignCriteria/{campaign_id}~{self.live._next_id}"
+        self.live.negatives.setdefault((customer_id, campaign_id), []).append(
+            NegativeKeyword(rn, text, match_type)
+        )
+        return rn
+
+    def remove_campaign_criterion(
+        self, customer_id: str, login: str | None, resource_name: str, *, validate_only: bool
+    ) -> str:
+        self._ops += 1
+        self.live.calls.append(
+            ("remove_campaign_criterion", customer_id, resource_name, validate_only)
+        )
+        if not validate_only:
+            for negs in self.live.negatives.values():
+                negs[:] = [n for n in negs if n.resource_name != resource_name]
+        return resource_name
+
+
 def cust(cid: str, name: str, *, manager: bool = False) -> CustomerInfo:
     return CustomerInfo(cid, name, "TRY", "Europe/Istanbul", manager, False, "ENABLED")
 
@@ -275,6 +394,7 @@ class Harness:
     fail: set[str] = field(default_factory=set)
     # Builds the AI provider from the vault key (tests set a fake; no network).
     ai_factory: Callable[[str], Any] | None = None
+    live: FakeAdsLive | None = None
 
 
 @pytest.fixture
@@ -294,11 +414,19 @@ def h(settings: Settings, store: InMemorySecretStore) -> Iterator[Harness]:
         gateways.append(gw)
         return gw
 
+    def mutator_factory(creds: AdsCredentials) -> FakeMutator:
+        assert creds.developer_token == DEV_TOKEN
+        hh = holder["h"]
+        if hh.live is None:
+            hh.live = FakeAdsLive(hh.tree)
+        return FakeMutator(hh.live)
+
     runtime = GoogleRuntime(
         endpoints=ENDPOINTS,
         http_factory=lambda: httpx.Client(transport=httpx.MockTransport(google.handler)),
         open_browser=open_browser,
         gateway_factory=gateway_factory,
+        mutator_factory=mutator_factory,
         authorization_timeout_s=5.0,
     )
     engine = bootstrap_database(settings)

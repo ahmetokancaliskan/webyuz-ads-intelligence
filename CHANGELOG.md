@@ -2,7 +2,16 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: SemVer.
 
-## [Unreleased] — Phase 4 (Yapay zekâ analizi)
+## [Unreleased] — Phase 5 (Kontrollü optimizasyon)
+### Eklendi
+- Onaylı değişiklik akışı (ADR-022): taslak → `validate_only` ön doğrulama → Asistan modunda tek tek onay → uygulama → kayıt; geri alma aynı akıştan.
+- Yalnızca dört geri alınabilir işlem: anahtar kelime duraklat/etkinleştir (`AdGroupCriterionService`), kampanya negatif anahtar kelimesi ekle/kaldır (`CampaignCriterionService`). Yazma kodu ayrı modülde (`mutations.py`).
+- Güvenlik kontrolleri: canlı ön koşul okuması ve uygulamadan hemen önce yeniden kontrol, koşullu durum güncellemesi + idempotency anahtarı, sonuç bilinmiyorsa otomatik tekrar yok (başlangıçta yarım kalanlar "sonuç bilinmiyor"), dönüşüm getiren terim koruması, 24 saatte en fazla 10 duraklatma, MCC'de değişiklik yok, ön doğrulama 15 dk geçerli, işlemler günlük API bütçesine dahil, denetim günlüğü kaydı.
+- `GET /changes`, `POST /changes/from-finding`, `POST /changes/negative`, `POST /changes/{id}/validate|apply|reject|revert`. Migration `0011_change_requests` (`change_requests`, `change_events`).
+- İşlem Geçmişi sayfası (durum, önceki/sonraki durum, olay kaydı, API işlem sayısı); Denetim Merkezi ve Optimizasyon Önerileri'nde "Değişiklik taslağı oluştur"; Ayarlar'da Asistan modu (onay penceresiyle). Otopilot Phase 8'de.
+- Sidecar paketine yazma servisleri eklendi; öz denetim bunları yükler.
+
+## [Phase 4] — Yapay zekâ analizi
 ### Eklendi
 - AI analizi (ADR-020): son denetimin bulgularını Anthropic Claude (`claude-opus-5-5`) ile yorumlar; özet, öncelikler (bulgu referanslı, etki/zahmet), öneriler (risk etiketli) ve eksik veriler. Yalnızca öneri; hesapta değişiklik yok.
 - Yapılandırılmış çıktı + Pydantic doğrulama, geçersiz referans temizliği, ret/kesilme/bağlantı hatalarının kodlu kaydı, sunucu tarafı ret yedeği.

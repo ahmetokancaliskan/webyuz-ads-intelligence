@@ -628,3 +628,38 @@ export const chatOutSchema = z.object({
   cost_usd_micros: z.number().int(),
 });
 export type ChatOut = z.infer<typeof chatOutSchema>;
+
+// ---- Phase 5: controlled changes (ADR-022) ----------------------------------
+export const changeActions = ["pause_keyword", "enable_keyword", "add_campaign_negative", "remove_campaign_negative"] as const;
+export const changeStatuses = ["draft", "validated", "applying", "applied", "failed", "rejected", "reverted", "interrupted"] as const;
+export const changeEventSchema = z.object({
+  event: z.string(),
+  occurred_at: z.string(),
+  operations: z.number().int(),
+  details: z.record(z.string(), z.unknown()),
+});
+export const changeSchema = z.object({
+  id: z.string(),
+  ads_account_id: z.string(),
+  action: z.enum(changeActions),
+  target: z.record(z.string(), z.unknown()),
+  params: z.record(z.string(), z.unknown()),
+  label: z.string(),
+  risk: z.enum(["low", "medium", "high"]),
+  status: z.enum(changeStatuses),
+  finding_fingerprint: z.string().nullable(),
+  revert_of_id: z.string().nullable(),
+  before: z.record(z.string(), z.unknown()).nullable(),
+  after: z.record(z.string(), z.unknown()).nullable(),
+  error_code: z.string().nullable(),
+  created_at: z.string(),
+  validated_at: z.string().nullable(),
+  approved_at: z.string().nullable(),
+  applied_at: z.string().nullable(),
+  reverted_at: z.string().nullable(),
+  validation_expires_at: z.string().nullable(),
+  events: z.array(changeEventSchema),
+});
+export const changeListSchema = z.object({ items: z.array(changeSchema), assistant_mode: z.boolean() });
+export type Change = z.infer<typeof changeSchema>;
+export type ChangeStatus = (typeof changeStatuses)[number];

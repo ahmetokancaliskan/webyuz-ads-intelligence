@@ -11,6 +11,7 @@
 | Windows kasası | pytest (yalnız Windows) | `test_windows_vault.py` | Gerçek Windows Credential Manager okuma/yazma/silme |
 | Performans tabanı | pytest | `test_performance.py` | 1000 müşteride liste ve arama süresi (regresyon tavanı) |
 | Frontend unit | Vitest + Testing Library | `apps/desktop/src/**/*.test.ts(x)` | Tutar ayrıştırma (TR biçimleri), API istemcisi (token, Zod reddi, hata eşleme, URL kodlama), modül kaydı (18 menü), form payload, planlanan sayfa sayı göstermez, Türkçe arama anahtarı, kampanya/anahtar kelime/arama terimi/reklam/dönüşüm sayfaları (kapsam uyarısı, filtreler, sunucu tarafı arama, para birimi) |
+| Onaylı değişiklik | pytest, sahte Google yazıcısı (`FakeAdsLive`) | `test_changes.py` | Yaşam döngüsü, ön koşullar, risk sınırları, geri alma, sonuç bilinmiyor |
 | Uçtan uca | Playwright (sistem Chrome) | `apps/desktop/e2e` | Gerçek backend + arayüz: genel bakışta uydurma metrik yok, müşteri oluşturma + aksan duyarsız arama, sunucu doğrulama hatası, komut paleti, Denetim modu kilidi, kimlik bilgisi alanları, yedek + bütünlük, rapor sayfaları hesap yokken sayı göstermez |
 | Masaüstü kabuğu | cargo test, clippy | `apps/desktop/src-tauri` | Token üretimi, ready satırı ayrıştırma, durum serileştirme |
 | Güvenlik | bandit, pip-audit, pnpm audit, ESLint kuralları | CI | Bilinen açıklar, tehlikeli kalıplar |
@@ -45,6 +46,17 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 ### Ölçülen performans (gerçek ölçüm, regresyon tabanı — pazarlama iddiası değildir)
 - 1000 müşteri profili: ilk 100'ün listesi **33,5 ms**, Türkçe katlanmış arama **11,4 ms** (TestClient, aynı süreç, Linux konteyner).
 - Bu değerler düşük/orta seviye Windows donanımı için kanıt değildir; Windows ölçümü Phase 1 kabulünde ve Phase 7'de tekrarlanacaktır.
+
+## Phase 5 sonuçları — onaylı değişiklik (2026-12-11)
+| Kontrol | Sonuç |
+|---|---|
+| ruff, ruff format, mypy --strict (109 dosya), bandit, pip-audit | Temiz |
+| pytest | **195 geçti**, 2 atlandı. `test_changes.py` (21, sahte Google yazıcısı): tam yaşam döngüsü (taslak Google'a gitmez, ön doğrulama yalnızca `validate_only`, Denetim modunda uygulama reddi, tek gerçek istek, ikinci uygulama 409, denetim günlüğü, geri alma ve asıl kaydın `reverted` olması), API işlem bütçesine sayım ve bütçe dolunca ret, dönüşüm getiren terim koruması (tam ve ifade eşleme), geçersiz kelime metni, açık taslak tekrarı, ön doğrulama hatasında taslağa dönüş, 15 dk süre aşımı, ön doğrulamadan sonra Google'da durum değişmesi, negatifin zaten var olması, uygulama sırasında ağ hatası → "sonuç bilinmiyor" ve tekrar yok, başlangıçta yarım kalanların kapatılması, 10 duraklatma sınırı, yerel kopyanın güncellenmesi, taslak üretmeyen kurallar, MCC reddi, AI modüllerinin yazma katmanını içe aktaramaması. `test_google_ads_client.py`: gerçek v26 türleriyle istek kurulumu (update_mask, negatif kriter, kaldırmada kaynak adı kontrolü, GAQL'de yalnızca rakam kimlik). Migration 0011 up/down/up |
+| tsc, ESLint, Vitest | Temiz, **64 geçti** (izin verilen adımlar, hata metinleri, taslak satırı, sonuç bilinmiyor uyarısı, taslak üretilebilir bulgular) |
+| Playwright e2e | **16/16 geçti** (Asistan modu onay penceresi, İşlem Geçmişi sayfası) |
+| cargo test, clippy | Temiz |
+| Sidecar öz denetimi | Yazma servisleri ve istek türleri yükleniyor |
+| Gerçek Google Ads değişikliği | **Yapılmadı** |
 
 ## Phase 4 sonuçları — sektör profilleri ve sohbet (2026-12-11)
 | Kontrol | Sonuç |
