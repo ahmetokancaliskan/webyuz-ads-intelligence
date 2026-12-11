@@ -44,3 +44,4 @@ def anon_client(settings: Settings, store: InMemorySecretStore) -> Iterator[Test
 
 # Imported last: the harness uses TOKEN from this module.
 from tests.google_harness import h  # noqa: E402, F401  (shared fixture)
+from tests.test_meta_ads import mclient, meta  # noqa: E402, F401  (shared Meta fixtures)

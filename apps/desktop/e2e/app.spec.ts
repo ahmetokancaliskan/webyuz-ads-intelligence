@@ -226,3 +226,13 @@ test("meta ads asks for a system user token and shows no invented numbers", asyn
   await expect(page.getByLabel("Sistem kullanıcısı erişim anahtarı")).toHaveAttribute("type", "password");
   await expect(page.getByRole("button", { name: "Doğrula" })).toBeDisabled();
 });
+
+test("live check needs a real account and spends nothing before a click", async ({ page }) => {
+  await page.goto("/#/settings?tab=diagnostics");
+  await expect(page.getByText("Henüz keşfedilmiş bir Google Ads hesabı yok", { exact: false })).toBeVisible();
+  const runs = page.getByRole("button", { name: "Doğrulamayı çalıştır" });
+  await expect(runs).toHaveCount(2);
+  await expect(runs.nth(0)).toBeDisabled();
+  await expect(runs.nth(1)).toBeDisabled();
+  await expect(page.getByText("kontrol başarılı")).toHaveCount(0);
+});

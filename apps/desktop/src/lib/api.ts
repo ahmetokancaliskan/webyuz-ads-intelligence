@@ -17,6 +17,7 @@ import {
   apiErrorSchema,
   campaignReportSchema,
   clickQualitySchema,
+  diagnosticSchema,
   metaAccountSchema,
   metaIdentitySchema,
   metaReportSchema,
@@ -187,6 +188,8 @@ export const api = {
     request("GET", `/reports/campaigns${qs({ account_id: accountId, date_from: from, date_to: to })}`, campaignReportSchema),
   clickQuality: (accountId: string, from: string, to: string) =>
     request("GET", `/reports/click-quality${qs({ account_id: accountId, date_from: from, date_to: to })}`, clickQualitySchema),
+  diagnoseGoogle: (accountId: string) => request("POST", "/diagnostics/google", diagnosticSchema, { account_id: accountId }),
+  diagnoseMeta: (accountId: string | null) => request("POST", "/diagnostics/meta", diagnosticSchema, { account_id: accountId }),
   metaStatus: () => request("GET", "/meta/status", metaStatusSchema),
   metaVerify: () => request("POST", "/meta/verify", metaIdentitySchema),
   metaAccounts: () => request("GET", "/meta/accounts", metaAccountSchema.array()),

@@ -47,6 +47,16 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 - 1000 müşteri profili: ilk 100'ün listesi **33,5 ms**, Türkçe katlanmış arama **11,4 ms** (TestClient, aynı süreç, Linux konteyner).
 - Bu değerler düşük/orta seviye Windows donanımı için kanıt değildir; Windows ölçümü Phase 1 kabulünde ve Phase 7'de tekrarlanacaktır.
 
+## Phase 8 sonuçları — Canlı doğrulama aracı (2026-12-11)
+| Kontrol | Sonuç |
+|---|---|
+| ruff, mypy --strict (153 dosya), bandit, pip-audit, pnpm audit | Temiz |
+| pytest | **314 geçti**, 2 atlandı (yalnız Windows); yeni `test_diagnostics.py` (7); `test_sync.py` saat dilimi düzeltmesi |
+| tsc, ESLint, Vitest | Temiz, **90 geçti** (26 dosya); yeni `DiagnosticsPanel.test.tsx` |
+| Playwright e2e | **21/21 geçti** (yeni: hesap yokken iki doğrulama düğmesi de pasif, sonuç gösterilmez) |
+| Kapsam | Kimlik maskeleme; 12 Google kontrolü, 13 işlem, bütçeye sayılma, hesapsız `diagnostic` işi; reddedilen sorguda kod + ayrıntı ve diğer adımların sürmesi; yetki hatasında kalan adımların atlanması; bilinmeyen hesap 404, bütçe dolunca 409; Meta'da tüm kontroller ve anahtar hatasında atlama; raporda ad/anahtar olmaması; arayüzde yönetici hesabın listelenmemesi, seçimsiz düğmenin pasifliği, sonuç tablosu ve panoya kopyalama |
+| Canlı Google/Meta API | Yapılmadı (gerçek bilgiler yok); araç bunun için yazıldı |
+
 ## Phase 8 sonuçları — Meta Ads derinleştirme (2026-12-11)
 | Kontrol | Sonuç |
 |---|---|

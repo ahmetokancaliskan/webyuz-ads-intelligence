@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 
 import { AutopilotPanel } from "@/components/settings/AutopilotPanel";
+import { DiagnosticsPanel } from "@/components/settings/DiagnosticsPanel";
 import { ExportBackupButton, ImportBackupButton } from "@/components/settings/BackupTransfer";
 import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/confirm";
@@ -17,7 +18,7 @@ import { api, ApiError } from "@/lib/api";
 import { operatingModes, type AppSettings, type CredentialKind } from "@/lib/schemas";
 import { cn, formatBytes, formatDateTime } from "@/lib/utils";
 
-const TABS = ["general", "google", "meta", "ai", "data", "log", "about"] as const;
+const TABS = ["general", "google", "meta", "ai", "diagnostics", "data", "log", "about"] as const;
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -42,6 +43,7 @@ export function SettingsPage() {
         <Tabs.Content value="google"><GoogleTab /><SyncLimits /></Tabs.Content>
         <Tabs.Content value="meta"><MetaTab /></Tabs.Content>
         <Tabs.Content value="ai"><AITab /></Tabs.Content>
+        <Tabs.Content value="diagnostics"><DiagnosticsPanel /></Tabs.Content>
         <Tabs.Content value="data"><DataTab /></Tabs.Content>
         <Tabs.Content value="log"><LogTab /></Tabs.Content>
         <Tabs.Content value="about"><AboutTab /></Tabs.Content>

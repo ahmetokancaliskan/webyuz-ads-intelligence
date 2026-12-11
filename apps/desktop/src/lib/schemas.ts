@@ -251,7 +251,7 @@ export type AdsAccount = z.infer<typeof adsAccountSchema>;
 /* ---------------- Sync & reports (Phase 2) ---------------- */
 export const syncJobSchema = z.object({
   id: z.string(),
-  kind: z.enum(["account_sync", "discovery"]),
+  kind: z.enum(["account_sync", "discovery", "diagnostic"]),
   ads_account_id: z.string().nullable(),
   status: z.enum(["queued", "running", "succeeded", "failed"]),
   date_from: z.string().nullable(),
@@ -961,3 +961,28 @@ export const metaReportSchema = z.object({
     .default([]),
 });
 export type MetaReport = z.infer<typeof metaReportSchema>;
+
+// ── Live API diagnostics (ADR-032) ───────────────────────────────────────────
+export const diagnosticCheckSchema = z.object({
+  name: z.string(),
+  status: z.enum(["ok", "error", "skipped"]),
+  rows: z.number().int().nullable(),
+  code: z.string().nullable(),
+  detail: z.string().nullable(),
+  ms: z.number().int(),
+});
+export type DiagnosticCheck = z.infer<typeof diagnosticCheckSchema>;
+
+export const diagnosticSchema = z.object({
+  source: z.enum(["google_ads", "meta_ads"]),
+  api_version: z.string(),
+  account_ref: z.string(),
+  day: z.string(),
+  started_at: z.string(),
+  operations_used: z.number().int(),
+  ok: z.number().int(),
+  failed: z.number().int(),
+  checks: z.array(diagnosticCheckSchema),
+  text: z.string(),
+});
+export type Diagnostic = z.infer<typeof diagnosticSchema>;

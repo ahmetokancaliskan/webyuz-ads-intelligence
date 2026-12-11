@@ -61,7 +61,7 @@ erDiagram
 | secret_refs | P1 | kind+scope UNIQUE, vault_service, vault_username | Değer yok, yalnızca işaretçi |
 | google_connections | P1 | google_subject UNIQUE, email, status CHECK, refresh_token_ref_id FK | Mükerrer Google hesabı `sub` ile engellenir |
 | google_ads_accounts | P1 | customer_id UNIQUE, resource_name, currency_code, time_zone, is_manager, is_test_account | Bir hesap tüm bağlantılarda tekildir |
-| sync_jobs | P2 | status/kind CHECK, ads_account_id FK CASCADE, connection_id FK SET NULL | Hesap senkronizasyonu ve keşif işleri; `operations_used` 24 saatlik işlem bütçesini besler; açık işler yeniden başlatmada `interrupted`. P3: `data_version` (okunan akış kümesi, ADR-019) |
+| sync_jobs | P2 | status/kind CHECK, ads_account_id FK CASCADE, connection_id FK SET NULL | Hesap senkronizasyonu, keşif ve canlı doğrulama (`diagnostic`, P8 `0018_diagnostic_jobs`, hesapsız) işleri; `operations_used` 24 saatlik işlem bütçesini besler; açık işler yeniden başlatmada `interrupted`. P3: `data_version` (okunan akış kümesi, ADR-019) |
 | campaigns | P2 | (ads_account_id, campaign_id) UNIQUE | Son bilinen kampanya özellikleri; bütçe micros. P3: target_google_search / target_search_network / target_content_network, positive_geo_target_type |
 | campaign_daily_metrics | P2 | PK (ads_account_id, campaign_id, date) | Günlük metrikler, hesap saat dilimi; para micros (hesap para birimi). Pencere her senkronizasyonda atomik olarak değiştirilir. P3: search_impression_share, search_budget_lost_is, search_rank_lost_is (Google'ın verdiği haliyle, NULL = yok) |
 | segment_daily_metrics | P3 | PK (ads_account_id, date, hour, device) | Saat (hesap saat dilimi) × cihaz, hesap düzeyinde; kampanya satırları toplanır |

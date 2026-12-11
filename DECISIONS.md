@@ -209,5 +209,16 @@ Müşteri profili bir reklam hesabına bağlanabilir (bir hesap tek müşteriye)
 - **Rapor bölümü:** müşteriye bağlı her Meta hesabı için PDF/Excel/CSV raporuna bir tablo (toplam satırı hesap düzeyi satırlarından + en fazla 25 kampanya) ve sinyal varsa ayrı sinyal tablosu eklenir. Tablonun para birimi Meta hesabınınkidir (`Table.currency`); Google rakamlarıyla toplanmaz. Bağlı Meta hesabı yoksa bölüm eklenmez. Sinyal başlıkları kural başlıklarıyla aynı kaynaktan (`rule_titles.json`, arayüz metinlerinden üretilir).
 **Sonuç:** Meta verisi kullanıcı açtıysa kendiliğinden güncel kalır, Meta sayfasında ve müşteri raporunda yorumlanır. Risk: sinyal eşikleri gerçek hesaplarla ayarlanmadı; otomatik senkron Meta istek sınırlarına takılırsa sonraki tura kalır.
 
+## ADR-032 — Canlı API doğrulama aracı (Kabul, 2026-12-11)
+**Bağlam:** Google Ads (Phase 2–3 GAQL alanları, `metrics.invalid_clicks`) ve Meta okumaları yalnızca sahte ağ geçitleriyle test edildi; gerçek hesapta hangi sorgunun reddedileceği bilinmiyor. Kullanıcı ilk kez kendi bilgilerini girdiğinde sorunun hangi istekte olduğunu tek ekranda görmesi ve destek için güvenli bir özet paylaşabilmesi gerekiyor. Kalan Phase 8 modülleri (site SDK'sı, SaaS) kullanıcının sunucu kararını bekliyor.
+**Karar:**
+- **Ayarlar → Canlı doğrulama:** kullanıcı bir Google Ads hesabı (yönetici hesaplar listelenmez) veya Meta hesabı seçip başlatır. Otomatik ya da zamanlanmış çalışmaz.
+- **Google:** senkronun yaptığı 12 okuma (`GoogleAdsService.Search`, kampanya → geçersiz tıklama) dün için birer kez, yeniden denemesiz çalışır; 13 işlem kullanır ve 24 saatlik işlem bütçesine sayılır (`sync_jobs.kind = 'diagnostic'`, `ads_account_id` boş; migration `0018_diagnostic_jobs`). Okunan satırlar **veritabanına yazılmaz**, yalnızca satır sayısı, hata kodu, süre gösterilir. Yeniden yetki veya yetki hatasında kalan adımlar atlanır.
+- **Meta:** `/me`, `/me/adaccounts`; hesap seçildiyse kampanyalar ve dünün hesap/kampanya düzeyi insights. Anahtar hatasında kalan adımlar atlanır.
+- **Hata ayrıntısı:** Google hata mesajı `AdsError.detail` olarak taşınır; maskelenir (`redact_text`) ve 300 karakterle sınırlanır. Meta'da yalnızca kod.
+- **Kopyalanabilir rapor:** uygulama sürümü, API sürümü, gün, her kontrolün sonucu. Müşteri/hesap kimliği son 4 hane dışında gizlenir; hesap adı, e-posta, anahtar içermez. Pano erişilemezse metin salt okunur alanda gösterilir.
+- Denetim günlüğüne `diagnostics.google` / `diagnostics.meta` (sonuç sayıları) yazılır.
+**Sonuç:** Canlı doğrulama, kullanıcının bilgileri girildiğinde dakikalar içinde yapılabilir; reddedilen bir alan doğrudan görünür. Risk: Google hata mesajı ender durumlarda hesap verisinden parça içerebilir; maskeleme ve uzunluk sınırı bunu azaltır, rapor yalnızca kullanıcı kopyaladığında paylaşılır.
+
 ## ADR-011 — Arayüz yazı tipi: işletim sistemi yazı tipi (Kabul)
 **Karar:** Harici font indirme yok (CSP `font-src 'self'`); Windows'ta Segoe UI Variable. Ağ bağımlılığı ve gizlilik riski yok.

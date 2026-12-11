@@ -73,6 +73,9 @@ Uygulama Meta reklam hesaplarınızı yalnızca okur, hiçbir şeyi değiştirme
 
 Sonra **Meta Ads** sayfasında **Hesapları bul**'a basın, hesabın satırındaki düğmeyle son 7/30/90 günün verisini alın. Harcama her hesabın kendi para biriminde gösterilir. **Ayarlar → Genel**'de otomatik senkronizasyon açıksa Meta hesaplarının son 30 günü de aynı aralıkla kendiliğinden alınır. Sayfanın altındaki **Sinyaller** bölümü durmuş teslimat, tıklamasız harcama, düşük tıklama oranı gibi durumları gösterir. Hesabı bir müşteriye bağlarsanız o müşterinin raporuna Meta bölümü eklenir. Meta dönüşümleri henüz okunmuyor. Uygulamanızda "Uygulama Gizli Anahtarı Gerektir" ayarı açıksa bağlantı reddedilir.
 
+### Canlı doğrulama
+Bilgilerinizi ilk girdiğinizde **Ayarlar → Canlı doğrulama**'yı açın. Google Ads hesabınızı seçip **Doğrulamayı çalıştır**'a basın: uygulamanın yaptığı her okuma dün için bir kez denenir (13 işlem kullanır) ve her satırda Google'ın yanıtı görünür. Meta için anahtar ve isterseniz bir hesap seçin. Hiçbir şey değiştirilmez ve kaydedilmez. Hatalı satır varsa **Raporu kopyala** ile metni alıp destek için paylaşın; müşteri kimlikleri son 4 hane dışında gizlidir, hesap adı ve anahtar içermez.
+
 ## 7. Yedekleme ve taşıma
 - **Ayarlar → Veri ve yedekleme → Şimdi yedekle**. Uygulama ayrıca her sürüm yükseltmesinden ve geri yüklemeden önce kendiliğinden yedek alır.
 - **Geri yükle:** Listeden bir yedek seçin; geri yükleme uygulamanın bir sonraki açılışında yapılır (önce mevcut veri yedeklenir).
@@ -89,6 +92,7 @@ Sonra **Meta Ads** sayfasında **Hesapları bul**'a basın, hesabın satırında
 | "Veritabanı hasarlıydı, yedekten geri yüklendi" | Disk/elektrik sorunu gibi bir nedenle dosya bozulmuş; en yeni sağlam yedek geri yüklendi. Eşitlemeyi yeniden çalıştırın. Hasarlı dosya `recovery\` klasöründe durur. |
 | "Yeniden yetkilendirme gerekiyor" | Google erişimi sona erdi veya iptal edildi; Google Hesapları'ndan yeniden yetki verin. OAuth uygulamanız *Testing* durumundaysa bu her 7 günde bir olur. |
 | Eşitleme "API bütçesi" nedeniyle başlamıyor | Son 24 saatte günlük işlem sınırına ulaşıldı; ertesi gün devam eder veya Ayarlar → Google API'den bütçeyi gözden geçirin. |
+| Bir sayfada veri eksik veya eşitleme hata veriyor | Ayarlar → Canlı doğrulama ile hangi okumanın reddedildiğine bakın ve raporu destek için kopyalayın. |
 | Web denetimi "özel veya yerel IP adresi engellendi" | Güvenlik gereği yerel ağdaki adresler denetlenmez. |
 
 ## 9. Kaldırma

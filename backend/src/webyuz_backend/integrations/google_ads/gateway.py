@@ -204,11 +204,20 @@ class InvalidClickDayRow:
 class AdsError(Exception):
     """Classified Google Ads / transport failure. ``code`` is safe to store and show."""
 
-    def __init__(self, code: str, *, retryable: bool = False, needs_reauth: bool = False) -> None:
+    def __init__(
+        self,
+        code: str,
+        *,
+        retryable: bool = False,
+        needs_reauth: bool = False,
+        detail: str | None = None,
+    ) -> None:
         super().__init__(code)
         self.code = code
         self.retryable = retryable
         self.needs_reauth = needs_reauth
+        # Google's error message (e.g. the rejected field), shown only by diagnostics.
+        self.detail = detail
 
 
 class AdsGateway(Protocol):

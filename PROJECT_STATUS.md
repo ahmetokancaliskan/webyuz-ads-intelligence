@@ -76,6 +76,7 @@ Son güncelleme: 2026-12-11 · Sürüm 0.1.0+ · Aktif faz: **Phase 8 — Click 
 - Click Fraud modülü (ADR-028): Google'ın geçersiz saydığı tıklamalar her senkronda ayrı sorguyla okunur (hesap başına 13 işlem), kampanya/gün olarak saklanır; tıklama kalitesi sinyalleri CQ-001..005, kampanya türüne göre IP hariç tutma destek düzeyi. Kişisel veri, IP veya `click_view` yok; IP hariç tutma yazılmaz.
 - Otopilot (ADR-029): yalnızca tam eşleme negatif, kullanıcının seçtiği hesap/kural/günlük sınır içinde; varsayılan kapalı; hata olursa hesapta kendini durdurur.
 - Meta Ads, salt okuma (ADR-030): sistem kullanıcısı anahtarı (`ads_read`) Ayarlar'dan; hesap keşfi, müşteriye bağlama, kullanıcı başlattığında 7/30/90 günlük kampanya ve hesap metrikleri (gösterim, tıklama, harcama), Meta Ads sayfası. Derinleştirme (ADR-031): otomatik senkron, sinyaller MA-001…MA-006, müşteri raporunda Meta bölümü. Meta dönüşümleri, AI entegrasyonu ve yazma yok.
+- Canlı doğrulama aracı (ADR-032): Ayarlar → Canlı doğrulama; Google'ın 12 okuması ve Meta okumaları gerçek hesapta birer kez, sonuç tablosu ve destek için gizlenmiş rapor. Gerçek bilgiler girildiğinde ilk yapılacak iş.
 - Bekleyen Phase 8 başlıkları: site takip SDK'sı + WebYüz Protect AI, SaaS/lisanslama/multi-tenant.
 
 ## Devam eden (Phase 2 kalan)
@@ -94,7 +95,7 @@ Son güncelleme: 2026-12-11 · Sürüm 0.1.0+ · Aktif faz: **Phase 8 — Click 
 |---|---|---|
 | Windows installer (.exe/.msi) ve Windows'ta çalıştırma | Geliştirme ortamı Linux; PyInstaller çapraz derleme yapmaz | GitHub Actions `windows-build` işi (özel depoda çalışıyor) |
 | Gerçek Windows Credential Manager testi | Aynı neden | Windows CI / yerel çalıştırma |
-| Phase 2 canlı testleri ve Phase 3 yeni GAQL alanları (gösterim payı, saat/cihaz, konum görünümleri) | API bilgileri yok | Developer token (≥ Explorer), Desktop OAuth istemcisi, test hesabı |
+| Phase 2 canlı testleri ve Phase 3 yeni GAQL alanları (gösterim payı, saat/cihaz, konum görünümleri) | API bilgileri yok | Developer token (≥ Explorer), Desktop OAuth istemcisi, test hesabı; ardından Ayarlar → Canlı doğrulama (ADR-032) |
 | OAuth yayın durumu kararı | Kullanıcı kararı | Testing (7 gün) vs In production doğrulanmamış (önerilen) |
 | Kod imzalama / otomatik güncelleme | Ücretli sertifika; Azure Artifact Signing yalnızca ABD/Kanada kuruluşlarına açık; özel depodan güncelleme dağıtılamaz | Karar verildi: imzasız + elle güncelleme (ADR-027); Phase 8'de yeniden değerlendirme |
 | Phase 5 mutasyonlarının canlı doğrulaması | API bilgileri ve test hesabı yok | Test hesabı + Asistan modu + her değişiklik için onay |

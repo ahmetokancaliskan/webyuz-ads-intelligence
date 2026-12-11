@@ -31,6 +31,7 @@ from webyuz_backend.integrations.google_ads.gateway import (
     SegmentDayRow,
     normalize_customer_id,
 )
+from webyuz_backend.security.redaction import redact_text
 
 TOKEN_URI = "https://oauth2.googleapis.com/token"  # noqa: S105  # nosec B105 (URL)
 
@@ -185,15 +186,17 @@ _RETRYABLE = {
 def classify_google_ads_exception(exc: Any) -> AdsError:
     """Map GoogleAdsException to a code like ``authorization_error:USER_PERMISSION_DENIED``."""
     code = "google_ads_error"
+    detail: str | None = None
     try:
         error = exc.failure.errors[0]
         field = type(error.error_code).pb(error.error_code).WhichOneof("error_code")
         value = getattr(error.error_code, field)
         code = f"{field}:{getattr(value, 'name', value)}"
+        detail = redact_text(str(getattr(error, "message", "") or ""))[:300] or None
     except (AttributeError, IndexError, TypeError):
         pass
     needs_reauth = code.startswith("authentication_error:")
-    return AdsError(code, retryable=code in _RETRYABLE, needs_reauth=needs_reauth)
+    return AdsError(code, retryable=code in _RETRYABLE, needs_reauth=needs_reauth, detail=detail)
 
 
 class GoogleAdsGateway:

@@ -226,7 +226,7 @@ class SyncJob(Base):
     __tablename__ = "sync_jobs"
     __table_args__ = (
         CheckConstraint("status IN ('queued','running','succeeded','failed')", name="status_valid"),
-        CheckConstraint("kind IN ('account_sync','discovery')", name="kind_valid"),
+        CheckConstraint("kind IN ('account_sync','discovery','diagnostic')", name="kind_valid"),
         Index("ix_sync_jobs_account_queued", "ads_account_id", "queued_at"),
         Index("ix_sync_jobs_finished", "finished_at"),
     )

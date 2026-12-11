@@ -634,8 +634,10 @@ def test_accounts_overview_keeps_currencies_apart(h: Harness) -> None:
             for n in tree["clients"]["1111111111"]
         ]
     }
+    # The EUR account syncs in its own time zone, which can still be "yesterday" vs Istanbul.
+    eur_today = datetime.now(ZoneInfo("Europe/Berlin")).date()
     tree["metrics"]["3333333333"] = [
-        day("21", TODAY, impr=100, clicks=10, cost_tl=40.0, conv=1, value=0.0)
+        day("21", eur_today, impr=100, clicks=10, cost_tl=40.0, conv=1, value=0.0)
     ]
     h.tree = tree
     cid = connect(h)

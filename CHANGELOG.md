@@ -2,13 +2,16 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: SemVer.
 
-## [Unreleased] — Phase 8 (Click Fraud modülü, Otopilot, Meta Ads)
+## [Unreleased] — Phase 8 (Click Fraud modülü, Otopilot, Meta Ads, canlı doğrulama)
 ### Eklendi
+- Canlı doğrulama aracı (ADR-032): Ayarlar → Canlı doğrulama'da seçilen Google Ads hesabında senkronun 12 okuması dün için birer kez (13 işlem, bütçeye sayılır), Meta'da anahtar, hesap listesi, kampanyalar ve insights; her kontrolün satır sayısı, hata kodu, maskelenmiş Google hata mesajı ve süresi; destek için kopyalanabilir, kimlikleri gizlenmiş rapor. Veri saklanmaz, hiçbir şey değiştirilmez. `POST /diagnostics/google`, `POST /diagnostics/meta`, migration `0018_diagnostic_jobs`.
 - Meta Ads derinleştirme (ADR-031): otomatik senkron Meta hesaplarını da kapsar (aynı ayar ve aralık, son 30 gün, tur başına en fazla 10 hesap); Meta sinyalleri MA-001…MA-006 (hesap durumu, tıklamasız harcama, düşük TO, yüksek TBM, durmuş teslimat, harcama yoğunlaşması) Meta Ads sayfasında; müşteri raporlarına (PDF/Excel/CSV) bağlı her Meta hesabı için kendi para biriminde tablo ve sinyal tablosu.
 - Meta Ads, salt okuma (ADR-030): Ayarlar → Meta Ads'te sistem kullanıcısı erişim anahtarı (`ads_read`, Windows Credential Manager) ve bağlantı doğrulama; Meta Ads sayfasında hesap keşfi, hesabı müşteriye bağlama, son 7/30/90 günü alma, hesabın kendi para biriminde harcama, gösterim, tıklama, TO, TBM, BGBM ve kampanya tablosu (durum, amaç, bütçe). Marketing API v27.0; yalnızca GET. `GET /meta/status`, `POST /meta/verify`, `GET /meta/accounts`, `POST /meta/accounts/discover`, `PATCH /meta/accounts/{id}`, `POST /meta/accounts/{id}/sync`, `GET /meta/accounts/{id}/report`. Migration `0017_meta_ads`.
 - Otopilot modu (ADR-029): varsayılan kapalı; onay penceresiyle açılır. Yalnızca seçilen hesaplarda ve kurallarda (ST-001/002/003/006/008), güveni ≥ %75 bulgular için tam eşleme kampanya negatifi; hesap başına günlük sınır (varsayılan 5); ön doğrulama ve canlı kontrol; Google reddederse hesapta kendini durdurur; kullanıcının geri aldığını tekrarlamaz. Ayarlar → Genel'de Otopilot bölümü ("şu an uygulanabilecekler" önizlemesi, "Şimdi çalıştır"), İşlem Geçmişi'nde "Otopilot" etiketi, bildirimler. `GET /autopilot`, `POST /autopilot/run`, migration `0016_autopilot`.
 - Click Fraud sayfası (ADR-028): geçersiz tıklama, geçerli tıklama, geçersiz oranı ve önceki dönem; tıklama kalitesi sinyalleri (CQ-001 yüksek hesap oranı, CQ-002 artış, CQ-003 ortalamanın üzerindeki kampanya, CQ-004 ortak ağlar açık, CQ-005 günlük sıçrama); kampanya türüne göre IP hariç tutma destek düzeyi; günlük tablo.
 - Senkronizasyonda ayrı `metrics.invalid_clicks` sorgusu (hesap başına 12 → 13 işlem); Google reddederse akış "kullanılamıyor" olarak işaretlenir, senkron başarılı biter. `GET /reports/click-quality`. Migration `0015_invalid_clicks`, `SYNC_DATA_VERSION = 3`.
+### Düzeltildi
+- Saat dilimine bağlı test: İstanbul gece yarısını geçip Berlin geçmediğinde EUR hesabının "bugün"ü yanlış hesaplanıyordu (yalnız test).
 ### Güvenlik
 - `httpx` istek günlüğü kapatıldı (adreslerde Meta anahtarı bulunabilir); günlük maskeleme Meta anahtarlarını ve `access_token=` parametresini kapsar.
 ### Değişti

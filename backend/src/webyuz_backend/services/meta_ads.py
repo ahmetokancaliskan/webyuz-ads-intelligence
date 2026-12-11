@@ -170,7 +170,7 @@ class MetaAdsService:
             self.credentials.refs.get(CredentialKind.META_ACCESS_TOKEN.value, "global") is not None
         )
 
-    def _gateway(self) -> MetaGateway:
+    def gateway(self) -> MetaGateway:
         token = self.credentials.read_for_internal_use(CredentialKind.META_ACCESS_TOKEN)
         if not token:
             raise ConflictError(
@@ -181,7 +181,7 @@ class MetaAdsService:
 
     def verify(self) -> MetaIdentity:
         try:
-            identity = self._gateway().me()
+            identity = self.gateway().me()
         except MetaApiError as exc:
             raise _upstream(exc) from None
         self.audit.record("meta.verify", entity_type="meta", entity_id=identity.id[:64])
@@ -201,7 +201,7 @@ class MetaAdsService:
 
     def discover(self, now: datetime) -> list[MetaAdAccount]:
         try:
-            rows = self._gateway().ad_accounts()
+            rows = self.gateway().ad_accounts()
         except MetaApiError as exc:
             raise _upstream(exc) from None
         seen: set[str] = set()
@@ -247,7 +247,7 @@ class MetaAdsService:
             raise ConflictError(
                 "Bu hesap erişim anahtarıyla artık görünmüyor.", code="meta_account_not_visible"
             )
-        gateway = self._gateway()
+        gateway = self.gateway()
         until = account_today(account.time_zone, now)
         since = until - timedelta(days=days - 1)
         try:

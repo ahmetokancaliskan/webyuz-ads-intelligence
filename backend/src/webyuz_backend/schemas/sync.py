@@ -22,7 +22,7 @@ class SyncEnqueueOut(BaseModel):
 
 class SyncJobOut(OutModel):
     id: str
-    kind: Literal["account_sync", "discovery"]
+    kind: Literal["account_sync", "discovery", "diagnostic"]
     ads_account_id: str | None
     status: Literal["queued", "running", "succeeded", "failed"]
     date_from: date | None

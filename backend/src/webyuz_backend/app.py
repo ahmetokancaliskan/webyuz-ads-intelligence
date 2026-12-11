@@ -31,6 +31,7 @@ from webyuz_backend.api.routes import (
     system,
 )
 from webyuz_backend.api.routes import autopilot as autopilot_routes
+from webyuz_backend.api.routes import diagnostics as diagnostics_routes
 from webyuz_backend.api.routes import meta_ads as meta_ads_routes
 from webyuz_backend.api.routes import settings as settings_routes
 from webyuz_backend.config import Environment, Settings
@@ -221,6 +222,7 @@ def create_app(
         click_quality.router,
         autopilot_routes.router,
         meta_ads_routes.router,
+        diagnostics_routes.router,
     ):
         app.include_router(r, prefix=API_PREFIX)
 
