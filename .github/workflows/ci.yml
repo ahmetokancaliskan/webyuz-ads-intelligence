@@ -37,11 +37,22 @@ jobs:
       - run: pnpm typecheck && pnpm lint && pnpm test && pnpm build
       - run: pnpm audit --prod
 
+  rust-audit:
+    # RustSec advisories for the desktop shell (fails on vulnerabilities;
+    # "unmaintained" notices are reported as warnings).
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/desktop/src-tauri } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-audit }
+      - run: cargo audit
+
   windows-build:
     # Builds the real Windows installer and runs the backend tests against
     # the real Windows Credential Manager.
     runs-on: windows-latest
-    needs: [backend, frontend]
+    needs: [backend, frontend, rust-audit]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

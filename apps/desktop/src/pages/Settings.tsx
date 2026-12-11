@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 
+import { ExportBackupButton, ImportBackupButton } from "@/components/settings/BackupTransfer";
 import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/confirm";
 import { Input, Select } from "@/components/ui/input";
@@ -327,9 +328,11 @@ function DataTab() {
   const [integrity, setIntegrity] = useState<boolean | null>(null);
   const create = useMutation({
     mutationFn: api.createBackup,
-    onSuccess: () => {
+    onSuccess: async () => {
       toast(t("settings.saved"), "success");
-      void qc.invalidateQueries({ queryKey: qk.backups });
+      // A list fetch still in flight would be reused by invalidate (and return the old list).
+      await qc.cancelQueries({ queryKey: qk.backups });
+      await qc.invalidateQueries({ queryKey: qk.backups });
     },
     onError: () => toast(t("common.unknownError"), "danger"),
   });
@@ -341,9 +344,12 @@ function DataTab() {
       <Panel
         title={t("settings.backupTitle")}
         actions={
-          <Button size="sm" variant="primary" onClick={() => create.mutate()} disabled={create.isPending}>
-            <DatabaseBackup /> {t("settings.backupNow")}
-          </Button>
+          <div className="flex gap-2">
+            <ImportBackupButton />
+            <Button size="sm" variant="primary" onClick={() => create.mutate()} disabled={create.isPending}>
+              <DatabaseBackup /> {t("settings.backupNow")}
+            </Button>
+          </div>
         }
       >
         <p className="border-b border-border px-4 py-2.5 text-2xs leading-relaxed text-fg-muted">{t("settings.backupBody")}</p>
@@ -356,6 +362,7 @@ function DataTab() {
                 <span className="font-mono text-2xs" data-selectable>{b.name}</span>
                 <span className="text-fg-faint tabular">{formatBytes(b.size_bytes)}</span>
                 <span className="ml-auto text-fg-muted tabular">{formatDateTime(b.created_at, locale)}</span>
+                <ExportBackupButton name={b.name} />
                 <Button
                   size="sm"
                   variant="ghost"

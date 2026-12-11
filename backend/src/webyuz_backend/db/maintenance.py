@@ -47,6 +47,24 @@ def check_integrity(db_path: Path) -> IntegrityReport:
     )
 
 
+def stored_revision(db_path: Path) -> str | None:
+    """Alembic revision recorded in a database file (None if absent)."""
+    with closing(sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)) as conn:
+        try:
+            row = conn.execute("SELECT version_num FROM alembic_version").fetchone()
+        except sqlite3.OperationalError:
+            return None
+    return str(row[0]) if row else None
+
+
+def backup_name(label: str | None = None) -> str:
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    name = f"webyuz-{stamp}-{label}.db" if label else f"webyuz-{stamp}.db"
+    if not BACKUP_NAME_RE.match(name):
+        raise BackupError("invalid backup label")
+    return name
+
+
 def create_backup(db_path: Path, backup_dir: Path, *, label: str | None = None) -> BackupInfo:
     if not db_path.exists():
         raise BackupError("database does not exist")
@@ -97,11 +115,21 @@ def apply_pending_restore(db_path: Path, backup_dir: Path) -> bool:
     if not pending.exists():
         return False
     if db_path.exists():
-        create_backup(db_path, backup_dir, label="pre_restore")
+        try:
+            create_backup(db_path, backup_dir, label="pre_restore")
+        except (BackupError, sqlite3.DatabaseError):
+            # The live file is damaged: keep it aside instead of failing the restore.
+            from webyuz_backend.db.recovery import quarantine
+
+            quarantine(db_path, db_path.parent)
     for suffix in ("-wal", "-shm"):
         Path(f"{db_path}{suffix}").unlink(missing_ok=True)
     pending.replace(db_path)
     return True
+
+
+def resolve_backup_info(path: Path) -> BackupInfo:
+    return _info(path)
 
 
 def _info(path: Path) -> BackupInfo:

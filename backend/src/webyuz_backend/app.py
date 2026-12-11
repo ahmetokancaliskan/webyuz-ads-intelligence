@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -32,9 +33,11 @@ from webyuz_backend.api.routes import settings as settings_routes
 from webyuz_backend.config import Environment, Settings
 from webyuz_backend.db import maintenance as db_maintenance
 from webyuz_backend.db import migrate
+from webyuz_backend.db import recovery as db_recovery
 from webyuz_backend.db.engine import create_db_engine, make_session_factory, sqlite_url
 from webyuz_backend.integrations.google_auth.runtime import GoogleRuntime
 from webyuz_backend.logging_setup import get_logger
+from webyuz_backend.repositories.audit import AuditLogRepository
 from webyuz_backend.security.auth import LocalAuthMiddleware, allowed_hosts_for
 from webyuz_backend.security.redaction import redact_text
 from webyuz_backend.services.changes import ChangeService
@@ -50,23 +53,65 @@ log = get_logger("webyuz.app")
 API_PREFIX = "/api/v1"
 
 
+class MigrationFailedError(RuntimeError):
+    """Schema upgrade failed; the pre-migration backup was put back."""
+
+
 def bootstrap_database(settings: Settings) -> Engine:
-    """Create dirs, apply a staged restore, back up before schema changes, migrate."""
+    """Create dirs, recover a damaged store, apply a staged restore, back up, migrate."""
     settings.ensure_dirs()
     if db_maintenance.apply_pending_restore(settings.db_path, settings.backup_dir):
         log.info("db.restore_applied")
+    event = db_recovery.recover_if_corrupt(settings.db_path, settings.backup_dir, settings.data_dir)
+    if event is not None:
+        log.error(
+            "db.corrupt_recovered",
+            kind=event.kind,
+            quarantined=event.quarantined,
+            restored_from=event.restored_from,
+        )
     existed = settings.db_path.exists()
     engine = create_db_engine(sqlite_url(settings.db_path))
     current = migrate.current_revision(engine)
     head = migrate.head_revision(engine)
+    backup: Path | None = None
     if existed and current is not None and current != head:
         info = db_maintenance.create_backup(
             settings.db_path, settings.backup_dir, label="pre_migration"
         )
+        backup = settings.backup_dir / info.name
         log.info("db.pre_migration_backup", backup=info.name, revision=current)
-    migrate.upgrade(engine)
+    try:
+        migrate.upgrade(engine)
+    except Exception as exc:
+        engine.dispose()
+        if backup is None:
+            raise
+        db_recovery.roll_back_migration(settings.db_path, backup, settings.data_dir, exc)
+        log.error("db.migration_rolled_back", backup=backup.name, error=type(exc).__name__)
+        raise MigrationFailedError(f"migration to {head} failed; restored {backup.name}") from exc
     log.info("db.ready", revision=migrate.current_revision(engine))
+    _record_recovery(engine, settings)
     return engine
+
+
+def _record_recovery(engine: Engine, settings: Settings) -> None:
+    event = db_recovery.take_pending_event(settings.data_dir)
+    if event is None:
+        return
+    with make_session_factory(engine)() as session:
+        AuditLogRepository(session).record(
+            "db.recovered",
+            entity_type="database",
+            details={
+                "kind": event.kind,
+                "occurred_at": event.occurred_at,
+                "quarantined": event.quarantined,
+                "restored_from": event.restored_from,
+                "detail": event.detail,
+            },
+        )
+        session.commit()
 
 
 def open_secret_store(settings: Settings) -> tuple[SecretStore | None, str | None]:
@@ -196,7 +241,7 @@ def create_app(
         CORSMiddleware,
         allow_origins=origins,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "X-Backup-Passphrase"],
         allow_credentials=False,
         max_age=600,
     )

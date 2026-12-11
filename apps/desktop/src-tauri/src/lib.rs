@@ -16,10 +16,15 @@ pub fn run() {
     tauri::Builder::default()
         // Must be registered first: a second launch focuses the running window
         // instead of starting a second backend on the same database.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_main(app)
+        }))
         .plugin(tauri_plugin_shell::init())
         .manage(backend::Backend::default())
-        .invoke_handler(tauri::generate_handler![backend::backend_status])
+        .invoke_handler(tauri::generate_handler![
+            backend::backend_status,
+            backend::restart_backend
+        ])
         .setup(|app| {
             backend::start(app.handle());
 

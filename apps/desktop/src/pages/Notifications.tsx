@@ -21,6 +21,7 @@ function target(n: Item): { to: string; label: string } | null {
   if (n.kind === "needs_reauth" || n.kind === "connection_error") return { to: "/google-accounts", label: "notifications.goGoogle" };
   if (n.kind === "sync_failed") return { to: "/campaigns", label: "notifications.goAccount" };
   if (n.kind === "budget_high") return { to: "/settings?tab=google", label: "notifications.goSettings" };
+  if (n.kind.startsWith("db_")) return { to: "/settings?tab=data", label: "notifications.goSettings" };
   return null;
 }
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, ApiError } from "./api";
-import { __setBackendForTests } from "./backend";
+import { __setBackendForTests, onBackendLost } from "./backend";
 
 const settings = { language: "tr", theme: "system", operating_mode: "audit", table_density: "compact" };
 
@@ -44,5 +44,21 @@ describe("api client", () => {
     vi.stubGlobal("fetch", fetchMock);
     await api.stageRestore("../../etc/passwd");
     expect(fetchMock.mock.calls[0]?.[0]).toBe("http://127.0.0.1:5555/api/v1/maintenance/backups/..%2F..%2Fetc%2Fpasswd/restore");
+  });
+
+  it("reports a lost backend on network failure and on a rejected token", async () => {
+    const lost = vi.fn();
+    const off = onBackendLost(lost);
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    const err = await api.getSettings().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).code).toBe("backend_unreachable");
+    expect(lost).toHaveBeenCalledTimes(1);
+
+    __setBackendForTests({ baseUrl: "http://127.0.0.1:5555", token: "t".repeat(43) });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { code: "unauthorized", message: "x" } }), { status: 401 })));
+    await api.getSettings().catch(() => undefined);
+    expect(lost).toHaveBeenCalledTimes(2);
+    off();
   });
 });

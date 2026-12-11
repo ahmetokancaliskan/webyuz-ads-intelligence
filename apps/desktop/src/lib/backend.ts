@@ -51,6 +51,32 @@ export class BackendUnavailableError extends Error {
   }
 }
 
+type LostListener = () => void;
+const lostListeners = new Set<LostListener>();
+
+/** Forget the cached port/token (after a backend restart they change). */
+export function resetBackend(): void {
+  cached = null;
+}
+
+/** Called by the API client when the backend stops answering or rejects the token. */
+export function reportBackendLost(): void {
+  if (!cached) return; // already reconnecting
+  cached = null;
+  for (const l of lostListeners) l();
+}
+
+export function onBackendLost(listener: LostListener): () => void {
+  lostListeners.add(listener);
+  return () => lostListeners.delete(listener);
+}
+
+/** Asks the shell for one more start after a terminal failure (desktop app only). */
+export async function restartBackend(): Promise<void> {
+  cached = null;
+  if (isTauri()) await invoke<BackendStatus>("restart_backend");
+}
+
 /** test hook */
 export function __setBackendForTests(info: BackendInfo | null): void {
   cached = info;

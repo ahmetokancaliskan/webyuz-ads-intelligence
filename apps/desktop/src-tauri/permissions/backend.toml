@@ -2,3 +2,8 @@
 identifier = "allow-backend-status"
 description = "Lets the main window read the local backend's port and session token."
 commands.allow = ["backend_status"]
+
+[[permission]]
+identifier = "allow-restart-backend"
+description = "Lets the main window ask for one more start of the local backend after it failed (no effect in other states)."
+commands.allow = ["restart_backend"]

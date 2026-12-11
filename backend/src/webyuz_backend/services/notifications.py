@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from webyuz_backend.db.base import utcnow
 from webyuz_backend.db.models import (
+    AuditLogEntry,
     GoogleAdsAccount,
     GoogleConnection,
     NotificationState,
@@ -28,6 +29,8 @@ from webyuz_backend.services.sync import operations_used_24h
 Severity = Literal["info", "warning", "danger"]
 BUDGET_WARN_RATIO = 0.9
 READ_STATE_RETENTION_DAYS = 30
+RECOVERY_ALERT_DAYS = 30
+RECOVERY_KINDS = {"corrupt_restored", "corrupt_reset", "migration_rolled_back"}
 
 
 @dataclass(slots=True)
@@ -96,6 +99,30 @@ def _derive(session: Session, now: datetime) -> list[Notification]:
                 "ads_account",
                 acc.id,
                 job.finished_at,
+            )
+        )
+
+    # Startup recovery (damaged database, rolled back migration): shown for 30 days.
+    for e in session.scalars(
+        select(AuditLogEntry).where(
+            AuditLogEntry.action == "db.recovered",
+            AuditLogEntry.occurred_at >= now - timedelta(days=RECOVERY_ALERT_DAYS),
+        )
+    ):
+        kind = str(e.details.get("kind") or "unknown")
+        out.append(
+            Notification(
+                f"db_recovered:{e.id}",
+                f"db_{kind}" if kind in RECOVERY_KINDS else "db_recovered",
+                "danger" if kind == "corrupt_reset" else "warning",
+                {
+                    "kind": kind,
+                    "backup": str(e.details.get("restored_from") or "—"),
+                    "file": str(e.details.get("quarantined") or "—"),
+                },
+                None,
+                None,
+                e.occurred_at,
             )
         )
 

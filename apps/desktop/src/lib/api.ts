@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { resolveBackend } from "./backend";
+import { reportBackendLost, resolveBackend } from "./backend";
 import {
   accountsOverviewSchema,
   aiAnalysisListSchema,
@@ -58,54 +58,58 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, schema: z.ZodType<T> | null, body?: unknown): Promise<T> {
+/** fetch to the local backend; a network failure or a rejected token means it restarted. */
+async function send(path: string, init: RequestInit): Promise<Response> {
   const { baseUrl, token } = await resolveBackend();
-  const res = await fetch(`${baseUrl}/api/v1${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    cache: "no-store",
-    credentials: "omit",
-  });
-  if (!res.ok) {
-    let parsed: z.infer<typeof apiErrorSchema> | null = null;
-    try {
-      parsed = apiErrorSchema.parse(await res.json());
-    } catch {
-      /* non-JSON error */
-    }
-    throw new ApiError(
-      res.status,
-      parsed?.error.code ?? "http_error",
-      parsed?.error.message ?? `HTTP ${res.status}`,
-      parsed?.error.details ?? [],
-    );
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/api/v1${path}`, {
+      ...init,
+      headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      credentials: "omit",
+    });
+  } catch {
+    reportBackendLost();
+    throw new ApiError(0, "backend_unreachable", "backend unreachable");
   }
+  if (res.status === 401) reportBackendLost();
+  return res;
+}
+
+async function request<T>(method: string, path: string, schema: z.ZodType<T> | null, body?: unknown): Promise<T> {
+  const res = await send(path, {
+    method,
+    headers: body !== undefined ? { "Content-Type": "application/json" } : {},
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) throw await errorOf(res);
   if (schema === null || res.status === 204 || res.status === 202) return undefined as T;
   return schema.parse(await res.json());
 }
 
-/** Authenticated binary download (the backend token never goes into a URL). */
-async function download(path: string): Promise<Blob> {
-  const { baseUrl, token } = await resolveBackend();
-  const res = await fetch(`${baseUrl}/api/v1${path}`, {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store",
-    credentials: "omit",
-  });
-  if (!res.ok) {
-    let parsed: z.infer<typeof apiErrorSchema> | null = null;
-    try {
-      parsed = apiErrorSchema.parse(await res.json());
-    } catch {
-      /* non-JSON error */
-    }
-    throw new ApiError(res.status, parsed?.error.code ?? "http_error", parsed?.error.message ?? `HTTP ${res.status}`);
+async function errorOf(res: Response): Promise<ApiError> {
+  let parsed: z.infer<typeof apiErrorSchema> | null = null;
+  try {
+    parsed = apiErrorSchema.parse(await res.json());
+  } catch {
+    /* non-JSON error */
   }
+  return new ApiError(res.status, parsed?.error.code ?? "http_error", parsed?.error.message ?? `HTTP ${res.status}`, parsed?.error.details ?? []);
+}
+
+/** Authenticated binary download (the backend token never goes into a URL). */
+async function download(path: string, init: RequestInit = { method: "GET" }): Promise<Blob> {
+  const res = await send(path, init);
+  if (!res.ok) throw await errorOf(res);
   return res.blob();
+}
+
+/** base64url(UTF-8): HTTP headers carry Latin-1 only, passphrases may contain "ğ", "ş"… */
+export function headerSafe(text: string): string {
+  let bin = "";
+  for (const b of new TextEncoder().encode(text)) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 export type ClientQuery = { q?: string; sector?: string; tag?: string; include_archived?: boolean };
@@ -133,6 +137,21 @@ export const api = {
   tags: () => request("GET", "/tags", tagSchema.array()),
   backups: () => request("GET", "/maintenance/backups", backupSchema.array()),
   createBackup: () => request("POST", "/maintenance/backups", backupSchema),
+  exportBackup: (name: string, passphrase: string) =>
+    download(`/maintenance/backups/${encodeURIComponent(name)}/export`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ passphrase }),
+    }),
+  importBackup: async (file: Blob, passphrase: string) => {
+    const res = await send("/maintenance/backups/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream", "X-Backup-Passphrase": headerSafe(passphrase) },
+      body: file,
+    });
+    if (!res.ok) throw await errorOf(res);
+    return backupSchema.parse(await res.json());
+  },
   stageRestore: (name: string) => request("POST", `/maintenance/backups/${encodeURIComponent(name)}/restore`, null),
   integrity: () => request("GET", "/maintenance/integrity", integritySchema),
   auditLog: () => request("GET", "/maintenance/audit-log?limit=200", auditEntrySchema.array()),

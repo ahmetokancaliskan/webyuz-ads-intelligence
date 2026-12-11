@@ -123,6 +123,18 @@ def _self_check() -> None:
         if not render(data):
             raise RuntimeError("report_render_failed")
     rule_title("tr", "WEB-001")
+    # Encrypted backups: the native cryptography backend must load in the bundle.
+    import tempfile
+
+    from webyuz_backend.security.backup_crypto import decrypt_file, encrypt_file
+
+    with tempfile.TemporaryDirectory() as tmp:
+        src, enc, out = Path(tmp, "a"), Path(tmp, "b"), Path(tmp, "c")
+        src.write_bytes(b"self-check")
+        encrypt_file(src, enc, "self-check-passphrase")
+        decrypt_file(enc, out, "self-check-passphrase")
+        if out.read_bytes() != b"self-check":
+            raise RuntimeError("backup_crypto_failed")
     print(json.dumps({"self_check": "ok", "ads_api": client.version}), flush=True)
 
 
@@ -153,9 +165,15 @@ def main(argv: list[str] | None = None) -> None:
     sock.listen(128)
     port = sock.getsockname()[1]
 
-    from webyuz_backend.app import create_app
+    from webyuz_backend.app import MigrationFailedError, create_app
 
-    app = create_app(settings, token=token, port=port, start_scheduler=True)
+    try:
+        app = create_app(settings, token=token, port=port, start_scheduler=True)
+    except MigrationFailedError:
+        # The shell shows this code instead of retrying (the data was restored).
+        log.exception("backend.migration_failed")
+        print(json.dumps({"event": "fatal", "code": "migration_failed"}), flush=True)
+        sys.exit(3)
     config = uvicorn.Config(
         app,
         log_config=None,

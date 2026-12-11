@@ -1,6 +1,6 @@
 # Proje durumu
 
-Son güncelleme: 2026-12-11 · Sürüm 0.1.0+ · Aktif faz: **Phase 6 tamam (Business Profile hariç; canlı doğrulama bekliyor)** · Phase 2 canlı doğrulama bekliyor
+Son güncelleme: 2026-12-11 · Sürüm 0.1.0+ · Aktif faz: **Phase 7 tamam (imzalama/güncelleme kararı bekliyor)** · Phase 2 canlı doğrulama bekliyor
 
 ## Tamamlanan
 ### Phase 0 — Keşif & Mimari
@@ -65,6 +65,13 @@ Son güncelleme: 2026-12-11 · Sürüm 0.1.0+ · Aktif faz: **Phase 6 tamam (Bus
 - Business Profile: **bloke**, Google'ın API erişim onayı gerekiyor (kullanıcının başvurusu). Modül "planlandı" olarak kalır.
 - Sidecar öz denetimi paketlenmiş halde PDF/Excel/CSV üretimini doğrular. CI'da görülen sidecar başlangıç yarışı düzeltildi.
 
+### Phase 7 — Üretim sertleştirme (ADR-026)
+- Açılışta veritabanı kurtarma (hasarlı dosya saklanır, en yeni sağlam yedek geri konur), başarısız şema yükseltmesinin geri alınması, bildirimler.
+- Çöken yerel servisin otomatik yeniden başlatılması (sınırlı), "Yeniden dene", arayüzün kendiliğinden yeniden bağlanması.
+- Şifreli yedek dışa/içe aktarma (`.wyzbak`).
+- CI'da `cargo audit`; yük testi (30 hesap, ~1M satır; raporlar < 200 ms); Türkçe kullanım kılavuzu (`docs/KULLANIM_KILAVUZU.md`).
+- Bekleyen: kod imzalama ve otomatik güncelleme (kullanıcı kararı), Windows'ta performans ölçümü.
+
 ## Devam eden (Phase 2 kalan)
 - Adım 8: GAQL sorgularının gerçek test hesabıyla canlı doğrulaması (kullanıcının API bilgilerini girmesini bekliyor).
 
@@ -73,7 +80,8 @@ Son güncelleme: 2026-12-11 · Sürüm 0.1.0+ · Aktif faz: **Phase 6 tamam (Bus
 - Phase 4 kod olarak tamam; AI sağlayıcı seçimi kullanıcı onayı bekliyor (önerilen ve uygulanan: Anthropic Claude).
 - Phase 5 kod olarak tamam; mutate isteklerinin test hesabında canlı doğrulaması bekliyor.
 - Phase 6 kod olarak tamam (GBP hariç); GA4/GTM ve PSI gerçek hesapla doğrulanmadı.
-- Phase 7: üretim sertleştirme.
+- Phase 7 kod olarak tamam; imzalama/güncelleme yöntemi kullanıcı kararında.
+- Phase 8: Click Fraud SDK, WebYüz Protect AI, Meta Ads, SaaS, lisanslama.
 
 ## Dış bağımlılıklar nedeniyle bloke / doğrulanmamış
 | Konu | Neden | Gereken |
@@ -82,7 +90,7 @@ Son güncelleme: 2026-12-11 · Sürüm 0.1.0+ · Aktif faz: **Phase 6 tamam (Bus
 | Gerçek Windows Credential Manager testi | Aynı neden | Windows CI / yerel çalıştırma |
 | Phase 2 canlı testleri ve Phase 3 yeni GAQL alanları (gösterim payı, saat/cihaz, konum görünümleri) | API bilgileri yok | Developer token (≥ Explorer), Desktop OAuth istemcisi, test hesabı |
 | OAuth yayın durumu kararı | Kullanıcı kararı | Testing (7 gün) vs In production doğrulanmamış (önerilen) |
-| Kod imzalama | Ücretli sertifika | Phase 7'de karar |
+| Kod imzalama / otomatik güncelleme | Ücretli sertifika; Azure Artifact Signing yalnızca ABD/Kanada kuruluşlarına açık; özel depodan güncelleme dağıtılamaz | Kullanıcı kararı (imzasız + elle güncelleme önerildi) |
 | Phase 5 mutasyonlarının canlı doğrulaması | API bilgileri ve test hesabı yok | Test hesabı + Asistan modu + her değişiklik için onay |
 | Business Profile (GBP) API | Google erişim onayı gerekiyor | Kullanıcının GBP API başvurusu (Basic API Access) |
 | GA4/GTM canlı okuma | Gerçek hesap yok | Google Cloud projesinde Analytics Admin, Analytics Data ve Tag Manager API'leri etkin; izin ekranına iki salt okuma kapsamı; Google Hesapları'nda "Analytics ve Tag Manager erişimi ekle" |

@@ -40,17 +40,19 @@ Yaklaşım: security-first, en az yetki, fail-closed. Bu belge her güvenlik etk
 | T-17 | SSRF (web denetimi, Phase 6) | Yalnızca http/https ve 80/443; adreste kimlik bilgisi yok; localhost/.local/.internal/tek etiketli adlar engelli; ad bir kez çözülür, küresel olmayan adres (IPv4 eşlemeli, 6to4, Teredo dahil) varsa bağlantı yok ve bağlantı denetlenen IP'ye yapılır (DNS yeniden bağlama); her yönlendirme yeniden denetlenir (en fazla 5); 2 MB gövde sınırı; yalnızca GET, form/JS/çerez yok; sistem vekili kullanılmaz; yalnızca kullanıcı eylemiyle, en fazla 30 istek (ADR-023) | ✅ test edildi |
 | T-17a | PageSpeed anahtarının sızması / gereksiz veri gönderimi | PSI isteğe bağlı; Google'a yalnızca herkese açık sayfa adresi gider; anahtar yalnızca OS kasasında, `X-goog-api-key` başlığında (adreste değil), loglanmaz; kota/ret hatasında kalan istekler atlanır | ✅ test edildi |
 | T-17b | GA4/Tag Manager erişiminin kötüye kullanımı | İsteğe bağlı, yalnızca `analytics.readonly` + `tagmanager.readonly`; artımlı yetkilendirme aynı hesapla sınırlı (`sub` kontrolü, farklı hesapta hiçbir şey saklanmaz); verilen kapsamlar token yanıtından okunur, izin yoksa çağrı yok; erişim anahtarı yalnızca bellekte; hata mesajı gövdesi saklanmaz; yazma uç noktası çağrılmaz (ADR-024) | ✅ test edildi (sahte Google) |
-| T-18 | Rapor dosyası ile müşteri verisinin sızması / CSV-Excel formül enjeksiyonu | Rapor yalnızca kullanıcı eylemiyle, yerel veriden üretilir; dosyalar veri klasöründe (`reports/`), müşteri başına en fazla 50; indirme kayıtlı kimlik + klasör içi yol kontrolüyle; token adreste değil başlıkta. Hesaptan gelen `=`/`+`/`-`/`@`/sekme/satır başı ile başlayan metin `'` ile düz metne çevrilir; PDF metni kaçışlanır (ADR-025). Dosyalar şifrelenmez: paylaşırken kullanıcı sorumludur | ✅ test edildi |
-| T-18 | Bağımlılık açıkları | pip-audit, pnpm audit, CI'da her push; Rust için cargo-audit (Phase 7) | ✅ (Python, JS) |
+| T-17c | Rapor dosyası ile müşteri verisinin sızması / CSV-Excel formül enjeksiyonu | Rapor yalnızca kullanıcı eylemiyle, yerel veriden üretilir; dosyalar veri klasöründe (`reports/`), müşteri başına en fazla 50; indirme kayıtlı kimlik + klasör içi yol kontrolüyle; token adreste değil başlıkta. Hesaptan gelen `=`/`+`/`-`/`@`/sekme/satır başı ile başlayan metin `'` ile düz metne çevrilir; PDF metni kaçışlanır (ADR-025). Dosyalar şifrelenmez: paylaşırken kullanıcı sorumludur | ✅ test edildi |
+| T-18 | Bağımlılık açıkları | pip-audit, pnpm audit, cargo audit (RustSec), CI'da her push | ✅ (Python, JS, Rust) |
 | T-19 | Kötü amaçlı güncelleme | Tauri updater imzalı paket + HTTPS (Phase 7); kod imzalama sertifikası | Planlandı |
 | T-21 | Refresh token sızıntısı | Yalnızca OS kasası; API yanıtı, DB dosyası ve loglarda token aranır (test); `TokenResponse`/`AdsCredentials` repr'ı maskeli; OAuth hata mesajlarında yanıt gövdesi yok, yalnızca Google'ın `error` kodu | ✅ test edildi |
 | T-22 | Google Ads hesabında istenmeyen değişiklik | Okuma ağ geçidi yalnızca `ListAccessibleCustomers` ve `GoogleAdsService.Search` çağırır; yazma ayrı modülde (`mutations.py`) ve yalnızca `ChangeService` üzerinden, kullanıcı eylemiyle; AI modülleri bu katmanı içe aktaramaz (test); GAQL'e yalnızca rakam kimlikler girer; kaldırma yalnızca aynı müşterinin `campaignCriteria` kaynağına | ✅ test edildi |
-| T-20 | Yedek dosyalarının paylaşılması | Yedekler sır içermez; müşteri verisi içerir → kullanıcı profili altında; şifreli dışa aktarma Phase 7 | Kısmen |
+| T-20 | Yedek dosyalarının paylaşılması | Yedekler sır içermez; müşteri verisi içerir → kullanıcı profili altında; taşıma için parola ile şifreli dışa aktarma (AES-256-GCM, scrypt, parça bütünlüğü; parola saklanmaz/loglanmaz); içe aktarmada bütünlük + bilinen şema sürümü denetimi, uygulama ayrı onayla (ADR-026) | ✅ test edildi |
+| T-23 | Yerel servisi yeniden başlatma komutunun kötüye kullanımı | `restart_backend` yalnızca durum `failed` iken etkili, girdi almaz, yeni token üretir; otomatik yeniden başlatma 10 dakikada en fazla 3 kez; `fatal` (ör. geri alınmış şema yükseltmesi) yeniden denenmez (ADR-026) | ✅ test edildi (birim) |
+| T-24 | Hasarlı veritabanı / yarım şema yükseltmesi ile veri kaybı | Açılışta `quick_check`; hasarlı dosya silinmez, `recovery/`'ye taşınır; en yeni sağlam yedek geri konur; başarısız yükseltmede `pre_migration` yedeği geri konur; kullanıcı bildirimle bilgilendirilir (ADR-026) | ✅ test edildi |
 
 ## Tauri yapılandırması
 - CSP: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`.
   `style-src 'unsafe-inline'`: Radix bileşenleri konumlandırma için inline `style` kullanır; script çalıştırma riski taşımaz.
-- Capability `main-window`: `core:default` + `allow-backend-status`. Shell eklentisi yalnızca Rust tarafında.
+- Capability `main-window`: `core:default` + `allow-backend-status` + `allow-restart-backend` (Phase 7). Shell eklentisi yalnızca Rust tarafında.
 - Tek örnek kilidi: iki uygulama aynı veritabanına iki backend açamaz.
 
 ## Gizlilik / KVKK
@@ -63,7 +65,7 @@ Yaklaşım: security-first, en az yetki, fail-closed. Bu belge her güvenlik etk
 - Linux'ta kasa testi in-memory store ile; gerçek Windows Credential Manager testi `tests/test_windows_vault.py` Windows CI'da çalışır.
 - OAuth akışı sahte Google sunucusuyla uçtan uca test edildi; gerçek Google hesabıyla canlı test, kullanıcı API bilgilerini girdiğinde yapılacak.
 - Kod imzalama yok → Windows SmartScreen uyarısı gösterir (bkz. GOOGLE_ADS_API_SETUP.md §Kod imzalama).
-- `cargo audit` henüz otomasyonda değil.
+- `cargo audit` CI'da (Phase 7); şu an açık yok, dolaylı bağımlılıklarda 4 "bakımı yapılmıyor" uyarısı (chrono, zbus/zvariant; Linux'a özgü).
 
 ## Açık bildirme
 Güvenlik sorunlarını herkese açık kanaldan değil, doğrudan WebYüz Dijital'e bildirin.

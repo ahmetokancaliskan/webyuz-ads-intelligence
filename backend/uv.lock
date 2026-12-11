@@ -1715,6 +1715,7 @@ source = { editable = "." }
 dependencies = [
     { name = "alembic" },
     { name = "anthropic" },
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "google-ads" },
     { name = "httpx" },
@@ -1744,6 +1745,7 @@ dev = [
 requires-dist = [
     { name = "alembic", specifier = ">=1.20,<1.21" },
     { name = "anthropic", specifier = ">=1,<2" },
+    { name = "cryptography", specifier = ">=51,<52" },
     { name = "fastapi", specifier = ">=0.166,<0.167" },
     { name = "google-ads", specifier = ">=35.2,<36" },
     { name = "httpx", specifier = ">=0.28,<1" },

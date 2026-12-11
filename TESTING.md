@@ -47,6 +47,33 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 - 1000 müşteri profili: ilk 100'ün listesi **33,5 ms**, Türkçe katlanmış arama **11,4 ms** (TestClient, aynı süreç, Linux konteyner).
 - Bu değerler düşük/orta seviye Windows donanımı için kanıt değildir; Windows ölçümü Phase 1 kabulünde ve Phase 7'de tekrarlanacaktır.
 
+## Phase 7 sonuçları — üretim sertleştirme (2026-12-11)
+| Kontrol | Sonuç |
+|---|---|
+| ruff, mypy --strict (133 dosya), bandit, pip-audit, pnpm audit, cargo audit | Temiz (cargo audit: açık yok; 4 "bakımı yapılmıyor" uyarısı, dolaylı) |
+| pytest | **257 geçti**, 2 atlandı (yalnız Windows) |
+| tsc, ESLint, Vitest | Temiz, **79 geçti** (22 dosya) |
+| Playwright e2e | **19/19 geçti** (şifreli yedek dışa aktarma → yanlış parola reddi → içe aktarma) |
+| cargo test, clippy -D warnings | **5 test** (yeniden başlatma sınırı/bekleme, fatal satırı ayrıştırma dahil), temiz |
+| Sidecar (Linux, PyInstaller) öz denetimi | Rapor üretimi + şifreli yedek (native `cryptography`) paketlenmiş halde geçti |
+| Kurtarma (`test_recovery.py`) | Hasarlı dosya karantinası ve en yeni sağlam yedeğe dönüş (bozuk yedek atlanır), yedeksiz boş açılış, yarım kalan şema yükseltmesinin geri alınması, hasarlı dosya üzerine bekleyen geri yükleme, bildirimler, olayın bir kez kaydı |
+| Şifreli yedek (`test_backup_transfer.py`) | Parça sınırlarında gidiş-dönüş, yanlış parola, bit değişikliği, son parçanın kesilmesi, yanlış biçim, kısa parola, API ile dışa/içe aktarma, yabancı veritabanı reddi, yol geçişi |
+
+### Yük tabanı (`WEBYUZ_PERF_SCALE=full`, Linux konteyner, 4 çekirdek)
+30 hesap; 365 gün kampanya + 90 gün anahtar kelime / arama terimi / reklam metriği ≈ **973.500 satır, 218 MB** veritabanı.
+
+| İşlem | Süre |
+|---|---|
+| Genel bakış, 30 hesap, 30 gün (önceki dönemle) | 42 ms |
+| Kampanya raporu, 365 gün | 6 ms |
+| Anahtar kelime / arama terimi (ilk 500) / arama, 30 gün | 5–7 ms |
+| Denetim çalıştırma (bir hesap) | 107 ms |
+| Rapor verisi + PDF + Excel | 152 + 126 + 83 ms |
+| Açılış bütünlük kontrolü (`quick_check`) | 240 ms |
+| Yedek oluşturma | 1,2 sn |
+
+Not: CI her çalıştırmada küçük ölçeği (3 hesap) çalıştırır; tavan değerler gerilemeyi yakalamak içindir. Windows'ta (özellikle HDD ve antivirüs taraması ile) ölçüm henüz yapılmadı.
+
 ## Phase 6 sonuçları — web denetimi, PageSpeed, GA4/GTM, raporlar (2026-12-11)
 | Kontrol | Sonuç |
 |---|---|

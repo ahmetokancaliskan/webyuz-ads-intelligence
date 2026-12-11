@@ -2,7 +2,18 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: SemVer.
 
-## [Unreleased] — Phase 6 (Web sitesi, PageSpeed, GA4/GTM, raporlar)
+## [Unreleased] — Phase 7 (Üretim sertleştirme)
+### Eklendi
+- Açılışta veritabanı kurtarma (ADR-026): hasarlı dosya `recovery/`'ye taşınır (silinmez), en yeni sağlam yedek geri konur; başarısız şema yükseltmesinde yükseltme öncesi yedek geri konur. Bildirim merkezinde kurtarma uyarıları.
+- Yerel servis çökerse otomatik yeniden başlatma (yeni token ve port, 10 dakikada en fazla 3 kez); başarısız durumda "Yeniden dene"; arayüz bağlantı kopunca kendiliğinden yeniden bağlanır. Yeni IPC komutu `restart_backend`.
+- Şifreli yedek dışa/içe aktarma (`.wyzbak`, AES-256-GCM + scrypt). `POST /maintenance/backups/{name}/export`, `POST /maintenance/backups/import`.
+- CI'da `cargo audit`.
+- Yük testi (30 hesap, ~1 milyon satır) ve Türkçe kullanım kılavuzu (`docs/KULLANIM_KILAVUZU.md`).
+### Düzeltildi
+- Hata ekranındaki günlük klasörü yolu (`%APPDATA%\com.webyuz.adsintelligence\logs`).
+- Geri yükleme sırasında canlı veritabanı hasarlıysa açılış hatası.
+
+## [Phase 6] — Web sitesi, PageSpeed, GA4/GTM, raporlar
 ### Eklendi
 - Web Sitesi Denetimi (ADR-023): ana sayfa, robots.txt'ye uyan en fazla 10 site sayfası ve etkin reklamların en fazla 15 açılış sayfası; 17 kural (WEB-001…WEB-017): erişim, HTTPS, yönlendirme, mobil viewport, Google etiketi, GTM kapsayıcısı, telefon bağlantısı, dönüşüm yolu, noindex, hız, başlık/açıklama, güvensiz içerik, sayfa boyutu, farklı alan adı, web dönüşümü olup etiket görülmemesi.
 - SSRF korumalı okuyucu: DNS bir kez çözülür, özel/yerel adreslere bağlantı yok (DNS yeniden bağlama dahil), yönlendirmeler tek tek denetlenir, 2 MB sınırı, en fazla 30 istek.

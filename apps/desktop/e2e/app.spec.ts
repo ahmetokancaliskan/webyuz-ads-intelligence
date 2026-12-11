@@ -109,6 +109,35 @@ test("backup and integrity check work from the UI", async ({ page }) => {
   await expect(page.getByText("Veritabanı bütünlüğü sağlam.")).toBeVisible();
 });
 
+test("encrypted backup can be exported and imported back", async ({ page }) => {
+  await page.goto("/#/settings?tab=data");
+  await page.getByRole("button", { name: "Şimdi yedekle" }).click();
+  const row = page.getByRole("listitem").filter({ hasText: /webyuz-\d{8}T\d{6}Z\.db/ }).first();
+  await row.getByRole("button", { name: "Dışa aktar" }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel("Parola", { exact: true }).fill("kısa");
+  await dlg.getByLabel("Parola (tekrar)").fill("kısa");
+  await dlg.getByRole("button", { name: "Şifrele ve kaydet" }).click();
+  await expect(dlg.getByText("Parola en az 12 karakter olmalı.")).toBeVisible();
+  await dlg.getByLabel("Parola", { exact: true }).fill("çok-gizli-parola-1");
+  await dlg.getByLabel("Parola (tekrar)").fill("çok-gizli-parola-1");
+  const downloadPromise = page.waitForEvent("download");
+  await dlg.getByRole("button", { name: "Şifrele ve kaydet" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.wyzbak$/);
+  const file = await download.path();
+
+  await page.getByRole("button", { name: "Şifreli yedeği içe aktar" }).click();
+  const imp = page.getByRole("dialog");
+  await imp.getByLabel(".wyzbak dosyası").setInputFiles(file);
+  await imp.getByLabel("Parola").fill("yanlis-parola-12345");
+  await imp.getByRole("button", { name: "İçe aktar" }).click();
+  await expect(page.getByText("Dosya açılamadı: parola yanlış veya dosya bozuk.")).toBeVisible();
+  await imp.getByLabel("Parola").fill("çok-gizli-parola-1");
+  await imp.getByRole("button", { name: "İçe aktar" }).click();
+  await expect(page.getByText(/webyuz-\d{8}T\d{6}Z-imported\.db/).first()).toBeVisible();
+});
+
 test("google accounts page is honest about missing setup", async ({ page }) => {
   await page.goto("/#/google-accounts");
   await expect(page.getByRole("heading", { name: "Google Hesapları", exact: true })).toBeVisible();

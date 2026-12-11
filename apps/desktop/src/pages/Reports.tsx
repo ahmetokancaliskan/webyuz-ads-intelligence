@@ -11,6 +11,7 @@ import { Badge, EmptyState, ErrorState, PageHeader, Panel, Skeleton } from "@/co
 import { toast } from "@/components/ui/toast";
 import { qk, useClients } from "@/hooks/queries";
 import { api, ApiError } from "@/lib/api";
+import { saveBlob } from "@/lib/download";
 import type { Client, ReportExport, ReportFormat } from "@/lib/schemas";
 import { formatBytes, formatDateTime } from "@/lib/utils";
 
@@ -19,19 +20,6 @@ const FORMATS: ReportFormat[] = ["pdf", "xlsx", "csv"];
 /** Clients that can be reported: active, with a linked Ads account. */
 export function reportableClients(clients: Client[]): Client[] {
   return clients.filter((c) => !c.archived && c.profile?.ads_account_id);
-}
-
-/** Save a blob through a temporary object URL; the URL is revoked right after. */
-export function saveBlob(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 const errKey = (code: string) => `reportsPage.errors.${code.replace(/[^A-Za-z0-9_]/g, "_")}`;
@@ -57,6 +45,7 @@ export function ReportsPage() {
   const create = useMutation({
     mutationFn: () => api.createReportExport({ client_id: id, date_from: from, date_to: to, language, format }),
     onSuccess: async (r) => {
+      await qc.cancelQueries({ queryKey: qk.reportExports(r.client_id) });
       await qc.invalidateQueries({ queryKey: qk.reportExports(r.client_id) });
       toast(t("reportsPage.created", { name: r.file_name }), "success");
     },
