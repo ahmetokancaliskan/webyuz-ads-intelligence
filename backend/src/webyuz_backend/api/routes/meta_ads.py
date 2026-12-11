@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Literal, cast
 
 from fastapi import APIRouter
 
@@ -16,6 +17,7 @@ from webyuz_backend.schemas.meta_ads import (
     MetaDayOut,
     MetaIdentityOut,
     MetaReportOut,
+    MetaSignalOut,
     MetaStatusOut,
     MetaSyncIn,
     MetaTotalsOut,
@@ -107,5 +109,14 @@ def report(
                 **_totals(c.totals).model_dump(),
             )
             for c in r.campaigns
+        ],
+        signals=[
+            MetaSignalOut(
+                code=s.code,
+                severity=cast(Literal["high", "medium", "info"], s.severity),
+                campaign_id=s.campaign_id,
+                values=dict(s.values),
+            )
+            for s in r.signals
         ],
     )

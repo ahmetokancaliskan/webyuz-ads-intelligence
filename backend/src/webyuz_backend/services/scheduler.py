@@ -35,6 +35,19 @@ POLL_SECONDS = 300
 FIRST_TICK_SECONDS = 60
 
 
+def run_each(*steps: Callable[[], object]) -> Callable[[], None]:
+    """One after-tick callback that runs every step; a failing step does not stop the rest."""
+
+    def _run() -> None:
+        for step in steps:
+            try:
+                step()
+            except Exception:
+                log.exception("scheduler.step_failed")
+
+    return _run
+
+
 class AutoSyncScheduler:
     def __init__(
         self,

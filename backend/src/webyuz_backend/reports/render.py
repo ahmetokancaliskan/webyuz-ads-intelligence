@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from webyuz_backend.reports.builder import Kind, ReportData, Table
 from webyuz_backend.reports.texts import label
 
 FONT_DIR = Path(__file__).parent / "fonts"
+_CURRENCY = re.compile(r"[A-Z]{3}")
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
 
@@ -124,6 +126,8 @@ def to_xlsx(data: ReportData) -> bytes:
     }
 
     def write(ws: Any, t: Table) -> None:
+        own = t.currency if t.currency and _CURRENCY.fullmatch(t.currency) else None
+        fmts = {**formats, "money": f'#,##0.00 "{own}"'} if own else formats
         ws.append([t.title])
         ws.cell(row=ws.max_row, column=1).font = Font(bold=True, size=12)
         if t.note:
@@ -141,8 +145,8 @@ def to_xlsx(data: ReportData) -> bytes:
                 values.append(_safe_text(str(value)) if kind == "text" else value)
             ws.append(values)
             for i, kind in enumerate(kinds, start=1):
-                if kind in formats:
-                    ws.cell(row=ws.max_row, column=i).number_format = formats[kind]
+                if kind in fmts:
+                    ws.cell(row=ws.max_row, column=i).number_format = fmts[kind]
         for i, col in enumerate(t.columns, start=1):
             width = max([len(col.label)] + [len(str(r[i - 1])) for r in t.rows[:200]] + [8])
             ws.column_dimensions[get_column_letter(i)].width = min(60, width + 2)
@@ -232,7 +236,7 @@ def to_pdf(data: ReportData) -> bytes:
             cells = []
             for cell, col in zip(row, t.columns, strict=True):
                 kind, value = _cell(cell, col.kind)
-                text = fmt(value, kind, lang, data.currency)
+                text = fmt(value, kind, lang, t.currency or data.currency)
                 cells.append(p(text, base if kind == "text" else num))
             rows.append(cells)
         text_cols = [i for i, c in enumerate(t.columns) if c.kind == "text"]

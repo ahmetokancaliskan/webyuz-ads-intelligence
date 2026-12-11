@@ -19,10 +19,12 @@ from webyuz_backend.db.models import (
     Client,
     FindingState,
     GoogleAdsAccount,
+    MetaAdAccount,
     SiteAudit,
 )
 from webyuz_backend.reports.texts import Language, label, rule_title, severity
 from webyuz_backend.services.errors import NotFoundError, ServiceError
+from webyuz_backend.services.meta_ads import MetaAdsService
 from webyuz_backend.services.reports import (
     Totals,
     campaign_report,
@@ -49,6 +51,8 @@ class Table:
     columns: list[Column]
     rows: list[list[Any]] = field(default_factory=list)
     note: str | None = None
+    # Money columns of this table use this currency instead of the report's (Meta, ADR-031).
+    currency: str | None = None
 
 
 @dataclass(slots=True)
@@ -234,6 +238,7 @@ def build_report(
     tables.append(st)
     tables.append(_audit_table(session, account.id, lang))
     tables.append(_website_table(session, client.id, lang))
+    tables.extend(_meta_tables(session, client.id, date_from, date_to, lang))
 
     generated = utcnow()
     meta = [
@@ -348,3 +353,97 @@ def _website_table(session: Session, client_id: str, lang: Language) -> Table:
             ]
         )
     return table
+
+
+def _meta_tables(
+    session: Session, client_id: str, date_from: date, date_to: date, lang: Language
+) -> list[Table]:
+    """One table per Meta ad account linked to the client, in that account's currency."""
+    lbl = partial(label, lang)
+    accounts = session.scalars(
+        select(MetaAdAccount)
+        .where(MetaAdAccount.client_id == client_id)
+        .order_by(MetaAdAccount.name, MetaAdAccount.id)
+    ).all()
+    svc = MetaAdsService(session, None, "")
+    tables: list[Table] = []
+    for account in accounts:
+        r = svc.report(account.id, date_from, date_to)
+        currency = account.currency_code or "—"
+        name = account.name or account.account_id
+        table = Table(
+            f"{lbl('meta')}: {name} ({currency})",
+            f"Meta {account.account_id}"[:31],
+            [
+                Column(lbl("campaign")),
+                Column(lbl("status")),
+                Column(lbl("objective")),
+                Column(lbl("impressions"), "int"),
+                Column(lbl("clicks"), "int"),
+                Column(lbl("ctr"), "pct"),
+                Column(lbl("spend"), "money"),
+                Column(lbl("avg_cpc"), "money"),
+            ],
+            currency=currency,
+        )
+        synced = (
+            f"{account.synced_from.isoformat()} – {account.synced_to.isoformat()}"
+            if account.synced_from and account.synced_to
+            else "—"
+        )
+        notes = [f"{lbl('synced_range')}: {synced}", lbl("meta_note")]
+        if not r.coverage_complete:
+            notes.insert(0, lbl("coverage_incomplete"))
+        table.note = " · ".join(notes)
+        t = r.totals
+        if t.impressions or t.clicks or t.spend_micros:
+            table.rows.append(
+                [
+                    lbl("total"),
+                    "—",
+                    "—",
+                    t.impressions,
+                    t.clicks,
+                    t.clicks / t.impressions if t.impressions else None,
+                    _money(t.spend_micros),
+                    _money(t.spend_micros // t.clicks) if t.clicks else None,
+                ]
+            )
+        for c in r.campaigns:
+            ct = c.totals
+            if not (ct.impressions or ct.clicks or ct.spend_micros):
+                continue
+            table.rows.append(
+                [
+                    (c.campaign.name if c.campaign else None) or c.campaign_id,
+                    (c.campaign.effective_status if c.campaign else None) or "—",
+                    (c.campaign.objective if c.campaign else None) or "—",
+                    ct.impressions,
+                    ct.clicks,
+                    ct.clicks / ct.impressions if ct.impressions else None,
+                    _money(ct.spend_micros),
+                    _money(ct.spend_micros // ct.clicks) if ct.clicks else None,
+                ]
+            )
+            if len(table.rows) > TOP_ROWS:
+                break
+        tables.append(table)
+        if r.signals:
+            names = {c.campaign_id: (c.campaign.name if c.campaign else None) for c in r.campaigns}
+            sig = Table(
+                f"{lbl('meta_signals')}: {name}",
+                f"Meta sinyal {account.account_id}"[:31],
+                [
+                    Column(lbl("severity")),
+                    Column(lbl("rule")),
+                    Column(lbl("finding")),
+                    Column(lbl("entity")),
+                ],
+            )
+            for s in r.signals:
+                entity = (names.get(s.campaign_id) or s.campaign_id) if s.campaign_id else name
+                sig.rows.append(
+                    [severity(lang, s.severity), s.code, rule_title(lang, s.code), entity]
+                )
+            tables.append(sig)
+    return tables

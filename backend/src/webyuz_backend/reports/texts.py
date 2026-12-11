@@ -63,6 +63,16 @@ LABELS: dict[str, dict[str, str]] = {
         "no_audit": "Bu hesap için denetim yok.",
         "website": "Web sitesi denetimi",
         "no_website": "Web sitesi denetimi yok.",
+        "meta": "Meta Ads",
+        "total": "Toplam",
+        "meta_signals": "Meta Ads sinyalleri",
+        "objective": "Amaç",
+        "spend": "Harcama",
+        "synced_range": "Senkronize edilen dönem",
+        "meta_note": (
+            "Meta Marketing API'den okunan yerel kopya; tutarlar bu hesabın para biriminde, "
+            "Google Ads rakamlarıyla toplanmaz."
+        ),
         "url": "Adres",
         "rule": "Kural",
         "none": "Yok",
@@ -125,6 +135,16 @@ LABELS: dict[str, dict[str, str]] = {
         "no_audit": "No audit for this account.",
         "website": "Website audit",
         "no_website": "No website audit.",
+        "meta": "Meta Ads",
+        "total": "Total",
+        "meta_signals": "Meta Ads signals",
+        "objective": "Objective",
+        "spend": "Spend",
+        "synced_range": "Synced period",
+        "meta_note": (
+            "Local copy read from the Meta Marketing API; amounts are in this account's "
+            "currency and are not added to Google Ads figures."
+        ),
         "url": "Address",
         "rule": "Rule",
         "none": "None",

@@ -38,6 +38,10 @@ const report = {
   campaigns: [
     { campaign_id: "11", name: "Kış İndirimi", status: "ACTIVE", effective_status: "ACTIVE", objective: "OUTCOME_SALES", daily_budget_micros: 150_000_000, lifetime_budget_micros: null, ...totals },
   ],
+  signals: [
+    { code: "MA-001", severity: "medium", campaign_id: null, values: { status: 9 } },
+    { code: "MA-005", severity: "medium", campaign_id: "11", values: { last_delivery: "2026-12-08" } },
+  ],
 };
 
 function setup(status: Record<string, unknown>, accounts: unknown[] = [account]) {
@@ -91,6 +95,9 @@ describe("meta ads page", () => {
     expect(screen.getAllByText(/1\.530,00/).length).toBeGreaterThan(0);
     expect(screen.getByText(/150,00.*\/ gün/)).toBeInTheDocument();
     expect(screen.getByText(/salt okuma \(Marketing API v27\.0\)/)).toBeInTheDocument();
+    expect(screen.getByText("Reklam hesabı etkin değil")).toBeInTheDocument();
+    expect(screen.getByText(/Meta hesap durumu: Ek süre içinde/)).toBeInTheDocument();
+    expect(screen.getByText(/Kış İndirimi etkin görünüyor ama son 3 gündür gösterim almıyor; son gösterim 2026-12-08/)).toBeInTheDocument();
   });
 
   it("asks for a sync when the account has no data", async () => {

@@ -47,6 +47,15 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 - 1000 müşteri profili: ilk 100'ün listesi **33,5 ms**, Türkçe katlanmış arama **11,4 ms** (TestClient, aynı süreç, Linux konteyner).
 - Bu değerler düşük/orta seviye Windows donanımı için kanıt değildir; Windows ölçümü Phase 1 kabulünde ve Phase 7'de tekrarlanacaktır.
 
+## Phase 8 sonuçları — Meta Ads derinleştirme (2026-12-11)
+| Kontrol | Sonuç |
+|---|---|
+| ruff, mypy --strict (149 dosya), bandit, pip-audit, pnpm audit | Temiz |
+| pytest | **307 geçti**, 2 atlandı (yalnız Windows); `test_meta_ads.py` 26 test (sinyaller, otomatik senkron eklendi), `test_report_exports.py` 2 yeni test |
+| tsc, ESLint, Vitest | Temiz, **89 geçti** (25 dosya); `rule_titles.json` MA-001…MA-006 ile yeniden üretildi |
+| Playwright e2e | **20/20 geçti** |
+| Kapsam | Sinyal koşulları ve muafiyetler (farkındalık amacı, kısa/eksik dönem, duraklatılmış kampanya), sıralama; raporda sinyal; otomatik senkronun ayara ve aralığa uyması, 30 günlük pencere, anahtar hatasında turun durması; rapor Meta tablosunun Meta para birimiyle biçimlenmesi, Google sayfalarının kendi para biriminde kalması, formül benzeri adların etkisizleştirilmesi, bağlı hesap yoksa bölüm olmaması |
+
 ## Phase 8 sonuçları — Meta Ads salt okuma (2026-12-11)
 | Kontrol | Sonuç |
 |---|---|

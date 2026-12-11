@@ -71,7 +71,7 @@ Uygulama Meta reklam hesaplarınızı yalnızca okur, hiçbir şeyi değiştirme
 3. Bu sistem kullanıcısı için yalnızca **ads_read** iznini seçerek süresi dolmayan bir erişim anahtarı oluşturun.
 4. Anahtarı **Ayarlar → Meta Ads**'e yapıştırıp kaydedin ve **Doğrula**'ya basın. Anahtar Windows Credential Manager'da saklanır; sohbette veya başka yerde paylaşmayın.
 
-Sonra **Meta Ads** sayfasında **Hesapları bul**'a basın, hesabın satırındaki düğmeyle son 7/30/90 günün verisini alın. Harcama her hesabın kendi para biriminde gösterilir. Meta verisi otomatik güncellenmez; güncel veri için düğmeye tekrar basın. Meta için denetim kuralları, dönüşümler ve raporlar henüz yok. Uygulamanızda "Uygulama Gizli Anahtarı Gerektir" ayarı açıksa bağlantı reddedilir.
+Sonra **Meta Ads** sayfasında **Hesapları bul**'a basın, hesabın satırındaki düğmeyle son 7/30/90 günün verisini alın. Harcama her hesabın kendi para biriminde gösterilir. **Ayarlar → Genel**'de otomatik senkronizasyon açıksa Meta hesaplarının son 30 günü de aynı aralıkla kendiliğinden alınır. Sayfanın altındaki **Sinyaller** bölümü durmuş teslimat, tıklamasız harcama, düşük tıklama oranı gibi durumları gösterir. Hesabı bir müşteriye bağlarsanız o müşterinin raporuna Meta bölümü eklenir. Meta dönüşümleri henüz okunmuyor. Uygulamanızda "Uygulama Gizli Anahtarı Gerektir" ayarı açıksa bağlantı reddedilir.
 
 ## 7. Yedekleme ve taşıma
 - **Ayarlar → Veri ve yedekleme → Şimdi yedekle**. Uygulama ayrıca her sürüm yükseltmesinden ve geri yüklemeden önce kendiliğinden yedek alır.

@@ -71,7 +71,13 @@
    "WEB-014": "Açılış sayfası farklı alan adında",
    "WEB-015": "Web dönüşümü var ama Google Ads etiketi görülmedi",
    "WEB-016": "Mobil performans skoru düşük",
-   "WEB-017": "Gerçek kullanıcılar sayfayı yavaş buluyor"
+   "WEB-017": "Gerçek kullanıcılar sayfayı yavaş buluyor",
+   "MA-001": "Reklam hesabı etkin değil",
+   "MA-002": "Tıklama amaçlı kampanya tıklama almıyor",
+   "MA-003": "Tıklama oranı hesap ortalamasının çok altında",
+   "MA-004": "Tıklama başı maliyet yüksek",
+   "MA-005": "Etkin kampanyada teslimat durmuş",
+   "MA-006": "Harcama tek kampanyada toplanmış"
   },
   "severity": {
    "critical": "Kritik",
@@ -163,7 +169,13 @@
    "WEB-014": "Landing page on another domain",
    "WEB-015": "Web conversions exist but no Google Ads tag was seen",
    "WEB-016": "Low mobile performance score",
-   "WEB-017": "Real users find the page slow"
+   "WEB-017": "Real users find the page slow",
+   "MA-001": "Ad account is not active",
+   "MA-002": "Click-objective campaign gets no clicks",
+   "MA-003": "Click-through rate far below the account average",
+   "MA-004": "High cost per click",
+   "MA-005": "Delivery stopped on an active campaign",
+   "MA-006": "Spend concentrated in one campaign"
   },
   "severity": {
    "critical": "Critical",

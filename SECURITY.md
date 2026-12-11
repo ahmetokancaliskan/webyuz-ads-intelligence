@@ -15,7 +15,7 @@ Yaklaşım: security-first, en az yetki, fail-closed. Bu belge her güvenlik etk
 
 ## Güven sınırları
 1. Webview ↔ Rust (Tauri IPC) — 2. Webview ↔ yerel backend (loopback HTTP) — 3. Backend ↔ Google API'leri (TLS) —
-4. Backend ↔ AI sağlayıcısı (api.anthropic.com, TLS; yalnızca kullanıcı başlattığında) — 4b. Backend ↔ Meta Graph API (graph.facebook.com, TLS, yalnızca GET; yalnızca kullanıcı başlattığında) — 5. Uygulama ↔ aynı makinedeki diğer süreçler/web sayfaları — 6. Güvenilmeyen içerik (arama terimleri, web sayfaları, reklam metinleri).
+4. Backend ↔ AI sağlayıcısı (api.anthropic.com, TLS; yalnızca kullanıcı başlattığında) — 4b. Backend ↔ Meta Graph API (graph.facebook.com, TLS, yalnızca GET; kullanıcı başlattığında veya kullanıcının açtığı otomatik senkronla, ADR-031) — 5. Uygulama ↔ aynı makinedeki diğer süreçler/web sayfaları — 6. Güvenilmeyen içerik (arama terimleri, web sayfaları, reklam metinleri).
 
 ## Tehditler ve kontroller
 

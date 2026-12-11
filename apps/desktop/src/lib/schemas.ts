@@ -949,5 +949,15 @@ export const metaReportSchema = z.object({
       ...metaTotals,
     }),
   ),
+  signals: z
+    .array(
+      z.object({
+        code: z.string(),
+        severity: z.enum(["high", "medium", "info"]),
+        campaign_id: z.string().nullable(),
+        values: z.record(z.string(), z.union([z.number(), z.string(), z.null()])),
+      }),
+    )
+    .default([]),
 });
 export type MetaReport = z.infer<typeof metaReportSchema>;

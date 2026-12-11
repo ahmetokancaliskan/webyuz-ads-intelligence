@@ -73,6 +73,13 @@ class MetaCampaignOut(MetaTotalsOut):
     lifetime_budget_micros: int | None
 
 
+class MetaSignalOut(BaseModel):
+    code: str
+    severity: Literal["high", "medium", "info"]
+    campaign_id: str | None
+    values: dict[str, float | int | str | None]
+
+
 class MetaReportOut(BaseModel):
     account: MetaAccountOut
     date_from: date
@@ -81,3 +88,4 @@ class MetaReportOut(BaseModel):
     totals: MetaTotalsOut
     days: list[MetaDayOut]
     campaigns: list[MetaCampaignOut]
+    signals: list[MetaSignalOut]

@@ -46,8 +46,8 @@ from webyuz_backend.security.redaction import redact_text
 from webyuz_backend.services.autopilot import AutopilotRunner
 from webyuz_backend.services.changes import ChangeService
 from webyuz_backend.services.errors import ServiceError
-from webyuz_backend.services.meta_ads import GatewayFactory, default_gateway_factory
-from webyuz_backend.services.scheduler import AutoSyncScheduler
+from webyuz_backend.services.meta_ads import GatewayFactory, MetaAutoSync, default_gateway_factory
+from webyuz_backend.services.scheduler import AutoSyncScheduler, run_each
 from webyuz_backend.services.site_audit import HttpFactory, SiteAuditWorker
 from webyuz_backend.services.sync import SyncWorker
 from webyuz_backend.vault.store import KeyringSecretStore, SecretStore, SecretStoreError
@@ -181,7 +181,11 @@ def create_app(
         session_factory, secret_store, settings.keyring_service, runtime, inline=sync_inline
     )
     autopilot = AutopilotRunner(session_factory, secret_store, settings.keyring_service, runtime)
-    scheduler = AutoSyncScheduler(session_factory, worker, after_tick=autopilot.tick)
+    meta_factory = meta_gateway_factory or default_gateway_factory
+    meta_auto = MetaAutoSync(session_factory, secret_store, settings.keyring_service, meta_factory)
+    scheduler = AutoSyncScheduler(
+        session_factory, worker, after_tick=run_each(meta_auto.tick, autopilot.tick)
+    )
     if start_scheduler:
         scheduler.start()
     app.state.webyuz = AppState(
@@ -196,7 +200,8 @@ def create_app(
         autopilot=autopilot,
         ai_provider_factory=ai_provider_factory or AnthropicProvider,
         site_audit=site_worker,
-        meta_gateway_factory=meta_gateway_factory or default_gateway_factory,
+        meta_gateway_factory=meta_factory,
+        meta_auto_sync=meta_auto,
     )
 
     for r in (

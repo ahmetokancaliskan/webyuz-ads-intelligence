@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Iterator
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -427,3 +427,147 @@ def test_meta_module_never_writes() -> None:
     text = "\n".join(p.read_text(encoding="utf-8") for p in src.glob("*.py"))
     for verb in (".post(", ".put(", ".patch(", ".delete(", '"POST"', '"DELETE"'):
         assert verb not in text
+
+
+# -- signals (ADR-031) ---------------------------------------------------------------
+
+from webyuz_backend.services.meta_signals import CampaignFacts, meta_signals  # noqa: E402
+
+
+def _facts(cid: str, **kw: Any) -> CampaignFacts:
+    base: dict[str, Any] = {
+        "objective": "OUTCOME_TRAFFIC",
+        "effective_status": "ACTIVE",
+        "impressions": 10_000,
+        "clicks": 200,
+        "spend_micros": 100_000_000,
+        "days": {},
+    }
+    base.update(kw)
+    return CampaignFacts(campaign_id=cid, **base)
+
+
+def _signals(campaigns: list[CampaignFacts], status: int | None = 1, **kw: Any) -> list[str]:
+    imp = sum(c.impressions for c in campaigns)
+    clk = sum(c.clicks for c in campaigns)
+    spend = sum(c.spend_micros for c in campaigns)
+    args: dict[str, Any] = {
+        "account_status": status,
+        "impressions": imp,
+        "clicks": clk,
+        "spend_micros": spend,
+        "campaigns": campaigns,
+        "date_from": date(2026, 12, 1),
+        "date_to": date(2026, 12, 10),
+        "coverage_complete": True,
+    }
+    args.update(kw)
+    return [f"{s.code}:{s.campaign_id or ''}:{s.severity}" for s in meta_signals(**args)]
+
+
+def test_signal_account_status() -> None:
+    assert _signals([], status=2) == ["MA-001::high"]
+    assert _signals([], status=9) == ["MA-001::medium"]
+    assert _signals([], status=1) == []
+    assert _signals([], status=None) == []
+
+
+def test_signal_spend_without_clicks_only_for_click_objectives() -> None:
+    quiet = _facts("1", clicks=0, impressions=2000)
+    awareness = _facts("2", clicks=0, impressions=2000, objective="OUTCOME_AWARENESS")
+    out = _signals([quiet, awareness, _facts("3"), _facts("4")])
+    assert "MA-002:1:medium" in out
+    assert not any(s.startswith("MA-002:2") for s in out)
+
+
+def test_signal_low_ctr_and_high_cpc() -> None:
+    normal = [
+        _facts(str(i), impressions=10_000, clicks=200, spend_micros=100_000_000) for i in range(3)
+    ]
+    low = _facts("low", impressions=10_000, clicks=20, spend_micros=10_000_000)
+    costly = _facts("cpc", impressions=10_000, clicks=60, spend_micros=300_000_000)
+    out = _signals([*normal, low, costly])
+    assert "MA-003:low:medium" in out
+    assert "MA-004:cpc:medium" in out
+    assert not any(s.startswith(("MA-003:0", "MA-004:0")) for s in out)
+
+
+def test_signal_delivery_stopped() -> None:
+    days = {date(2026, 12, d): (500 if d <= 6 else 0) for d in range(1, 11)}
+    stopped = _facts("s", impressions=3000, days=days)
+    running = _facts("r", impressions=3000, days={date(2026, 12, 10): 100, date(2026, 12, 1): 2900})
+    paused = _facts("p", impressions=3000, days=days, effective_status="PAUSED")
+    out = _signals([stopped, running, paused])
+    assert "MA-005:s:medium" in out
+    assert not any(s.startswith(("MA-005:r", "MA-005:p")) for s in out)
+    # Not judged on a partial or short period.
+    assert not any(s.startswith("MA-005") for s in _signals([stopped], coverage_complete=False))
+    assert not any(s.startswith("MA-005") for s in _signals([stopped], date_from=date(2026, 12, 6)))
+
+
+def test_signal_concentration_and_order() -> None:
+    big = _facts("big", spend_micros=900_000_000)
+    small = [_facts(str(i), spend_micros=40_000_000) for i in range(2)]
+    out = _signals([big, *small], status=3)
+    assert out[0] == "MA-001::high"
+    assert "MA-006:big:info" in out
+    assert out[-1].endswith(":info")
+
+
+def test_report_includes_signals(mclient: TestClient, meta: FakeMeta) -> None:
+    meta.accounts[0] = MetaAdAccountRow(
+        "act_100", "100", "Mağaza TR", "TRY", "Europe/Istanbul", 9, 0, None
+    )
+    _set_token(mclient)
+    mclient.post(f"{BASE}/accounts/discover")
+    synced = mclient.post(f"{BASE}/accounts/act_100/sync", json={"days": 7}).json()
+    rep = mclient.get(
+        f"{BASE}/accounts/act_100/report",
+        params={"date_from": synced["synced_from"], "date_to": synced["synced_to"]},
+    ).json()
+    assert rep["signals"][0] == {
+        "code": "MA-001",
+        "severity": "medium",
+        "campaign_id": None,
+        "values": {"status": 9},
+    }
+
+
+# -- automatic sync (ADR-031) --------------------------------------------------------
+
+
+def _auto(mclient: TestClient) -> Any:
+    return mclient.app.state.webyuz.meta_auto_sync  # type: ignore[attr-defined]
+
+
+def test_auto_sync_follows_settings_and_interval(mclient: TestClient, meta: FakeMeta) -> None:
+    auto = _auto(mclient)
+    assert auto.tick() == []  # no token, auto sync off
+    _set_token(mclient)
+    mclient.post(f"{BASE}/accounts/discover")
+    assert auto.tick() == []  # auto sync off by default
+    assert mclient.patch("/api/v1/settings", json={"auto_sync_enabled": True}).status_code == 200
+    first = auto.tick()
+    assert sorted(first) == ["act_100", "act_200"]
+    accounts = {a["id"]: a for a in mclient.get(f"{BASE}/accounts").json()}
+    assert accounts["act_100"]["last_sync_status"] == "ok"
+    days = date.fromisoformat(accounts["act_100"]["synced_to"]) - date.fromisoformat(
+        accounts["act_100"]["synced_from"]
+    )
+    assert days.days == 29
+    assert auto.tick() == []  # not due again within the interval
+    later = datetime.now(UTC) + timedelta(hours=25)
+    assert sorted(auto.tick(later)) == ["act_100", "act_200"]
+
+
+def test_auto_sync_stops_on_token_error(mclient: TestClient, meta: FakeMeta) -> None:
+    _set_token(mclient)
+    mclient.post(f"{BASE}/accounts/discover")
+    mclient.patch("/api/v1/settings", json={"auto_sync_enabled": True})
+    meta.fail = MetaApiError("meta_token_invalid")
+    attempted = _auto(mclient).tick()
+    assert len(attempted) == 1  # stopped after the first account
+    failed = [
+        a for a in mclient.get(f"{BASE}/accounts").json() if a["last_sync_status"] == "failed"
+    ]
+    assert [a["last_sync_error"] for a in failed] == ["meta_token_invalid"]

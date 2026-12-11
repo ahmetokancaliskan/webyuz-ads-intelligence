@@ -75,7 +75,7 @@ Son güncelleme: 2026-12-11 · Sürüm 0.1.0+ · Aktif faz: **Phase 8 — Click 
 ### Phase 8 — Gelecek genişlemeler (devam ediyor)
 - Click Fraud modülü (ADR-028): Google'ın geçersiz saydığı tıklamalar her senkronda ayrı sorguyla okunur (hesap başına 13 işlem), kampanya/gün olarak saklanır; tıklama kalitesi sinyalleri CQ-001..005, kampanya türüne göre IP hariç tutma destek düzeyi. Kişisel veri, IP veya `click_view` yok; IP hariç tutma yazılmaz.
 - Otopilot (ADR-029): yalnızca tam eşleme negatif, kullanıcının seçtiği hesap/kural/günlük sınır içinde; varsayılan kapalı; hata olursa hesapta kendini durdurur.
-- Meta Ads, salt okuma (ADR-030): sistem kullanıcısı anahtarı (`ads_read`) Ayarlar'dan; hesap keşfi, müşteriye bağlama, kullanıcı başlattığında 7/30/90 günlük kampanya ve hesap metrikleri (gösterim, tıklama, harcama), Meta Ads sayfası. Meta için denetim kuralları, dönüşümler, otomatik senkron, raporlar/AI entegrasyonu ve yazma yok.
+- Meta Ads, salt okuma (ADR-030): sistem kullanıcısı anahtarı (`ads_read`) Ayarlar'dan; hesap keşfi, müşteriye bağlama, kullanıcı başlattığında 7/30/90 günlük kampanya ve hesap metrikleri (gösterim, tıklama, harcama), Meta Ads sayfası. Derinleştirme (ADR-031): otomatik senkron, sinyaller MA-001…MA-006, müşteri raporunda Meta bölümü. Meta dönüşümleri, AI entegrasyonu ve yazma yok.
 - Bekleyen Phase 8 başlıkları: site takip SDK'sı + WebYüz Protect AI, SaaS/lisanslama/multi-tenant.
 
 ## Devam eden (Phase 2 kalan)

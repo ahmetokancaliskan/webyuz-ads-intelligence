@@ -15,6 +15,7 @@ function titles(m: typeof tr) {
   const rules: Record<string, string> = {};
   for (const [id, r] of Object.entries(m.audit.rules)) rules[id] = (r as { title: string }).title;
   for (const [id, r] of Object.entries(m.site.rules)) rules[id] = (r as { title: string }).title;
+  for (const [id, r] of Object.entries(m.meta.signal)) rules[id] = (r as { title: string }).title;
   return { rules, severity: m.audit.severity, categories: m.audit.categories };
 }
 

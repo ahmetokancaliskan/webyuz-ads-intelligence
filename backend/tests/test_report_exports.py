@@ -154,3 +154,85 @@ def test_number_formats() -> None:
     assert fmt(-0.25, "change", "en", "TRY") == "-25.0%"
     assert fmt(0.1, "change", "en", "TRY") == "+10.0%"
     assert fmt(None, "money", "tr", "TRY") == "—"
+
+
+def _link_meta_account(h: Harness, client_id: str, status: int = 1) -> None:
+    """Meta data as a sync would leave it (ADR-030/031), linked to the client."""
+    from webyuz_backend.db.models import MetaAdAccount, MetaCampaign, MetaDailyMetric
+
+    factory = h.client.app.state.webyuz.session_factory  # type: ignore[attr-defined]
+    with factory() as s:
+        s.add(
+            MetaAdAccount(
+                id="act_100",
+                account_id="100",
+                name="Gülüş Meta",
+                currency_code="USD",
+                account_status=status,
+                client_id=client_id,
+                visible=True,
+                synced_from=TODAY - timedelta(days=29),
+                synced_to=TODAY,
+            )
+        )
+        s.add(
+            MetaCampaign(
+                meta_account_id="act_100",
+                campaign_id="11",
+                name="=cmd()",
+                effective_status="ACTIVE",
+                objective="OUTCOME_TRAFFIC",
+            )
+        )
+        for d in range(7):
+            day = TODAY - timedelta(days=d)
+            s.add(
+                MetaDailyMetric(
+                    meta_account_id="act_100",
+                    campaign_id="",
+                    date=day,
+                    impressions=1000,
+                    clicks=20,
+                    spend_micros=12_500_000,
+                )
+            )
+            s.add(
+                MetaDailyMetric(
+                    meta_account_id="act_100",
+                    campaign_id="11",
+                    date=day,
+                    impressions=1000,
+                    clicks=20,
+                    spend_micros=12_500_000,
+                )
+            )
+        s.commit()
+
+
+def test_meta_section_uses_the_meta_account_currency(h: Harness) -> None:
+    cid = client_with_report_data(h)
+    _link_meta_account(h, cid, status=9)
+    wb = load_workbook(io.BytesIO(download(h, export(h, cid, "xlsx", "en")["id"])[0]))
+    assert wb.sheetnames[-2:] == ["Meta 100", "Meta sinyal 100"]
+    ws = wb["Meta 100"]
+    assert ws["A1"].value == "Meta Ads: Gülüş Meta (USD)"
+    values = [[c.value for c in row] for row in ws.iter_rows()]
+    total = next(r for r in values if r[0] == "Total")
+    assert total[3] == 7000
+    assert total[6] == 87.5
+    assert ws.cell(row=values.index(total) + 1, column=7).number_format == '#,##0.00 "USD"'
+    # Google sheets keep the Google account currency.
+    camp = wb["Campaigns"]
+    assert any(c.number_format == '#,##0.00 "TRY"' for row in camp.iter_rows() for c in row)
+    # Campaign names from Meta are neutralised like Google ones.
+    assert any(r[0] == "'=cmd()" for r in values)
+    signals = [[c.value for c in row] for row in wb["Meta sinyal 100"].iter_rows()]
+    assert any(r[1] == "MA-001" and r[2] == "Ad account is not active" for r in signals)
+
+
+def test_no_meta_section_without_a_linked_account(h: Harness) -> None:
+    cid = client_with_report_data(h)
+    wb = load_workbook(io.BytesIO(download(h, export(h, cid, "xlsx")["id"])[0]))
+    assert not any(name.startswith("Meta") for name in wb.sheetnames)
+    pdf = download(h, export(h, cid, "pdf")["id"])[0]
+    assert pdf.startswith(b"%PDF-")

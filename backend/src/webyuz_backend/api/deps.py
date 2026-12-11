@@ -12,7 +12,7 @@ from webyuz_backend.ai.provider import ProviderFactory
 from webyuz_backend.config import Settings
 from webyuz_backend.integrations.google_auth.runtime import GoogleRuntime
 from webyuz_backend.services.autopilot import AutopilotRunner
-from webyuz_backend.services.meta_ads import GatewayFactory
+from webyuz_backend.services.meta_ads import GatewayFactory, MetaAutoSync
 from webyuz_backend.services.scheduler import AutoSyncScheduler
 from webyuz_backend.services.site_audit import SiteAuditWorker
 from webyuz_backend.services.sync import SyncWorker
@@ -33,6 +33,7 @@ class AppState:
     ai_provider_factory: ProviderFactory
     site_audit: SiteAuditWorker
     meta_gateway_factory: GatewayFactory
+    meta_auto_sync: MetaAutoSync
 
 
 def get_state(request: Request) -> AppState:

@@ -38,6 +38,8 @@ from webyuz_backend.repositories.audit import AuditLogRepository
 from webyuz_backend.schemas.credentials import CredentialKind
 from webyuz_backend.services.credentials import CredentialService
 from webyuz_backend.services.errors import ConflictError, NotFoundError, ServiceError
+from webyuz_backend.services.meta_signals import CampaignFacts, MetaSignal, meta_signals
+from webyuz_backend.services.settings import load_settings
 from webyuz_backend.vault.store import SecretStore
 
 GatewayFactory = Callable[[str], MetaGateway]
@@ -143,6 +145,7 @@ class MetaReport:
     totals: Totals
     days: list[tuple[date, Totals]] = field(default_factory=list)
     campaigns: list[CampaignReport] = field(default_factory=list)
+    signals: list[MetaSignal] = field(default_factory=list)
 
 
 class MetaAdsService:
@@ -363,6 +366,7 @@ class MetaAdsService:
         totals = Totals()
         days: dict[date, Totals] = {}
         per_campaign: dict[str, Totals] = {}
+        campaign_days: dict[str, dict[date, int]] = {}
         for r in rows:
             if r.campaign_id == ACCOUNT_LEVEL:
                 totals.add(r.impressions, r.clicks, r.spend_micros)
@@ -371,11 +375,35 @@ class MetaAdsService:
                 per_campaign.setdefault(r.campaign_id, Totals()).add(
                     r.impressions, r.clicks, r.spend_micros
                 )
+                days_of = campaign_days.setdefault(r.campaign_id, {})
+                days_of[r.date] = days_of.get(r.date, 0) + r.impressions
         for cid in campaigns:
             per_campaign.setdefault(cid, Totals())
         ordered = sorted(
             per_campaign.items(),
             key=lambda kv: (-kv[1].spend_micros, -kv[1].impressions, kv[0]),
+        )
+        facts = [
+            CampaignFacts(
+                campaign_id=cid,
+                objective=campaigns[cid].objective if cid in campaigns else None,
+                effective_status=campaigns[cid].effective_status if cid in campaigns else None,
+                impressions=t.impressions,
+                clicks=t.clicks,
+                spend_micros=t.spend_micros,
+                days=campaign_days.get(cid, {}),
+            )
+            for cid, t in ordered
+        ]
+        signals = meta_signals(
+            account_status=account.account_status,
+            impressions=totals.impressions,
+            clicks=totals.clicks,
+            spend_micros=totals.spend_micros,
+            campaigns=facts,
+            date_from=date_from,
+            date_to=date_to,
+            coverage_complete=coverage,
         )
         return MetaReport(
             account=account,
@@ -385,8 +413,77 @@ class MetaAdsService:
             totals=totals,
             days=sorted(days.items()),
             campaigns=[CampaignReport(cid, campaigns.get(cid), t) for cid, t in ordered],
+            signals=signals,
         )
 
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+AUTO_SYNC_DAYS = 30
+AUTO_SYNC_MAX_ACCOUNTS = 10
+# These codes concern the token or the app, not one account: stop the whole tick.
+_STOP_TICK_CODES = frozenset({"meta_token_invalid", "meta_appsecret_required", "meta_rate_limited"})
+
+
+class MetaAutoSync:
+    """Scheduled Meta sync (ADR-031). Follows the Google auto-sync settings.
+
+    Runs only when ``auto_sync_enabled`` is on and a Meta token is stored. An
+    account is due when its last attempt (success or failure) is older than
+    ``auto_sync_interval_hours``; at most ``AUTO_SYNC_MAX_ACCOUNTS`` per tick,
+    never-synced first. Only reads; nothing is written to Meta.
+    """
+
+    def __init__(
+        self,
+        session_factory: Callable[[], Session],
+        store: SecretStore | None,
+        service_name: str,
+        factory: GatewayFactory = default_gateway_factory,
+    ) -> None:
+        self._session_factory = session_factory
+        self._store = store
+        self._service_name = service_name
+        self._factory = factory
+        self._lock = threading.Lock()
+
+    def tick(self, now: datetime | None = None) -> list[str]:
+        """Sync due accounts; returns the ids that were attempted."""
+        if not self._lock.acquire(blocking=False):
+            return []
+        try:
+            now = now or utc_now()
+            with self._session_factory() as session:
+                settings = load_settings(session)
+                svc = MetaAdsService(session, self._store, self._service_name, self._factory)
+                if not settings.auto_sync_enabled or not svc.token_configured():
+                    return []
+                cutoff = now - timedelta(hours=settings.auto_sync_interval_hours)
+                due = [
+                    a
+                    for a in svc.accounts()
+                    if a.visible and (a.last_synced_at is None or _aware(a.last_synced_at) < cutoff)
+                ]
+                due.sort(
+                    key=lambda a: (a.last_synced_at is not None, _aware(a.last_synced_at or now))
+                )
+                attempted: list[str] = []
+                for account in due[:AUTO_SYNC_MAX_ACCOUNTS]:
+                    attempted.append(account.id)
+                    try:
+                        svc.sync(account.id, AUTO_SYNC_DAYS, now)
+                        session.commit()
+                    except ServiceError as exc:
+                        session.rollback()
+                        if exc.code in _STOP_TICK_CODES:
+                            break
+                return attempted
+        finally:
+            self._lock.release()
+
+
+def _aware(dt: datetime) -> datetime:
+    """SQLite returns naive datetimes; they are stored as UTC."""
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)

@@ -11,8 +11,11 @@ import { Badge, EmptyState, ErrorState, PageHeader, Panel, Skeleton } from "@/co
 import { toast } from "@/components/ui/toast";
 import { qk, useClients } from "@/hooks/queries";
 import { api, ApiError } from "@/lib/api";
-import type { MetaAccount } from "@/lib/schemas";
+import type { MetaAccount, MetaReport } from "@/lib/schemas";
 import { cn, formatDateTime } from "@/lib/utils";
+
+type Signal = MetaReport["signals"][number];
+const severityTone: Record<Signal["severity"], "danger" | "warning" | "neutral"> = { high: "danger", medium: "warning", info: "neutral" };
 
 const RANGES = [7, 30, 90] as const;
 type Range = (typeof RANGES)[number];
@@ -93,6 +96,24 @@ export function MetaAdsPage() {
   });
   const r = report.data;
   const { money, num, pct } = useFormatters(selected?.currency_code ?? null);
+
+  const signalText = (sig: Signal) => {
+    const v = sig.values;
+    const n = (k: string) => (typeof v[k] === "number" ? (v[k] as number) : null);
+    const c = r?.campaigns.find((x) => x.campaign_id === sig.campaign_id);
+    return t(`meta.signal.${sig.code}.body`, {
+      status: t(`meta.accountStatus.${accountStatusKey(n("status"))}`),
+      campaign: c?.name ?? (sig.campaign_id ? t("meta.unknownCampaign", { id: sig.campaign_id }) : ""),
+      impressions: num(n("impressions")),
+      spend: money(n("spend_micros")),
+      ctr: pct(n("ctr")),
+      accountCtr: pct(n("account_ctr")),
+      cpc: money(n("cpc_micros")),
+      accountCpc: money(n("account_cpc_micros")),
+      share: pct(n("share")),
+      date: typeof v.last_delivery === "string" ? v.last_delivery : "",
+    });
+  };
 
   const header = <PageHeader title={t("meta.title")} subtitle={t("meta.subtitle", { version: status.data?.api_version ?? "" })} />;
 
@@ -323,6 +344,29 @@ export function MetaAdsPage() {
                   </div>
                 )}
               </>
+            )}
+          </Panel>
+        ) : null}
+
+        {selected && range && r ? (
+          <Panel title={t("meta.signalsTitle")} actions={<Badge>{r.signals.length}</Badge>}>
+            {!r.signals.length ? (
+              <EmptyState title={t("meta.noSignals")} body={t("meta.noSignalsBody")} />
+            ) : (
+              <ul className="divide-y divide-border">
+                {r.signals.map((sig, i) => (
+                  <li key={`${sig.code}-${sig.campaign_id ?? ""}-${i}`} className="flex gap-3 px-4 py-2.5 text-xs">
+                    <Badge tone={severityTone[sig.severity]}>{t(`meta.severity.${sig.severity}`)}</Badge>
+                    <div className="min-w-0">
+                      <div className="font-medium">
+                        <span className="mr-1.5 text-fg-faint tabular-nums">{sig.code}</span>
+                        {t(`meta.signal.${sig.code}.title`, { defaultValue: sig.code })}
+                      </div>
+                      <p className="mt-0.5 text-fg-muted">{signalText(sig)}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
           </Panel>
         ) : null}
