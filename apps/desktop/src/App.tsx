@@ -11,6 +11,7 @@ import { AIAssistantPage } from "@/pages/AIAssistant";
 import { AuditCenterPage } from "@/pages/AuditCenter";
 import { BudgetPage } from "@/pages/Budget";
 import { CampaignsPage } from "@/pages/Campaigns";
+import { ClickFraudPage } from "@/pages/ClickFraud";
 import { ClientsPage } from "@/pages/Clients";
 import { ConversionsPage } from "@/pages/Conversions";
 import { GoogleAccountsPage } from "@/pages/GoogleAccounts";
@@ -40,6 +41,7 @@ const AVAILABLE: Record<string, React.ComponentType> = {
   aiAssistant: AIAssistantPage,
   history: HistoryPage,
   websiteAudit: WebsiteAuditPage,
+  clickFraud: ClickFraudPage,
   reports: ReportsPage,
   notifications: NotificationsPage,
   settings: SettingsPage,

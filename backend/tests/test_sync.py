@@ -234,7 +234,7 @@ def test_sync_all_uses_right_login_and_window(h: Harness) -> None:
     j = by_account[ids["2222222222"]]
     assert j["date_to"] == TODAY.isoformat()
     assert j["date_from"] == (TODAY - timedelta(days=29)).isoformat()
-    assert j["operations_used"] == 12
+    assert j["operations_used"] == 13
     # 2 campaigns + 2 campaign days + 2 ad groups + 2 keywords + 2 keyword days + 3 term rows
     # + 2 ads + 2 ad days + 3 conversion actions + 2 hour/device rows + 2 location rows
     assert j["rows_written"] == 24
@@ -338,7 +338,7 @@ def test_audit_streams_are_stored_and_summed(h: Harness) -> None:
         assert (seg.hour, seg.device, seg.clicks, seg.cost_micros) == (21, "MOBILE", 35, 175e6)
         views = {r.view: r.dimension for r in s.query(LocationDailyMetric).all()}
         assert views == {"user_location": "targeted", "geographic": "AREA_OF_INTEREST"}
-        assert s.query(SyncJob).filter_by(ads_account_id=acc).one().data_version == 2
+        assert s.query(SyncJob).filter_by(ads_account_id=acc).one().data_version == 3
 
 
 def test_sync_after_upgrade_backfills_new_streams(h: Harness) -> None:
@@ -393,7 +393,7 @@ def test_retryable_errors_are_retried(h: Harness) -> None:
     job = jobs(h)[0]
     assert job["status"] == "succeeded"
     assert job["attempts"] == 2
-    assert job["operations_used"] == 13  # the failed request counts too
+    assert job["operations_used"] == 14  # the failed request counts too
 
 
 def test_permission_error_fails_without_retry(h: Harness) -> None:

@@ -9,7 +9,7 @@ Bu kılavuz uygulamayı kullanan kişi içindir. Geliştirme ayrıntıları `REA
 - Varsayılan çalışma modu **Denetim modu**dur: reklam hesaplarında hiçbir değişiklik yapılmaz.
 - Değişiklik yalnızca **Asistan modunda**, her biri için ayrı onayınızla ve yalnızca dört geri alınabilir işlemle yapılır: anahtar kelime duraklatma/etkinleştirme, kampanya negatif anahtar kelimesi ekleme/kaldırma.
 - Google kullanıcı adı ve şifreniz hiçbir zaman istenmez ve saklanmaz. Erişim anahtarları yalnızca **Windows Credential Manager**'da tutulur.
-- Menüde "Planlandı" etiketiyle görünen modüller (ör. Click Fraud, Business Profile) henüz çalışmaz ve veri göstermez.
+- Menüde "Planlandı" etiketiyle görünen modüller (ör. Business Profile) henüz çalışmaz ve veri göstermez.
 
 ## 2. Kurulum
 1. GitHub Actions'taki `webyuz-ads-intelligence-windows-unsigned` paketinden `.exe` (NSIS) veya `.msi` kurulum dosyasını indirin.
@@ -48,6 +48,7 @@ Uygulama kendi Google Cloud projenizle çalışır. Adımlar `GOOGLE_ADS_API_SET
 - **Optimizasyon Önerileri / Bütçe Analizi:** Tüm hesapların bulguları ve bütçe kullanımı.
 - **Yapay Zekâ Analizi:** Varsayılan kapalıdır. Açmak için Ayarlar → Yapay zekâ'da kendi Anthropic API anahtarınızı girin ve aylık harcama sınırı belirleyin. Gönderilecek veri ve en kötü durum maliyeti istekten önce gösterilir. Yapay zekâ yalnızca öneri üretir, hesapta değişiklik yapamaz.
 - **Web Sitesi Denetimi:** Müşterinin sitesini ve reklamların açılış sayfalarını okur (en fazla 30 istek; yerel ağ adresleri engellenir). İsteğe bağlı PageSpeed ve GA4/GTM kontrolleri aynı ekrandadır.
+- **Click Fraud:** Google'ın geçersiz saydığı (ve ücretlendirmediği) tıklamaların oranı, kampanya ve gün kırılımı, dikkat gerektiren sinyaller. Yüksek oran, reklamın düşük kaliteli trafiğe açık olduğunu gösterir; faturalanan tıklamaların sahte olduğunu kanıtlamaz. Google tıklayanların IP adresini vermez; uygulama IP engellemez, yalnızca kampanya türünün IP hariç tutmayı hangi düzeyde desteklediğini gösterir.
 - **Raporlar:** Müşteri, tarih aralığı, dil (TR/EN) ve biçim (PDF, Excel, CSV) seçip **Raporu oluştur**. Dosyalar bu bilgisayarda saklanır, müşteri başına en yeni 50 rapor tutulur.
 - **Bildirimler:** Yetki, eşitleme hatası, API bütçesi ve veritabanı kurtarma uyarıları. Sorun giderilince bildirim kendiliğinden kaybolur.
 

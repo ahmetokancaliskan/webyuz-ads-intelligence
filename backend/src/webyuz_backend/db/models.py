@@ -251,6 +251,10 @@ class SyncJob(Base):
     # Which set of streams the sync read (services/sync.py SYNC_DATA_VERSION).
     data_version: Mapped[int] = mapped_column(default=1, server_default="1")
     error_code: Mapped[str | None] = mapped_column(String(120))
+    # Click-quality stream (ADR-028): "ok", "unavailable" (Google rejected the
+    # query; the rest of the sync still succeeded) or NULL (not read by this job).
+    invalid_clicks_status: Mapped[str | None] = mapped_column(String(16))
+    invalid_clicks_error: Mapped[str | None] = mapped_column(String(120))
 
 
 class Campaign(Base):
@@ -318,6 +322,24 @@ class SegmentDailyMetric(Base):
     cost_micros: Mapped[int] = mapped_column(BigInteger, default=0)
     conversions: Mapped[float] = mapped_column(Float, default=0.0)
     conversions_value_micros: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class InvalidClickDailyMetric(Base):
+    """Clicks Google filtered as invalid, per campaign and day (ADR-028).
+
+    ``clicks`` are the non-filtered clicks of the same API row. Google does not
+    charge for invalid clicks; nothing here identifies a person or an IP address.
+    """
+
+    __tablename__ = "invalid_click_daily_metrics"
+
+    ads_account_id: Mapped[str] = mapped_column(
+        ForeignKey("google_ads_accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    campaign_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    clicks: Mapped[int] = mapped_column(BigInteger, default=0)
+    invalid_clicks: Mapped[int] = mapped_column(BigInteger, default=0)
 
 
 class LocationDailyMetric(Base):

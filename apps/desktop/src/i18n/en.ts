@@ -39,6 +39,54 @@ export const en: Messages = {
     migrationFailed: "This version could not upgrade the database. Your data is safe: the pre-upgrade backup was put back. Install the previous version, or send the log file to support.",
   },
   palette: { placeholder: "Search pages or commands…", short: "Search or jump…", empty: "No results.", navigation: "Navigation", actions: "Commands", newClient: "New client", toggleTheme: "Toggle light/dark", backupNow: "Back up now" },
+  clickQuality: {
+    title: "Click Fraud",
+    subtitle: "Clicks Google counted as invalid, and click quality signals",
+    honesty:
+      "Google filters the clicks it considers invalid out of your reports and does not charge for them. The rates here show how exposed a campaign is to low-quality traffic; they do not prove that billed clicks are fraudulent, or that they are clean. The Google Ads API does not provide the IP addresses of people who click, and this screen holds no personal data.",
+    unavailable: "Google returned no invalid click data for this account (code: {{code}}). The rest of the data was synced.",
+    points: "pts",
+    kpi: { invalid: "Invalid clicks", valid: "Valid clicks", rate: "Invalid rate", previousRate: "Previous period rate" },
+    signalsTitle: "Signals",
+    noSignals: "No signals need attention",
+    noSignalsBody: "Nothing in the selected range crossed a threshold. Rates are not judged at low volume.",
+    severity: { high: "High", medium: "Medium", info: "Info" },
+    signal: {
+      "CQ-001": {
+        title: "High invalid click rate in the account",
+        body: "{{invalid}} of {{total}} clicks ({{rate}}) were counted as invalid. Google does not charge for them; a high rate shows the ads reach low-quality traffic. Review network and placement settings.",
+      },
+      "CQ-002": {
+        title: "Invalid click rate rose against the previous period",
+        body: "The rate went from {{previous}} to {{rate}}. Check whether targeting, networks or placements changed in the same period.",
+      },
+      "CQ-003": {
+        title: "Campaign rate well above the account average",
+        body: "{{campaign}}: {{invalid}} of {{total}} clicks ({{rate}}) were invalid; account average {{account}}.",
+      },
+      "CQ-004": {
+        title: "Partner networks are on in a high-rate campaign",
+        body: "{{campaign}} has these networks on: {{networks}}. Rate {{rate}}. Review their share in a segment report; turning them off is your decision.",
+      },
+      "CQ-005": {
+        title: "Daily rate spike",
+        body: "On {{date}} the rate was {{rate}} ({{invalid}} invalid clicks); the usual daily rate in the period is {{baseline}}.",
+      },
+    },
+    network: { searchPartners: "Search partners", display: "Display Network" },
+    campaignsTitle: "Campaigns",
+    empty: "No invalid click data",
+    emptyBody: "No invalid click data was synced for this range. Use “Sync” to read it from Google Ads.",
+    daysTitle: "Daily",
+    col: { ip: "IP exclusion", date: "Date" },
+    ip: { campaign: "Campaign or account level", account: "Account level only", unknown: "Not verified" },
+    ipHint: "At which level the campaign type supports IP exclusions, per the Google Ads help page",
+    ipTitle: "About IP exclusions",
+    ipBody:
+      "Campaign-level IP exclusions are not available for Video, Hotel, App, Performance Max and Smart Display campaigns; up to 500 account-level IP exclusions apply to every campaign. This app does not build IP lists and does not apply IP exclusions. Traffic from the same IP alone is not evidence of fraud.",
+    plannedBody:
+      "Planned (after Phase 8): a lightweight tracking SDK placed on the client's website with consent, and the WebYüz Protect AI integration. They will be built separately under KVKK and data-minimisation rules; nothing is collected today.",
+  },
   planned: {
     title: "{{name}} is not available yet",
     body: "This module ships in Phase {{phase}}. No data is shown here so that an unfinished screen never looks like it works.",
@@ -74,7 +122,7 @@ export const en: Messages = {
     last: "Last {{n}} days",
     sync: "Sync",
     syncAll: "Sync all",
-    syncAllHint: "Queues every accessible ad account. Each account uses about 12 API operations.",
+    syncAllHint: "Queues every accessible ad account. Each account uses about 13 API operations.",
     syncDone: "Sync completed.",
     syncFailed: "Sync failed (code: {{code}}).",
     alreadyRunning: "A sync is already running for this account.",

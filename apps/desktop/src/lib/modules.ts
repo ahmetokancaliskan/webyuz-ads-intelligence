@@ -48,7 +48,7 @@ export const MODULES: AppModule[] = [
   { id: "budget", path: "/budget", icon: Wallet, status: "available" },
   { id: "aiAssistant", path: "/ai", icon: Bot, status: "available" },
   { id: "websiteAudit", path: "/website-audit", icon: Globe, status: "available" },
-  { id: "clickFraud", path: "/click-fraud", icon: ShieldAlert, status: "planned", phase: 8 },
+  { id: "clickFraud", path: "/click-fraud", icon: ShieldAlert, status: "available" },
   { id: "reports", path: "/reports", icon: FileText, status: "available" },
   { id: "history", path: "/history", icon: History, status: "available" },
   { id: "notifications", path: "/notifications", icon: Bell, status: "available" },

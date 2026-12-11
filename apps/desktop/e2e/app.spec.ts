@@ -43,14 +43,15 @@ test("server-side validation errors are shown on the field", async ({ page }) =>
   await expect(page.getByText("GTM-XXXXXXX biçiminde olmalı")).toBeVisible();
 });
 
-test("command palette navigates and planned modules state their phase", async ({ page }) => {
+test("command palette navigates to click fraud, which needs a synced account", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Genel Bakış" })).toBeVisible();
   await page.keyboard.press("Control+k");
   await page.getByPlaceholder("Bir sayfa veya komut arayın…").fill("Click Fraud");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Click Fraud henüz kullanılamıyor")).toBeVisible();
-  await expect(page.getByText(/Phase 8/).first()).toBeVisible();
+  await expect(page.getByText("Senkronize edilebilecek reklam hesabı yok")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("henüz kullanılamıyor");
+  await expect(page.locator("main")).not.toContainText("%");
 });
 
 test("settings: audit mode is enforced, credentials are write-only", async ({ page }) => {

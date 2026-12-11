@@ -186,6 +186,21 @@ class LocationDayRow:
     metrics: MetricValues
 
 
+@dataclass(frozen=True, slots=True)
+class InvalidClickDayRow:
+    """Campaign clicks Google filtered as invalid, per day (ADR-028).
+
+    ``clicks`` are the billable (non-filtered) clicks of the same row, so the
+    invalid click rate is ``invalid_clicks / (clicks + invalid_clicks)``, the
+    definition of ``metrics.invalid_click_rate``. No IP address is available.
+    """
+
+    campaign_id: str
+    date: date
+    clicks: int
+    invalid_clicks: int
+
+
 class AdsError(Exception):
     """Classified Google Ads / transport failure. ``code`` is safe to store and show."""
 
@@ -243,6 +258,10 @@ class AdsGateway(Protocol):
     def segment_daily_metrics(
         self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
     ) -> list[SegmentDayRow]: ...
+
+    def invalid_click_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[InvalidClickDayRow]: ...
 
     def location_daily_metrics(
         self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date

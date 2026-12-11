@@ -16,6 +16,7 @@ import {
   adsAccountSchema,
   apiErrorSchema,
   campaignReportSchema,
+  clickQualitySchema,
   authFlowSchema,
   authStartSchema,
   appSettingsSchema,
@@ -176,6 +177,8 @@ export const api = {
   syncUsage: () => request("GET", "/sync/usage", syncUsageSchema),
   campaignReport: (accountId: string, from: string, to: string) =>
     request("GET", `/reports/campaigns${qs({ account_id: accountId, date_from: from, date_to: to })}`, campaignReportSchema),
+  clickQuality: (accountId: string, from: string, to: string) =>
+    request("GET", `/reports/click-quality${qs({ account_id: accountId, date_from: from, date_to: to })}`, clickQualitySchema),
   keywordReport: (accountId: string, from: string, to: string) =>
     request("GET", `/reports/keywords${qs({ account_id: accountId, date_from: from, date_to: to })}`, keywordReportSchema),
   notifications: () => request("GET", "/notifications", notificationsSchema),

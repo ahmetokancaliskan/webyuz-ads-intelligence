@@ -47,6 +47,15 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 - 1000 müşteri profili: ilk 100'ün listesi **33,5 ms**, Türkçe katlanmış arama **11,4 ms** (TestClient, aynı süreç, Linux konteyner).
 - Bu değerler düşük/orta seviye Windows donanımı için kanıt değildir; Windows ölçümü Phase 1 kabulünde ve Phase 7'de tekrarlanacaktır.
 
+## Phase 8 sonuçları — Click Fraud modülü (2026-12-11)
+| Kontrol | Sonuç |
+|---|---|
+| ruff, mypy --strict (137 dosya), bandit, pip-audit, pnpm audit | Temiz |
+| pytest | **267 geçti**, 2 atlandı (yalnız Windows); yeni `test_click_quality.py` (10 test) |
+| tsc, ESLint, Vitest | Temiz, **82 geçti** (23 dosya) |
+| Playwright e2e | **19/19 geçti** (komut paleti → Click Fraud, eşitlenmiş hesap olmadan rakam yok) |
+| Click Fraud (`test_click_quality.py`) | Sorguda kişisel veri yok (`click_view` okunmaz), senkronda saklama ve aynı gün satırlarının birleşmesi, oran tanımı, sinyaller ve sıralama, reddedilen sorguda senkronun sürmesi ve "kullanılamıyor" durumu, geçici hatada yeniden deneme, pencerenin yeniden yazılması, doğrulama hataları, düşük hacimde değerlendirme yapılmaması, önceki döneme göre artış, sıçrama için en az 7 günlük taban, IP hariç tutma düzeyleri |
+
 ## Phase 7 sonuçları — üretim sertleştirme (2026-12-11)
 | Kontrol | Sonuç |
 |---|---|

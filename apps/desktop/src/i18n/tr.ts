@@ -64,6 +64,54 @@ export const tr = {
     toggleTheme: "Açık/koyu tema",
     backupNow: "Şimdi yedekle",
   },
+  clickQuality: {
+    title: "Click Fraud",
+    subtitle: "Google'ın geçersiz saydığı tıklamalar ve tıklama kalitesi sinyalleri",
+    honesty:
+      "Google, geçersiz saydığı tıklamaları raporlardan ayıklar ve faturalandırmaz. Buradaki oranlar kampanyanın düşük kaliteli trafiğe ne kadar açık olduğunu gösterir; faturalanan tıklamaların sahte olduğunu ya da temiz olduğunu kanıtlamaz. Google Ads API tıklayan kişilerin IP adresini vermez ve bu ekran kişiye ait veri içermez.",
+    unavailable: "Google bu hesap için geçersiz tıklama verisini döndürmedi (kod: {{code}}). Diğer veriler senkronize edildi.",
+    points: "puan",
+    kpi: { invalid: "Geçersiz tıklama", valid: "Geçerli tıklama", rate: "Geçersiz oranı", previousRate: "Önceki dönem oranı" },
+    signalsTitle: "Sinyaller",
+    noSignals: "Dikkat gerektiren sinyal yok",
+    noSignalsBody: "Seçilen aralıkta eşikleri aşan bir durum bulunmadı. Düşük hacimde oranlar değerlendirilmez.",
+    severity: { high: "Yüksek", medium: "Orta", info: "Bilgi" },
+    signal: {
+      "CQ-001": {
+        title: "Hesapta geçersiz tıklama oranı yüksek",
+        body: "{{total}} tıklamanın {{invalid}} tanesi ({{rate}}) geçersiz sayıldı. Google bunları faturalandırmaz; yüksek oran, reklamların düşük kaliteli trafiğe açık olduğunu gösterir. Ağ ve yerleşim ayarlarını gözden geçirin.",
+      },
+      "CQ-002": {
+        title: "Geçersiz tıklama oranı önceki döneme göre arttı",
+        body: "Oran {{previous}} düzeyinden {{rate}} düzeyine çıktı. Aynı dönemde hedefleme, ağ veya yerleşim değişikliği olup olmadığını kontrol edin.",
+      },
+      "CQ-003": {
+        title: "Kampanyanın oranı hesap ortalamasının belirgin üzerinde",
+        body: "{{campaign}}: {{total}} tıklamanın {{invalid}} tanesi ({{rate}}) geçersiz; hesap ortalaması {{account}}.",
+      },
+      "CQ-004": {
+        title: "Yüksek oranlı kampanyada ortak ağlar açık",
+        body: "{{campaign}} için şu ağlar açık: {{networks}}. Oran {{rate}}. Bu ağların katkısını segment raporunda inceleyin; kapatma kararı sizindir.",
+      },
+      "CQ-005": {
+        title: "Günlük oranda sıçrama",
+        body: "{{date}} tarihinde oran {{rate}} ({{invalid}} geçersiz tıklama); dönemin olağan günlük oranı {{baseline}}.",
+      },
+    },
+    network: { searchPartners: "Arama ağı iş ortakları", display: "Görüntülü Reklam Ağı" },
+    campaignsTitle: "Kampanyalar",
+    empty: "Geçersiz tıklama verisi yok",
+    emptyBody: "Bu aralık için geçersiz tıklama verisi senkronize edilmedi. “Senkronize et” ile Google Ads'ten okuyun.",
+    daysTitle: "Günlük",
+    col: { ip: "IP hariç tutma", date: "Tarih" },
+    ip: { campaign: "Kampanya veya hesap düzeyi", account: "Yalnızca hesap düzeyi", unknown: "Doğrulanmadı" },
+    ipHint: "Google Ads yardım sayfasına göre kampanya türünün IP hariç tutmayı hangi düzeyde desteklediği",
+    ipTitle: "IP hariç tutma hakkında",
+    ipBody:
+      "Kampanya düzeyinde IP hariç tutma Video, Otel, Uygulama, Performance Max ve Akıllı Görüntülü kampanyalarda yoktur; hesap düzeyinde en fazla 500 IP tüm kampanyalara uygulanır. Bu uygulama IP listesi üretmez ve IP hariç tutma uygulamaz. Yalnızca aynı IP'den gelen trafik tek başına sahtekârlık kanıtı sayılmaz.",
+    plannedBody:
+      "Planlanan (Phase 8 sonrası): müşterinin web sitesine izinle yerleştirilecek hafif bir takip SDK'sı ve WebYüz Protect AI entegrasyonu. Bu bölümler KVKK ve veri minimizasyonu kurallarıyla ayrıca geliştirilecek; şu an veri toplamaz.",
+  },
   planned: {
     title: "{{name}} henüz kullanılamıyor",
     body: "Bu modül Phase {{phase}} kapsamında geliştirilecek. Çalışmayan bir ekranı çalışıyor gibi göstermemek için burada veri gösterilmiyor.",
@@ -110,7 +158,7 @@ export const tr = {
     last: "Son {{n}} gün",
     sync: "Senkronize et",
     syncAll: "Tümünü senkronize et",
-    syncAllHint: "Erişilebilen tüm reklam hesaplarını sıraya alır. Her hesap yaklaşık 12 API işlemi harcar.",
+    syncAllHint: "Erişilebilen tüm reklam hesaplarını sıraya alır. Her hesap yaklaşık 13 API işlemi harcar.",
     syncDone: "Senkronizasyon tamamlandı.",
     syncFailed: "Senkronizasyon başarısız oldu (kod: {{code}}).",
     alreadyRunning: "Bu hesap için zaten çalışan bir senkronizasyon var.",

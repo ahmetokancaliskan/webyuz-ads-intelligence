@@ -94,7 +94,7 @@ def _seed(settings: Settings) -> tuple[Any, list[str], dict[str, int]]:
                     status="succeeded",
                     date_from=TODAY - timedelta(days=CAMPAIGN_DAYS - 1),
                     date_to=TODAY,
-                    data_version=2,
+                    data_version=3,
                 )
             )
             for c in range(CAMPAIGNS):

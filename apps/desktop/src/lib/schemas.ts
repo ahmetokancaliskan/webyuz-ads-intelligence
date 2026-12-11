@@ -348,6 +348,50 @@ export const keywordReportSchema = z.object({
 });
 export type KeywordReport = z.infer<typeof keywordReportSchema>;
 
+const clickCountsShape = { clicks: z.number().int(), invalid_clicks: z.number().int(), rate: z.number().nullable() };
+
+/** Invalid clicks Google filtered (ADR-028). No IP address or per-click data exists here. */
+export const clickQualitySchema = z.object({
+  account_id: z.string(),
+  customer_id: z.string(),
+  account_name: z.string().nullable(),
+  currency_code: z.string().nullable(),
+  time_zone: z.string().nullable(),
+  date_from: z.string(),
+  date_to: z.string(),
+  previous_from: z.string(),
+  previous_to: z.string(),
+  synced_from: z.string().nullable(),
+  synced_to: z.string().nullable(),
+  coverage_complete: z.boolean(),
+  last_synced_at: z.string().nullable(),
+  stream_status: z.enum(["ok", "unavailable"]).nullable(),
+  stream_error: z.string().nullable(),
+  totals: z.object(clickCountsShape),
+  previous_totals: z.object(clickCountsShape),
+  days: z.array(z.object({ ...clickCountsShape, date: z.string() })),
+  campaigns: z.array(
+    z.object({
+      ...clickCountsShape,
+      campaign_id: z.string(),
+      name: z.string().nullable(),
+      status: z.string().nullable(),
+      channel_type: z.string().nullable(),
+      ip_exclusion: z.enum(["campaign", "account", "unknown"]),
+    }),
+  ),
+  signals: z.array(
+    z.object({
+      code: z.enum(["CQ-001", "CQ-002", "CQ-003", "CQ-004", "CQ-005"]),
+      severity: z.enum(["info", "medium", "high"]),
+      campaign_id: z.string().nullable(),
+      date: z.string().nullable(),
+      values: z.record(z.string(), z.union([z.number(), z.string(), z.boolean(), z.null()])),
+    }),
+  ),
+});
+export type ClickQuality = z.infer<typeof clickQualitySchema>;
+
 export const searchTermReportSchema = z.object({
   ...coverageShape,
   total: z.number().int(),

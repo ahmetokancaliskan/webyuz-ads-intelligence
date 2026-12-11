@@ -19,6 +19,7 @@ from webyuz_backend.api.routes import (
     ai,
     audit,
     changes,
+    click_quality,
     clients,
     credentials,
     google,
@@ -204,6 +205,7 @@ def create_app(
         changes.router,
         site_audit.router,
         report_exports.router,
+        click_quality.router,
     ):
         app.include_router(r, prefix=API_PREFIX)
 

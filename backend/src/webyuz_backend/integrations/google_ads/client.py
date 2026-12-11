@@ -22,6 +22,7 @@ from webyuz_backend.integrations.google_ads.gateway import (
     ClientNode,
     ConversionActionRow,
     CustomerInfo,
+    InvalidClickDayRow,
     KeywordDayRow,
     KeywordRow,
     LocationDayRow,
@@ -71,6 +72,11 @@ SEGMENT_METRICS_SELECT = (
     "SELECT segments.date, segments.hour, segments.device, "
     "metrics.impressions, metrics.clicks, metrics.cost_micros, "
     "metrics.conversions, metrics.conversions_value FROM campaign"
+)
+# Read separately from the main campaign query: if Google rejects the field
+# combination for an account, only the click-quality stream is lost (ADR-028).
+INVALID_CLICKS_SELECT = (
+    "SELECT campaign.id, segments.date, metrics.clicks, metrics.invalid_clicks FROM campaign"
 )
 USER_LOCATION_SELECT = (
     "SELECT user_location_view.country_criterion_id, user_location_view.targeting_location, "
@@ -427,6 +433,20 @@ class GoogleAdsGateway:
                 hour=int(row.segments.hour),
                 device=_enum_name(row.segments.device) or "UNKNOWN",
                 metrics=_metric_values(row.metrics),
+            )
+            for row in self._search(customer_id, query, login_customer_id)
+        ]
+
+    def invalid_click_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[InvalidClickDayRow]:
+        query = INVALID_CLICKS_SELECT + _between(date_from, date_to)
+        return [
+            InvalidClickDayRow(
+                campaign_id=str(row.campaign.id),
+                date=date.fromisoformat(row.segments.date),
+                clicks=int(row.metrics.clicks),
+                invalid_clicks=int(row.metrics.invalid_clicks),
             )
             for row in self._search(customer_id, query, login_customer_id)
         ]

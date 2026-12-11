@@ -34,6 +34,7 @@ from webyuz_backend.db.models import (
     ConversionAction,
     GoogleAdsAccount,
     GoogleConnection,
+    InvalidClickDailyMetric,
     Keyword,
     KeywordDailyMetric,
     LocationDailyMetric,
@@ -49,6 +50,7 @@ from webyuz_backend.integrations.google_ads.gateway import (
     AdsError,
     AdsGateway,
     ConversionActionRow,
+    InvalidClickDayRow,
     KeywordDayRow,
     KeywordRow,
     LocationDayRow,
@@ -70,11 +72,12 @@ log = get_logger("webyuz.sync")
 
 CONVERSION_LAG_DAYS = 3
 # campaigns, campaign metrics, ad groups, keywords, keyword metrics, search terms,
-# ads, ad metrics, conversion actions, hour/device metrics, user location, geographic
-OPS_PER_ACCOUNT_SYNC = 12
+# ads, ad metrics, conversion actions, hour/device metrics, user location, geographic,
+# invalid clicks
+OPS_PER_ACCOUNT_SYNC = 13
 # Bumped when a sync starts reading new streams; the first sync after an upgrade
 # then backfills the whole window so the new streams are complete too.
-SYNC_DATA_VERSION = 2
+SYNC_DATA_VERSION = 3
 MAX_ATTEMPTS = 3
 OPEN_STATUSES = ("queued", "running")
 
@@ -302,6 +305,29 @@ class SyncWorker:
     def _credentials(self, session: Session, conn: GoogleConnection) -> AdsCredentials | None:
         return load_ads_credentials(session, self._store, self._service_name, conn)
 
+    def _invalid_clicks(
+        self,
+        gateway: AdsGateway,
+        job: SyncJob,
+        customer_id: str,
+        login: str | None,
+        window: tuple[date, date],
+    ) -> list[InvalidClickDayRow] | None:
+        """Optional stream: a rejected query marks it unavailable, the sync goes on."""
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            try:
+                rows = gateway.invalid_click_daily_metrics(customer_id, login, *window)
+            except AdsError as exc:
+                if exc.retryable and attempt < MAX_ATTEMPTS:
+                    self._sleep(2 ** (attempt - 1) + random.random())  # noqa: S311  # nosec B311
+                    continue
+                job.invalid_clicks_status, job.invalid_clicks_error = "unavailable", exc.code
+                log.warning("sync.invalid_clicks_unavailable", job_id=job.id, code=exc.code)
+                return None
+            job.invalid_clicks_status, job.invalid_clicks_error = "ok", None
+            return rows
+        return None  # pragma: no cover - the loop always returns
+
     def _run(self, session: Session, job_id: str) -> None:
         job = session.get(SyncJob, job_id)
         if job is None or job.status != "queued" or job.ads_account_id is None:
@@ -361,6 +387,10 @@ class SyncWorker:
                 if conn is not None:
                     conn.status, conn.last_error_code = "needs_reauth", error.code
             return self._fail(session, job, f"ads:{error.code}")
+        invalid_days = self._invalid_clicks(
+            gateway, job, account.customer_id, login, (job.date_from, job.date_to)
+        )
+        job.operations_used = gateway.operations_used
 
         existing = {
             c.campaign_id: c
@@ -419,6 +449,8 @@ class SyncWorker:
         _replace_segments(
             session, account.id, job.date_from, job.date_to, segment_days, location_days
         )
+        if invalid_days is not None:
+            _replace_invalid_clicks(session, account.id, job.date_from, job.date_to, invalid_days)
         account.last_synced_at = utcnow()
         job.data_version = SYNC_DATA_VERSION
         job.status, job.finished_at = "succeeded", utcnow()
@@ -434,6 +466,7 @@ class SyncWorker:
             + len(conversion_actions)
             + len(segment_days)
             + len(location_days)
+            + len(invalid_days or [])
         )
         session.commit()
         log.info(
@@ -679,6 +712,33 @@ def _replace_segments(
         _add_metrics(locs[lkey], ld.metrics)
     session.add_all(segs.values())
     session.add_all(locs.values())
+
+
+def _replace_invalid_clicks(
+    session: Session, account_id: str, d1: date, d2: date, rows: list[InvalidClickDayRow]
+) -> None:
+    session.execute(
+        delete(InvalidClickDailyMetric).where(
+            InvalidClickDailyMetric.ads_account_id == account_id,
+            InvalidClickDailyMetric.date >= d1,
+            InvalidClickDailyMetric.date <= d2,
+        )
+    )
+    merged: dict[tuple[str, date], InvalidClickDailyMetric] = {}
+    for r in rows:
+        key = (r.campaign_id, r.date)
+        row = merged.get(key)
+        if row is None:
+            row = merged[key] = InvalidClickDailyMetric(
+                ads_account_id=account_id,
+                campaign_id=r.campaign_id,
+                date=r.date,
+                clicks=0,
+                invalid_clicks=0,
+            )
+            session.add(row)
+        row.clicks += r.clicks
+        row.invalid_clicks += r.invalid_clicks
 
 
 def record_discovery_job(

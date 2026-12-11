@@ -2,7 +2,14 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: SemVer.
 
-## [Unreleased] — Phase 7 (Üretim sertleştirme)
+## [Unreleased] — Phase 8 (Click Fraud modülü)
+### Eklendi
+- Click Fraud sayfası (ADR-028): geçersiz tıklama, geçerli tıklama, geçersiz oranı ve önceki dönem; tıklama kalitesi sinyalleri (CQ-001 yüksek hesap oranı, CQ-002 artış, CQ-003 ortalamanın üzerindeki kampanya, CQ-004 ortak ağlar açık, CQ-005 günlük sıçrama); kampanya türüne göre IP hariç tutma destek düzeyi; günlük tablo.
+- Senkronizasyonda ayrı `metrics.invalid_clicks` sorgusu (hesap başına 12 → 13 işlem); Google reddederse akış "kullanılamıyor" olarak işaretlenir, senkron başarılı biter. `GET /reports/click-quality`. Migration `0015_invalid_clicks`, `SYNC_DATA_VERSION = 3`.
+### Değişti
+- Click Fraud artık "Planlandı" değil. Site takip SDK'sı ve WebYüz Protect AI entegrasyonu planlı kaldı (veri toplamaz).
+
+## [Phase 7] — Üretim sertleştirme
 ### Eklendi
 - Açılışta veritabanı kurtarma (ADR-026): hasarlı dosya `recovery/`'ye taşınır (silinmez), en yeni sağlam yedek geri konur; başarısız şema yükseltmesinde yükseltme öncesi yedek geri konur. Bildirim merkezinde kurtarma uyarıları.
 - Yerel servis çökerse otomatik yeniden başlatma (yeni token ve port, 10 dakikada en fazla 3 kez); başarısız durumda "Yeniden dene"; arayüz bağlantı kopunca kendiliğinden yeniden bağlanır. Yeni IPC komutu `restart_backend`.

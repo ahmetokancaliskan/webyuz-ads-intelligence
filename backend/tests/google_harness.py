@@ -36,6 +36,7 @@ from webyuz_backend.integrations.google_ads.gateway import (
     ClientNode,
     ConversionActionRow,
     CustomerInfo,
+    InvalidClickDayRow,
     KeywordDayRow,
     KeywordRow,
     LocationDayRow,
@@ -221,6 +222,14 @@ class FakeGateway:
     ) -> list[LocationDayRow]:
         self._ops += 2
         rows: list[LocationDayRow] = self.tree.get("location_days", {}).get(customer_id, [])
+        return [r for r in rows if date_from <= r.date <= date_to]
+
+    def invalid_click_daily_metrics(
+        self, customer_id: str, login_customer_id: str | None, date_from: date, date_to: date
+    ) -> list[InvalidClickDayRow]:
+        self._ops += 1
+        self._maybe_fail("invalid_clicks")
+        rows: list[InvalidClickDayRow] = self.tree.get("invalid_days", {}).get(customer_id, [])
         return [r for r in rows if date_from <= r.date <= date_to]
 
     def campaign_daily_metrics(

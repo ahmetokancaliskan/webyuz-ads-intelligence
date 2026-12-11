@@ -58,7 +58,8 @@ Yaklaşım: security-first, en az yetki, fail-closed. Bu belge her güvenlik etk
 ## Gizlilik / KVKK
 - Veriler yerel makinede kalır; uygulama telemetri göndermez.
 - AI analizi ve sohbet (isteğe bağlı) yalnızca kullanıcı başlattığında, küçültülmüş hesap verisini Anthropic'e gönderir (ADR-020, ADR-021). Sohbet içeriği yerelde saklanmaz. Anthropic'in veri saklama koşulları kullanıcının kendi API hesabına bağlıdır.
-- Click Fraud SDK (Phase 8): yalnızca müşteri onayı ve web sitesinde açık bilgilendirme ile; IP adresleri kısaltılarak/hash'lenerek, saklama süresi sınırlı.
+- Click Fraud modülü (ADR-028): yalnızca Google'ın kampanya/gün düzeyindeki geçersiz tıklama sayıları saklanır; `click_view` (gclid) okunmaz, API IP adresi vermez, kişiye ait veri yok. Yeni dış servis, sır türü veya IP hariç tutma mutasyonu eklenmedi.
+- Click Fraud SDK (Phase 8 sonrası, planlı): yalnızca müşteri onayı ve web sitesinde açık bilgilendirme ile; IP adresleri kısaltılarak/hash'lenerek, saklama süresi sınırlı.
 - Aynı IP'den gelen trafik tek başına sahtekârlık kanıtı sayılmaz.
 
 ## Bilinen sınırlamalar (Phase 1)
