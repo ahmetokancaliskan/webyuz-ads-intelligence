@@ -31,6 +31,9 @@ export const qk = {
   adReport: (accountId: string, from: string, to: string) => ["reports", "ads", accountId, from, to] as const,
   conversionActions: (accountId: string) => ["reports", "conversion-actions", accountId] as const,
   clickQuality: (accountId: string, from: string, to: string) => ["reports", "click-quality", accountId, from, to] as const,
+  metaStatus: ["meta", "status"] as const,
+  metaAccounts: ["meta", "accounts"] as const,
+  metaReport: (accountId: string, from: string, to: string) => ["meta", "report", accountId, from, to] as const,
   keywordReport: (accountId: string, from: string, to: string) => ["reports", "keywords", accountId, from, to] as const,
   searchTermReport: (accountId: string, from: string, to: string, q: string, limit: number) =>
     ["reports", "search-terms", accountId, from, to, q, limit] as const,

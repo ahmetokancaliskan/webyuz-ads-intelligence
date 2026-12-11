@@ -98,6 +98,24 @@ canlı test hesabıyla yeniden doğrulanacak · ⚠️ kısıt/şüphe · ❌ AP
 | Performance API v1 | günlük metrikler (`fetchMultiDailyMetricsTimeSeries`) | 🔎 |
 | Uygulamadaki durum | Erişim onayı doğrulanana kadar modül "kullanılamıyor" olarak gösterilir | — |
 
+## Meta Marketing API (Phase 8, ADR-030)
+
+| Konu | Bilgi | Durum | Kaynak |
+|---|---|---|---|
+| Sürüm | Graph API / Marketing API **v27.0** (2026-11-04). Uygulama `https://graph.facebook.com/v27.0` kullanır | ✅ | [v27 duyurusu](https://developers.facebook.com/blog/post/2026/11/04/introducing-graph-api-v27-and-marketing-api-v27/), resmi Python SDK `apiconfig.py` (`API_VERSION = v27.0`) |
+| Kimlik doğrulama | Business Manager **sistem kullanıcısı erişim anahtarı** ("süresi dolmaz"; parola değişikliği veya izin geri alınınca geçersizleşir). Kullanıcı anahtarı (60 gün) ve Facebook Login kullanılmaz (kullanıcı kararı) | ✅ | [Authentication](https://developers.facebook.com/docs/marketing-api/get-started/authentication) |
+| İzin ve erişim seviyesi | Yalnızca `ads_read`. Kendi reklam hesapları için standart erişim yeterli, uygulama incelemesi gerekmez; başkalarının hesapları için gelişmiş erişim (App Review) gerekir. Standart erişimde istek sınırları daha sıkı | ✅ | [Authorization](https://developers.facebook.com/docs/marketing-api/get-started/authorization) |
+| Anahtar iletimi | `access_token` parametresi (resmi SDK'larla aynı). Sayfalama `paging.cursors.after` ile yapılır; anahtar içeren `paging.next` adresi izlenmez. `httpx` istek günlüğü kapalı, `EAA…` ve `access_token=` günlüklerde maskelenir | ✅ | resmi `facebook-python-business-sdk` `session.py`, `api.py` |
+| `appsecret_proof` | Uygulamada "Uygulama Gizli Anahtarı Gerektir" açıksa istek reddedilir; uygulama gizli anahtar saklamaz, `meta_appsecret_required` hatası gösterir | ✅ (tasarım) | Graph API güvenlik ayarı |
+| Hesap keşfi | `GET /me/adaccounts` alanlar: `id` (`act_<id>`), `account_id`, `name`, `currency`, `timezone_name`, `account_status`, `disable_reason`, `business{name}` | ✅ alan adları resmi SDK `adaccount.py` | [Ad Account](https://developers.facebook.com/docs/marketing-api/reference/ad-account) |
+| `account_status` | 1 ACTIVE, 2 DISABLED, 3 UNSETTLED, 7 PENDING_RISK_REVIEW, 8 PENDING_SETTLEMENT, 9 IN_GRACE_PERIOD, 100 PENDING_CLOSURE, 101 CLOSED (201/202 yalnız filtre) | ✅ | Ad Account referansı |
+| Kampanyalar | `GET /act_<id>/campaigns` alanlar: `id, name, status, effective_status, objective, daily_budget, lifetime_budget` | ✅ alan adları resmi SDK `campaign.py` | [Campaign](https://developers.facebook.com/docs/marketing-api/reference/ad-campaign-group) |
+| Bütçe birimi | Bütçe "hesap para biriminin en küçük biriminde" (ör. USD için sent). Offset 1 olan para birimleri: CLP, COP, CRC, HUF, ISK, IDR, JPY, KRW, PYG, TWD, VND; diğerleri (TRY, USD, EUR dahil) 100. Uygulama micros'a çevirir | ✅ | [Budgets](https://developers.facebook.com/documentation/ads-commerce/marketing-api/bidding/overview/budgets), [Currency codes](https://developers.facebook.com/docs/marketing-api/currencies) |
+| Insights | `GET /act_<id>/insights` + `level=account` ve `level=campaign`, `time_increment=1`, `time_range={"since","until"}`; alanlar `impressions, clicks, spend, date_start` (+ `campaign_id`). Sayılar metin olarak döner; `spend` hesap para biriminde ondalık metin. Toplamlar `level=account` satırlarından alınır (arşivlenmiş kampanyalar dahil olsun diye). Tarihler hesabın saat dilimindedir | ✅ alan adları resmi SDK `adsinsights.py`; 🔎 canlı test bekliyor | [Insights](https://developers.facebook.com/docs/marketing-api/insights) |
+| Okunmayanlar | `reach` (günler arasında toplanamaz), `actions`/dönüşümler ve ilişkilendirme pencereleri, reklam seti/reklam düzeyi, kreatifler | Planlı değil | — |
+| Hata kodları | 190 geçersiz anahtar; 10 / 200–299 / 100+3191001 izin; 4, 17, 32, 613, 80000/80003/80004/80014 istek sınırı (üstel bekleme, en fazla 4 deneme); 1, 2 geçici; 100+1487534, 100+1504018, 2+1504038 "çok büyük / zaman aşımı" → tarih aralığı ikiye bölünür | ✅ | [Rate limiting](https://developers.facebook.com/docs/marketing-api/overview/rate-limiting), [Insights error codes](https://developers.facebook.com/documentation/ads-commerce/marketing-api/insights/error-codes) |
+| Yazma | **Yok.** Entegrasyon yalnızca GET gönderir (statik test) | ✅ | — |
+
 ## Yapılamayacaklar (tasarım kısıtları)
 - Google Ads arayüzünü scraping / tarayıcı otomasyonu ile taklit etmek (yasak, kullanılmaz).
 - Tıklayan kullanıcıların IP adreslerini Google Ads API'den almak (API sağlamaz).

@@ -14,6 +14,7 @@ import {
   Megaphone,
   Search,
   Settings,
+  Share2,
   ShieldAlert,
   Target,
   Wallet,
@@ -49,6 +50,7 @@ export const MODULES: AppModule[] = [
   { id: "aiAssistant", path: "/ai", icon: Bot, status: "available" },
   { id: "websiteAudit", path: "/website-audit", icon: Globe, status: "available" },
   { id: "clickFraud", path: "/click-fraud", icon: ShieldAlert, status: "available" },
+  { id: "metaAds", path: "/meta-ads", icon: Share2, status: "available" },
   { id: "reports", path: "/reports", icon: FileText, status: "available" },
   { id: "history", path: "/history", icon: History, status: "available" },
   { id: "notifications", path: "/notifications", icon: Bell, status: "available" },
@@ -59,7 +61,7 @@ export const NAV_GROUPS: { id: string; modules: string[] }[] = [
   { id: "workspace", modules: ["overview", "clients", "googleAccounts"] },
   { id: "data", modules: ["campaigns", "keywords", "searchTerms", "ads", "conversions"] },
   { id: "intelligence", modules: ["auditCenter", "recommendations", "budget", "aiAssistant"] },
-  { id: "extended", modules: ["websiteAudit", "clickFraud", "reports"] },
+  { id: "extended", modules: ["websiteAudit", "clickFraud", "metaAds", "reports"] },
   { id: "system", modules: ["history", "notifications", "settings"] },
 ];
 

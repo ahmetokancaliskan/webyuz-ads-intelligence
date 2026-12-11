@@ -47,6 +47,16 @@ cd apps/desktop/src-tauri && cargo test && cargo clippy --all-targets -- -D warn
 - 1000 müşteri profili: ilk 100'ün listesi **33,5 ms**, Türkçe katlanmış arama **11,4 ms** (TestClient, aynı süreç, Linux konteyner).
 - Bu değerler düşük/orta seviye Windows donanımı için kanıt değildir; Windows ölçümü Phase 1 kabulünde ve Phase 7'de tekrarlanacaktır.
 
+## Phase 8 sonuçları — Meta Ads salt okuma (2026-12-11)
+| Kontrol | Sonuç |
+|---|---|
+| ruff, mypy --strict (148 dosya), bandit, pip-audit, pnpm audit | Temiz |
+| pytest | **297 geçti**, 2 atlandı (yalnız Windows); yeni `test_meta_ads.py` (18) |
+| tsc, ESLint, Vitest | Temiz, **89 geçti** (25 dosya); yeni `MetaAds.test.tsx` (4) |
+| Playwright e2e | **20/20 geçti** (yeni: anahtar yokken Meta Ads sayfası rakam göstermez, Ayarlar → Meta Ads'e yönlendirir, anahtar alanı parola tipinde, anahtar yokken Doğrula pasif) |
+| Meta Ads (`test_meta_ads.py`) | Bütçe offset dönüşümü (TRY/USD 100, JPY 1), harcama ondalık → micros, hesap saat dilimine göre "bugün"; günlük maskeleme ve `httpx` günlüğünün kapalı olması; hata kodu sınıflandırması; sayfalamanın `paging.next` adresini değil imleci izlemesi, yalnızca GET ve `graph.facebook.com`; istek sınırında üstel bekleme; geçersiz anahtarda yeniden denememe ve hatada anahtar sızmaması; ağ hatasında 4 denemeden sonra vazgeçme; insights parametreleri; anahtarsız 409; doğrulama, keşif, senkron, rapor (toplamlar hesap düzeyi satırlarından, kampanya sıralaması, bütçeler); yeniden senkronda pencerenin çift sayılmaması ve kapsam bayrağı; "çok büyük" hatasında aralığın bölünmesi; başarısız senkronun kaydı; keşifte görünmeyen hesabın gizlenmesi; müşteriye bağlama; entegrasyonda yazma çağrısı olmadığına dair statik test |
+| Canlı Meta API | Yapılmadı (gerçek hesap ve anahtar yok) |
+
 ## Phase 8 sonuçları — Click Fraud ve Otopilot (2026-12-11)
 | Kontrol | Sonuç |
 |---|---|

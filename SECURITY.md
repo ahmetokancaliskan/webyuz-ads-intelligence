@@ -8,13 +8,14 @@ Yaklaşım: security-first, en az yetki, fail-closed. Bu belge her güvenlik etk
 | Google OAuth refresh token'ları (her Google hesabı için) | Kritik — reklam hesaplarına tam erişim | Windows Credential Manager |
 | Google Ads developer token | Yüksek | Credential Manager |
 | OAuth client secret (masaüstü, gizli sayılmaz) | Orta | Credential Manager |
+| Meta sistem kullanıcısı erişim anahtarı (Phase 8) | Yüksek — atanan reklam hesaplarını okuma (`ads_read`); süresi dolmaz | Credential Manager (`meta_access_token`), biçim doğrulamalı, API'den asla dönmez, günlüklerde maskelenir |
 | Anthropic API anahtarı (Phase 4) | Yüksek (maliyet) | Credential Manager (`anthropic_api_key`), biçim doğrulamalı, API'den asla dönmez |
 | Müşteri verisi (profil, performans, arama terimleri) | Orta–yüksek (KVKK) | SQLite `%APPDATA%\com.webyuz.adsintelligence` |
 | Oturum token'ı (yerel IPC) | Orta, süreç ömrü kadar | Rust + webview belleği |
 
 ## Güven sınırları
 1. Webview ↔ Rust (Tauri IPC) — 2. Webview ↔ yerel backend (loopback HTTP) — 3. Backend ↔ Google API'leri (TLS) —
-4. Backend ↔ AI sağlayıcısı (api.anthropic.com, TLS; yalnızca kullanıcı başlattığında) — 5. Uygulama ↔ aynı makinedeki diğer süreçler/web sayfaları — 6. Güvenilmeyen içerik (arama terimleri, web sayfaları, reklam metinleri).
+4. Backend ↔ AI sağlayıcısı (api.anthropic.com, TLS; yalnızca kullanıcı başlattığında) — 4b. Backend ↔ Meta Graph API (graph.facebook.com, TLS, yalnızca GET; yalnızca kullanıcı başlattığında) — 5. Uygulama ↔ aynı makinedeki diğer süreçler/web sayfaları — 6. Güvenilmeyen içerik (arama terimleri, web sayfaları, reklam metinleri).
 
 ## Tehditler ve kontroller
 
@@ -49,6 +50,7 @@ Yaklaşım: security-first, en az yetki, fail-closed. Bu belge her güvenlik etk
 | T-23 | Yerel servisi yeniden başlatma komutunun kötüye kullanımı | `restart_backend` yalnızca durum `failed` iken etkili, girdi almaz, yeni token üretir; otomatik yeniden başlatma 10 dakikada en fazla 3 kez; `fatal` (ör. geri alınmış şema yükseltmesi) yeniden denenmez (ADR-026) | ✅ test edildi (birim) |
 | T-24 | Hasarlı veritabanı / yarım şema yükseltmesi ile veri kaybı | Açılışta `quick_check`; hasarlı dosya silinmez, `recovery/`'ye taşınır; en yeni sağlam yedek geri konur; başarısız yükseltmede `pre_migration` yedeği geri konur; kullanıcı bildirimle bilgilendirilir (ADR-026) | ✅ test edildi |
 | T-25 | Otopilotun istenmeyen veya fazla değişiklik yapması (Phase 8) | Varsayılan kapalı; mod onay penceresiyle; yalnızca kullanıcının seçtiği hesap ve kurallar; tek işlem türü (tam eşleme negatif, `risk=low`), uygulama anında yeniden yetki kontrolü; güven ≥ 0,75, veri ≤ 48 saat; dönüşüm getiren terim koruması; hesap başına günlük sınır; `validate_only` + canlı durum kontrolü; Google reddederse hesapta kendini durdurur; kullanıcının geri aldığını tekrarlamaz; her değişiklik `origin=autopilot` ile kayıtlı ve geri alınabilir; AI modülleri otopilotu içe aktaramaz (ADR-029) | ✅ (sahte Google ile test edildi; canlı doğrulama yok) |
+| T-26 | Meta erişim anahtarının sızması veya kötüye kullanımı (Phase 8) | Yalnızca kullanıcı kendi Business Manager'ında `ads_read` ile üretir; Credential Manager'da; API yanıtlarında yok; istek adresleri günlüğe yazılmaz (`httpx` WARNING), sayfalama anahtar içeren `paging.next` ile değil imleçle; hata nesneleri yalnızca kod taşır; `EAA…`/`access_token=` maskeleme; uygulama gizli anahtarı saklanmaz; entegrasyon yalnızca GET (statik test), sabit host `graph.facebook.com`, yönlendirme izlenmez (ADR-030) | ✅ (sahte Graph API ile test edildi; canlı doğrulama yok) |
 
 ## Tauri yapılandırması
 - CSP: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`.
@@ -60,6 +62,7 @@ Yaklaşım: security-first, en az yetki, fail-closed. Bu belge her güvenlik etk
 - Veriler yerel makinede kalır; uygulama telemetri göndermez.
 - AI analizi ve sohbet (isteğe bağlı) yalnızca kullanıcı başlattığında, küçültülmüş hesap verisini Anthropic'e gönderir (ADR-020, ADR-021). Sohbet içeriği yerelde saklanmaz. Anthropic'in veri saklama koşulları kullanıcının kendi API hesabına bağlıdır.
 - Click Fraud modülü (ADR-028): yalnızca Google'ın kampanya/gün düzeyindeki geçersiz tıklama sayıları saklanır; `click_view` (gclid) okunmaz, API IP adresi vermez, kişiye ait veri yok. Yeni dış servis, sır türü veya IP hariç tutma mutasyonu eklenmedi.
+- Meta Ads (ADR-030): yalnızca hesap, kampanya ve günlük toplam gösterim/tıklama/harcama okunur ve yerelde saklanır; kitle, kullanıcı veya kişisel veri okunmaz.
 - Click Fraud SDK (Phase 8 sonrası, planlı): yalnızca müşteri onayı ve web sitesinde açık bilgilendirme ile; IP adresleri kısaltılarak/hash'lenerek, saklama süresi sınırlı.
 - Aynı IP'den gelen trafik tek başına sahtekârlık kanıtı sayılmaz.
 

@@ -17,6 +17,10 @@ import {
   apiErrorSchema,
   campaignReportSchema,
   clickQualitySchema,
+  metaAccountSchema,
+  metaIdentitySchema,
+  metaReportSchema,
+  metaStatusSchema,
   authFlowSchema,
   authStartSchema,
   appSettingsSchema,
@@ -183,6 +187,16 @@ export const api = {
     request("GET", `/reports/campaigns${qs({ account_id: accountId, date_from: from, date_to: to })}`, campaignReportSchema),
   clickQuality: (accountId: string, from: string, to: string) =>
     request("GET", `/reports/click-quality${qs({ account_id: accountId, date_from: from, date_to: to })}`, clickQualitySchema),
+  metaStatus: () => request("GET", "/meta/status", metaStatusSchema),
+  metaVerify: () => request("POST", "/meta/verify", metaIdentitySchema),
+  metaAccounts: () => request("GET", "/meta/accounts", metaAccountSchema.array()),
+  metaDiscover: () => request("POST", "/meta/accounts/discover", metaAccountSchema.array()),
+  metaAssignClient: (id: string, clientId: string | null) =>
+    request("PATCH", `/meta/accounts/${encodeURIComponent(id)}`, metaAccountSchema, { client_id: clientId }),
+  metaSync: (id: string, days: 7 | 30 | 90) =>
+    request("POST", `/meta/accounts/${encodeURIComponent(id)}/sync`, metaAccountSchema, { days }),
+  metaReport: (id: string, from: string, to: string) =>
+    request("GET", `/meta/accounts/${encodeURIComponent(id)}/report${qs({ date_from: from, date_to: to })}`, metaReportSchema),
   keywordReport: (accountId: string, from: string, to: string) =>
     request("GET", `/reports/keywords${qs({ account_id: accountId, date_from: from, date_to: to })}`, keywordReportSchema),
   notifications: () => request("GET", "/notifications", notificationsSchema),

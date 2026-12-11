@@ -17,7 +17,7 @@ import { api, ApiError } from "@/lib/api";
 import { operatingModes, type AppSettings, type CredentialKind } from "@/lib/schemas";
 import { cn, formatBytes, formatDateTime } from "@/lib/utils";
 
-const TABS = ["general", "google", "ai", "data", "log", "about"] as const;
+const TABS = ["general", "google", "meta", "ai", "data", "log", "about"] as const;
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -40,6 +40,7 @@ export function SettingsPage() {
         </Tabs.List>
         <Tabs.Content value="general"><GeneralTab /><AutopilotPanel /></Tabs.Content>
         <Tabs.Content value="google"><GoogleTab /><SyncLimits /></Tabs.Content>
+        <Tabs.Content value="meta"><MetaTab /></Tabs.Content>
         <Tabs.Content value="ai"><AITab /></Tabs.Content>
         <Tabs.Content value="data"><DataTab /></Tabs.Content>
         <Tabs.Content value="log"><LogTab /></Tabs.Content>
@@ -147,6 +148,7 @@ const CRED_LABELS: Record<CredentialKind, string> = {
   google_oauth_client_secret: "google.req.clientSecret",
   anthropic_api_key: "settings.ai.key",
   pagespeed_api_key: "settings.pagespeedKey",
+  meta_access_token: "settings.meta.token",
 };
 
 function GoogleTab() {
@@ -168,6 +170,41 @@ function GoogleTab() {
       {creds.data.items.filter((i) => i.kind.startsWith("google_") || i.kind === "pagespeed_api_key").map((i) => (
         <CredentialRow key={i.kind} kind={i.kind} configured={i.configured} updatedAt={i.updated_at} disabled={!creds.data.secure_store_available} />
       ))}
+    </Panel>
+  );
+}
+
+function MetaTab() {
+  const { t } = useTranslation();
+  const creds = useCredentials();
+  const verify = useMutation({ mutationFn: api.metaVerify });
+  if (!creds.data) return <Skeleton className="h-40 w-full max-w-3xl" />;
+  const item = creds.data.items.find((i) => i.kind === "meta_access_token");
+  return (
+    <Panel title={t("settings.meta.title")} className="max-w-3xl">
+      <div className="border-b border-border px-4 py-2.5 text-2xs leading-relaxed text-fg-muted">
+        <p>{t("settings.meta.body")}</p>
+        <ol className="mt-1.5 list-decimal space-y-0.5 pl-4">
+          <li>{t("settings.meta.step1")}</li>
+          <li>{t("settings.meta.step2")}</li>
+          <li>{t("settings.meta.step3")}</li>
+          <li>{t("settings.meta.step4")}</li>
+        </ol>
+      </div>
+      {item ? <CredentialRow kind={item.kind} configured={item.configured} updatedAt={item.updated_at} disabled={!creds.data.secure_store_available} /> : null}
+      <Row label={t("settings.meta.verify")} desc={t("settings.meta.verifyDesc")}>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <Button size="sm" disabled={!item?.configured || verify.isPending} onClick={() => verify.mutate()}>
+            {t("settings.meta.verifyButton")}
+          </Button>
+          {verify.data ? (
+            <span className="flex items-center gap-1 text-success">
+              <CheckCircle2 className="size-3.5" /> {t("settings.meta.verified", { name: verify.data.name ?? verify.data.id })}
+            </span>
+          ) : null}
+          {verify.error ? <span className="text-danger">{verify.error instanceof ApiError ? verify.error.message : t("common.unknownError")}</span> : null}
+        </div>
+      </Row>
     </Panel>
   );
 }

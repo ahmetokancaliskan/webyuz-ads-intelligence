@@ -33,6 +33,9 @@ def configure_logging(log_dir: Path | None, *, level: int = logging.INFO) -> Non
     logging.basicConfig(level=level, handlers=handlers, format="%(message)s", force=True)
     # uvicorn's access log would print request lines; we log requests ourselves.
     logging.getLogger("uvicorn.access").disabled = True
+    # httpx logs every request URL at INFO; Graph API URLs carry access_token (ADR-030).
+    for noisy in ("httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
     structlog.configure(
         processors=[

@@ -30,6 +30,9 @@ _PATTERNS: tuple[re.Pattern[str], ...] = (
     # Anthropic / OpenAI style keys
     re.compile(r"sk-ant-[0-9A-Za-z\-_]{10,}"),
     re.compile(r"sk-[0-9A-Za-z\-_]{20,}"),
+    # Meta (Graph API) access tokens and token query parameters
+    re.compile(r"EAA[0-9A-Za-z]{20,}"),
+    re.compile(r"(?i)access_token=[^&\s\"']+"),
     # Bearer headers
     re.compile(r"(?i)bearer\s+[0-9A-Za-z\-_.=~+/]{8,}"),
     # JWTs

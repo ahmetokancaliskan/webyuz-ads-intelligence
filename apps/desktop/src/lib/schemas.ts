@@ -40,6 +40,7 @@ export const credentialKinds = [
   "google_oauth_client_secret",
   "anthropic_api_key",
   "pagespeed_api_key",
+  "meta_access_token",
 ] as const;
 export type CredentialKind = (typeof credentialKinds)[number];
 
@@ -887,3 +888,66 @@ export type AutopilotStatus = z.infer<typeof autopilotStatusSchema>;
 export const autopilotRunSchema = z.object({
   accounts: z.array(z.object({ account_id: z.string(), applied: z.number().int(), stopped: z.string().nullable(), skipped: z.string().nullable() })),
 });
+
+/** Meta Ads, read-only (ADR-030). Amounts are micros in the account's own currency. */
+export const metaStatusSchema = z.object({
+  token_configured: z.boolean(),
+  secure_store_available: z.boolean(),
+  api_version: z.string(),
+  accounts: z.number().int(),
+  visible_accounts: z.number().int(),
+});
+export type MetaStatus = z.infer<typeof metaStatusSchema>;
+
+export const metaIdentitySchema = z.object({ id: z.string(), name: z.string().nullable() });
+
+export const metaAccountSchema = z.object({
+  id: z.string(),
+  account_id: z.string(),
+  name: z.string().nullable(),
+  currency_code: z.string().nullable(),
+  time_zone: z.string().nullable(),
+  account_status: z.number().int().nullable(),
+  disable_reason: z.number().int().nullable(),
+  business_name: z.string().nullable(),
+  client_id: z.string().nullable(),
+  visible: z.boolean(),
+  last_seen_at: z.string().nullable(),
+  last_synced_at: z.string().nullable(),
+  last_sync_status: z.string().nullable(),
+  last_sync_error: z.string().nullable(),
+  synced_from: z.string().nullable(),
+  synced_to: z.string().nullable(),
+});
+export type MetaAccount = z.infer<typeof metaAccountSchema>;
+
+const metaTotals = {
+  impressions: z.number().int(),
+  clicks: z.number().int(),
+  spend_micros: z.number().int(),
+  ctr: z.number().nullable(),
+  cpc_micros: z.number().int().nullable(),
+  cpm_micros: z.number().int().nullable(),
+};
+
+export const metaReportSchema = z.object({
+  account: metaAccountSchema,
+  date_from: z.string(),
+  date_to: z.string(),
+  coverage_complete: z.boolean(),
+  totals: z.object(metaTotals),
+  days: z.array(z.object({ date: z.string(), ...metaTotals })),
+  campaigns: z.array(
+    z.object({
+      campaign_id: z.string(),
+      name: z.string().nullable(),
+      status: z.string().nullable(),
+      effective_status: z.string().nullable(),
+      objective: z.string().nullable(),
+      daily_budget_micros: z.number().int().nullable(),
+      lifetime_budget_micros: z.number().int().nullable(),
+      ...metaTotals,
+    }),
+  ),
+});
+export type MetaReport = z.infer<typeof metaReportSchema>;

@@ -17,6 +17,7 @@ import { ConversionsPage } from "@/pages/Conversions";
 import { GoogleAccountsPage } from "@/pages/GoogleAccounts";
 import { HistoryPage } from "@/pages/History";
 import { KeywordsPage } from "@/pages/Keywords";
+import { MetaAdsPage } from "@/pages/MetaAds";
 import { NotificationsPage } from "@/pages/Notifications";
 import { OverviewPage } from "@/pages/Overview";
 import { PlannedPage } from "@/pages/Planned";
@@ -42,6 +43,7 @@ const AVAILABLE: Record<string, React.ComponentType> = {
   history: HistoryPage,
   websiteAudit: WebsiteAuditPage,
   clickFraud: ClickFraudPage,
+  metaAds: MetaAdsPage,
   reports: ReportsPage,
   notifications: NotificationsPage,
   settings: SettingsPage,

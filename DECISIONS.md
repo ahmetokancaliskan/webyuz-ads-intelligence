@@ -179,7 +179,7 @@ Müşteri profili bir reklam hesabına bağlanabilir (bir hesap tek müşteriye)
 - **Planlanan, veri toplamayan:** müşteri sitesine izinle yerleştirilecek takip SDK'sı ve WebYüz Protect AI entegrasyonu ayrı bir karar ve KVKK değerlendirmesiyle geliştirilecek (SECURITY.md'deki SDK ilkeleri geçerli).
 **Sonuç:** Ek maliyet ve dış onay olmadan gerçek veriyle çalışan bir modül. Sınırlama: `FROM campaign` + `segments.date` ile `metrics.invalid_clicks` uyumluluğu resmi alan sayfasından tam okunamadı (sayfa bu ortamda kesiliyor); ilk canlı senkronda doğrulanacak, reddedilirse ekran bunu söyler. Eşikler gerçek hesap verisiyle yeniden ayarlanmalıdır.
 
-## ADR-029 — Otopilot: yalnızca tam eşleme negatif, kullanıcının çizdiği sınırlar içinde (Kabul — kullanıcı seçimi bekleniyor)
+## ADR-029 — Otopilot: yalnızca tam eşleme negatif, kullanıcının çizdiği sınırlar içinde (Kabul — kullanıcı seçti, 2026-12-11)
 **Bağlam:** Ana istem §12: "Sadece açıkça izin verilen düşük riskli işlemleri belirlenen limitler içerisinde otomatik uygulayabilir." İzinsiz yapılmaması gerekenler: bütçe artırma, kampanya silme, teklif stratejisi, büyük ölçekli duraklatma, dönüşüm hedefi, hedefleme. Phase 5'in onay akışı (ADR-022) her adımı kullanıcı tıklamasına bağlıyordu.
 **Karar:**
 - **Tek işlem:** yalnızca `add_campaign_negative`, `EXACT` eşleme, `risk = low`; ChangeService'in mevcut korumaları (son 90 günde dönüşüm getiren terimi engellememe, geçersiz metin, tekrar) aynen geçerlidir. Anahtar kelime duraklatma, bütçe, teklif, hedefleme, dönüşüm hedefi otopilota hiç açılmaz; `apply(actor="autopilot")` uygulama anında bu şartların hepsini yeniden kontrol eder.
@@ -190,6 +190,16 @@ Müşteri profili bir reklam hesabına bağlanabilir (bir hesap tek müşteriye)
 - **Çalışma zamanı:** otomatik senkronizasyon zamanlayıcısının her turundan sonra (5 dakika) ve Ayarlar'daki "Şimdi çalıştır" ile. `GET /autopilot` hiçbir şey oluşturmadan "şu an uygulanabilecekleri" gösterir.
 - **AI ile ilişki:** AI modülleri `services.autopilot`'u da içe aktaramaz (statik test); otopilot yalnızca deterministik kural bulgularıyla çalışır.
 **Sonuç:** Kullanıcının açıkça seçtiği dar bir işlem, sınırlı sayıda ve tam kayıtla otomatikleşir. Risk: yanlış pozitif bir negatif, kullanıcı fark edene kadar trafiği keser; bunu tam eşleme, dönüşüm koruması, güven eşiği, günlük sınır ve tek tıkla geri alma sınırlar. Canlı hesapta doğrulanmadı.
+
+## ADR-030 — Meta Ads: sistem kullanıcısı anahtarıyla salt okuma (Kabul — kullanıcı seçti, 2026-12-11)
+**Bağlam:** Faz 8'de Meta Ads entegrasyonu istendi. İki bağlantı yolu vardı: Facebook Login (OAuth; kullanıcı anahtarı en fazla 60 gün, uzun ömürlü anahtar için uygulama gizli anahtarının masaüstünde tutulması gerekir) veya Business Manager sistem kullanıcısı anahtarı (süresi dolmaz, kendi hesaplar için uygulama incelemesi gerekmez). Kullanıcı karar kartında sistem kullanıcısını seçti.
+**Karar:**
+- **Bağlantı:** kullanıcı kendi Meta işletme uygulamasını ve sistem kullanıcısını oluşturur, yalnızca `ads_read` izniyle anahtar üretir, Ayarlar → Meta Ads'e girer. Anahtar yeni sır türü `meta_access_token` olarak Windows Credential Manager'da tutulur (biçim doğrulamalı, API'den dönmez). Uygulama gizli anahtarı saklanmaz; `appsecret_proof` zorunlu uygulamalar desteklenmez (açık hata).
+- **Okuma:** Marketing API v27.0; `/me` (doğrulama), `/me/adaccounts` (keşif), `/act_<id>/campaigns`, `/act_<id>/insights` (`level=account` ve `campaign`, günlük; gösterim, tıklama, harcama). Yalnızca GET; yazma kodu yok (statik test).
+- **Senkron:** kullanıcı başlatır (7/30/90 gün, hesabın saat dilimine göre bugün dahil); otomatik zamanlayıcıya bağlanmadı. Pencere yeniden yazılır; "çok büyük" hatasında aralık ikiye bölünür; istek sınırında üstel bekleme. Başarısız senkronun kodu hesapta saklanır.
+- **Veri:** `meta_ad_accounts`, `meta_campaigns`, `meta_daily_metrics` (migration `0017_meta_ads`). Tutarlar micros + hesabın ISO-4217 kodu; bütçeler Meta'nın para birimi offset tablosuyla çevrilir. Hesaplar arası toplam yok. Keşifte artık görünmeyen hesap gizlenir, verisi silinmez. Hesap bir müşteriye bağlanabilir.
+- **Gizlilik ve günlükler:** anahtar resmi SDK'lar gibi `access_token` parametresiyle gider; istek adresleri günlüğe yazılmaz (`httpx` günlüğü WARNING), sayfalama anahtar içeren `paging.next` yerine imleçle yapılır, hata nesneleri yalnızca kod taşır, `EAA…` ve `access_token=` günlüklerde maskelenir. Kişisel veri (kitle, kullanıcı) okunmaz.
+**Sonuç:** Ajans kendi Business Manager'ındaki (ve oraya paylaşılmış) hesapları süresi dolmayan, salt okuma bir anahtarla görür. Kapsam dışı: Meta denetim kuralları, dönüşümler (`actions`), erişim (`reach`), reklam seti/reklam düzeyi, değişiklik yapma, otomatik senkron, raporlara ve AI'a Meta verisi. Canlı hesapta doğrulanmadı.
 
 ## ADR-011 — Arayüz yazı tipi: işletim sistemi yazı tipi (Kabul)
 **Karar:** Harici font indirme yok (CSP `font-src 'self'`); Windows'ta Segoe UI Variable. Ağ bağımlılığı ve gizlilik riski yok.

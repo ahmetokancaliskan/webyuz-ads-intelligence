@@ -31,6 +31,7 @@ from webyuz_backend.api.routes import (
     system,
 )
 from webyuz_backend.api.routes import autopilot as autopilot_routes
+from webyuz_backend.api.routes import meta_ads as meta_ads_routes
 from webyuz_backend.api.routes import settings as settings_routes
 from webyuz_backend.config import Environment, Settings
 from webyuz_backend.db import maintenance as db_maintenance
@@ -45,6 +46,7 @@ from webyuz_backend.security.redaction import redact_text
 from webyuz_backend.services.autopilot import AutopilotRunner
 from webyuz_backend.services.changes import ChangeService
 from webyuz_backend.services.errors import ServiceError
+from webyuz_backend.services.meta_ads import GatewayFactory, default_gateway_factory
 from webyuz_backend.services.scheduler import AutoSyncScheduler
 from webyuz_backend.services.site_audit import HttpFactory, SiteAuditWorker
 from webyuz_backend.services.sync import SyncWorker
@@ -138,6 +140,7 @@ def create_app(
     ai_provider_factory: ProviderFactory | None = None,
     site_http_factory: HttpFactory | None = None,
     site_sleep: Callable[[float], None] | None = None,
+    meta_gateway_factory: GatewayFactory | None = None,
 ) -> FastAPI:
     if engine is None:
         engine = bootstrap_database(settings)
@@ -193,6 +196,7 @@ def create_app(
         autopilot=autopilot,
         ai_provider_factory=ai_provider_factory or AnthropicProvider,
         site_audit=site_worker,
+        meta_gateway_factory=meta_gateway_factory or default_gateway_factory,
     )
 
     for r in (
@@ -211,6 +215,7 @@ def create_app(
         report_exports.router,
         click_quality.router,
         autopilot_routes.router,
+        meta_ads_routes.router,
     ):
         app.include_router(r, prefix=API_PREFIX)
 

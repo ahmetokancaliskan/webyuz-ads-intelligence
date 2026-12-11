@@ -788,3 +788,63 @@ class AuditLogEntry(Base):
     entity_type: Mapped[str | None] = mapped_column(String(64))
     entity_id: Mapped[str | None] = mapped_column(String(64))
     details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+
+
+class MetaAdAccount(TimestampMixin, Base):
+    """A Meta ad account reachable with the stored system user token (ADR-030).
+
+    ``id`` is Meta's ``act_<account_id>`` node id. ``visible`` is False when the
+    latest discovery no longer returned the account; its data is kept.
+    """
+
+    __tablename__ = "meta_ad_accounts"
+    __table_args__ = (Index("ix_meta_ad_accounts_client", "client_id"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    account_id: Mapped[str] = mapped_column(String(24), unique=True)
+    name: Mapped[str | None] = mapped_column(String(255))
+    currency_code: Mapped[str | None] = mapped_column(String(3))
+    time_zone: Mapped[str | None] = mapped_column(String(64))
+    account_status: Mapped[int | None] = mapped_column()
+    disable_reason: Mapped[int | None] = mapped_column()
+    business_name: Mapped[str | None] = mapped_column(String(255))
+    client_id: Mapped[str | None] = mapped_column(ForeignKey("clients.id", ondelete="SET NULL"))
+    visible: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_sync_status: Mapped[str | None] = mapped_column(String(16))
+    last_sync_error: Mapped[str | None] = mapped_column(String(120))
+    synced_from: Mapped[date | None] = mapped_column(Date)
+    synced_to: Mapped[date | None] = mapped_column(Date)
+
+
+class MetaCampaign(Base):
+    """Campaign attributes from the latest Meta sync. Budgets in micros."""
+
+    __tablename__ = "meta_campaigns"
+
+    meta_account_id: Mapped[str] = mapped_column(
+        ForeignKey("meta_ad_accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    campaign_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str | None] = mapped_column(String(400))
+    status: Mapped[str | None] = mapped_column(String(32))
+    effective_status: Mapped[str | None] = mapped_column(String(32))
+    objective: Mapped[str | None] = mapped_column(String(64))
+    daily_budget_micros: Mapped[int | None] = mapped_column(BigInteger)
+    lifetime_budget_micros: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class MetaDailyMetric(Base):
+    """Meta insights per day. ``campaign_id`` '' = account-level row (true totals)."""
+
+    __tablename__ = "meta_daily_metrics"
+
+    meta_account_id: Mapped[str] = mapped_column(
+        ForeignKey("meta_ad_accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    campaign_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    impressions: Mapped[int] = mapped_column(BigInteger, default=0)
+    clicks: Mapped[int] = mapped_column(BigInteger, default=0)
+    spend_micros: Mapped[int] = mapped_column(BigInteger, default=0)

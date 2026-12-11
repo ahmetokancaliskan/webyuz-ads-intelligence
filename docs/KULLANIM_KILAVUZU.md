@@ -64,6 +64,15 @@ Sınırlar: dönüşüm getiren arama terimi negatiflenemez, 24 saatte en fazla 
 ### Otopilot (isteğe bağlı)
 **Ayarlar → Genel**'de çalışma modunu **Otopilot** yapın (onay penceresi çıkar), sonra Otopilot bölümünde izin verdiğiniz kuralları, hesapları ve günlük sınırı seçin. Hiçbiri seçilmezse otopilot hiçbir şey yapmaz. Otopilot yalnızca seçtiğiniz kurallara uyan arama terimlerini **tam eşleme negatif** olarak ekler; bütçe, teklif, hedefleme, dönüşüm hedefi ve anahtar kelime durumuna dokunmaz. Bölüm, "şu an uygulanabilecek" terimleri hiçbir şey yapmadan gösterir. Değişiklikler İşlem Geçmişi'nde "Otopilot" etiketiyle görünür ve geri alınabilir; geri aldığınızı tekrar yapmaz. Google bir değişikliği reddederse otopilot o hesapta durur ve bildirim gösterir.
 
+### Meta Ads (salt okuma)
+Uygulama Meta reklam hesaplarınızı yalnızca okur, hiçbir şeyi değiştirmez. Bir kez kurulum:
+1. [Meta for Developers](https://developers.facebook.com/)'da kendi işletme uygulamanızı oluşturun ve Marketing API ürününü ekleyin.
+2. Business Manager → Kullanıcılar → **Sistem kullanıcıları**'nda bir sistem kullanıcısı oluşturun, okumak istediğiniz reklam hesaplarını ona atayın.
+3. Bu sistem kullanıcısı için yalnızca **ads_read** iznini seçerek süresi dolmayan bir erişim anahtarı oluşturun.
+4. Anahtarı **Ayarlar → Meta Ads**'e yapıştırıp kaydedin ve **Doğrula**'ya basın. Anahtar Windows Credential Manager'da saklanır; sohbette veya başka yerde paylaşmayın.
+
+Sonra **Meta Ads** sayfasında **Hesapları bul**'a basın, hesabın satırındaki düğmeyle son 7/30/90 günün verisini alın. Harcama her hesabın kendi para biriminde gösterilir. Meta verisi otomatik güncellenmez; güncel veri için düğmeye tekrar basın. Meta için denetim kuralları, dönüşümler ve raporlar henüz yok. Uygulamanızda "Uygulama Gizli Anahtarı Gerektir" ayarı açıksa bağlantı reddedilir.
+
 ## 7. Yedekleme ve taşıma
 - **Ayarlar → Veri ve yedekleme → Şimdi yedekle**. Uygulama ayrıca her sürüm yükseltmesinden ve geri yüklemeden önce kendiliğinden yedek alır.
 - **Geri yükle:** Listeden bir yedek seçin; geri yükleme uygulamanın bir sonraki açılışında yapılır (önce mevcut veri yedeklenir).

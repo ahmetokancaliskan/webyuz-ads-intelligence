@@ -35,6 +35,9 @@ erDiagram
   google_ads_accounts ||--o{ segment_daily_metrics : ""
   google_ads_accounts ||--o{ location_daily_metrics : ""
   google_ads_accounts ||--o{ invalid_click_daily_metrics : ""
+  clients |o--o{ meta_ad_accounts : ""
+  meta_ad_accounts ||--o{ meta_campaigns : ""
+  meta_ad_accounts ||--o{ meta_daily_metrics : ""
   keywords ||--o{ keyword_daily_metrics : ""
   ads ||--o{ ad_daily_metrics : ""
   google_ads_accounts ||--o{ sync_jobs : ""
@@ -87,6 +90,9 @@ erDiagram
 | site_pages | P6 ✅ | audit_id FK (CASCADE), position, source (site/ad), is_home, url, final_url, status_code, error_code, redirects JSON, elapsed_ms, bytes, facts JSON (başlık, viewport, GTM/GA4/AW kimlikleri, tel/form/WhatsApp, robots, canonical, güvensiz kaynak sayısı) | |
 | reports | P6 ✅ (`0014_reports`) | client_id FK (CASCADE), ads_account_id FK (SET NULL), date_from/date_to, language (tr/en; CHECK), format (csv/xlsx/pdf; CHECK), file_name, bytes, sha256, coverage_complete, created_at; indeks (client_id, created_at) | Dosya veri klasöründe `reports/<id>.<biçim>`; tabloda yol değil yalnızca ad tutulur. Müşteri başına en yeni 50 rapor (ADR-025) |
 | invalid_click_daily_metrics | P8 ✅ (`0015_invalid_clicks`) | PK (ads_account_id, campaign_id, date), clicks, invalid_clicks | Google'ın geçersiz saydığı tıklamalar (ADR-028); kişi/IP verisi yok. Aynı migration `sync_jobs.invalid_clicks_status` (ok/unavailable) ve `invalid_clicks_error` ekler |
+| meta_ad_accounts | P8 ✅ (`0017_meta_ads`) | id PK (`act_<id>`), account_id UNIQUE, name, currency_code, time_zone, account_status, disable_reason, business_name, client_id FK SET NULL (idx), visible, last_seen_at, last_synced_at, last_sync_status/error, synced_from/to | Meta reklam hesabı (ADR-030); keşifte görünmeyen hesap `visible=false`, verisi korunur |
+| meta_campaigns | P8 ✅ | PK (meta_account_id, campaign_id); name, status, effective_status, objective, daily/lifetime_budget_micros | Son senkronun kampanya özellikleri; bütçe Meta offset tablosuyla micros'a çevrilir |
+| meta_daily_metrics | P8 ✅ | PK (meta_account_id, campaign_id, date); impressions, clicks, spend_micros | `campaign_id = ''` hesap düzeyi satırı (gerçek toplam); para birimi hesabın kodu |
 | change_requests.origin | P8 ✅ (`0016_autopilot`) | `user` (varsayılan) / `autopilot`; CHECK | Otopilotun yaptığı değişiklikler (ADR-029) |
 
 ## Bütünlük, yedek, geri yükleme

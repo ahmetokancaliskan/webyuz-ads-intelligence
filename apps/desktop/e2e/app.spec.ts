@@ -216,3 +216,13 @@ test("reports page needs a linked Ads account and shows no invented files", asyn
   await expect(page.getByTestId("report-row")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Raporu oluştur" })).toHaveCount(0);
 });
+
+test("meta ads asks for a system user token and shows no invented numbers", async ({ page }) => {
+  await page.goto("/#/meta-ads");
+  await expect(page.getByText("Meta bağlantısı kurulmadı")).toBeVisible();
+  await expect(page.getByText("Harcama")).toHaveCount(0);
+  await page.getByRole("link", { name: "Ayarlara git" }).click();
+  await expect(page.getByText("Meta Ads bağlantısı (salt okuma)")).toBeVisible();
+  await expect(page.getByLabel("Sistem kullanıcısı erişim anahtarı")).toHaveAttribute("type", "password");
+  await expect(page.getByRole("button", { name: "Doğrula" })).toBeDisabled();
+});
