@@ -115,6 +115,9 @@ def main(argv: list[str] | None = None) -> None:
         # POSIX: allow rebinding over TIME_WAIT after a restart (not sharing a live port).
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     sock.bind(("127.0.0.1", args.port))
+    # Listen before announcing "ready": early requests wait in the backlog until
+    # uvicorn starts accepting, instead of being refused (startup race).
+    sock.listen(128)
     port = sock.getsockname()[1]
 
     from webyuz_backend.app import create_app
