@@ -52,6 +52,24 @@ COLLECT_SUBMODULES = [
 COPY_METADATA = ["google-ads", "google-api-core", "grpcio", "anthropic"]
 
 
+# Windows Smart App Control (and other Application Control policies) refuses to
+# load unsigned native modules without reputation. On a real user PC it blocked
+# SQLAlchemy's Cython modules (_collections_cy, _row_cy) and mypy's mypyc modules.
+# The sidecar therefore ships pure-Python SQLAlchemy and never bundles mypy (a
+# dev tool that sqlalchemy.ext.mypy would otherwise pull in).
+NEVER_BUNDLE = ["mypy", "mypyc", "sqlalchemy.ext.mypy", "tkinter"]
+
+
+def compiled_sqlalchemy_modules() -> list[str]:
+    """Cython-compiled SQLAlchemy modules in the build environment (should be none on Windows)."""
+    import sqlalchemy
+
+    root = Path(sqlalchemy.__file__).parent
+    return sorted(
+        str(p.relative_to(root)) for p in root.rglob("*_cy*") if p.suffix in (".pyd", ".so")
+    )
+
+
 def rust_triple() -> str:
     out = subprocess.run(  # noqa: S603
         ["rustc", "--print", "host-tuple"], capture_output=True, text=True, check=True  # noqa: S607
@@ -60,6 +78,14 @@ def rust_triple() -> str:
 
 
 def main() -> None:
+    compiled = compiled_sqlalchemy_modules()
+    if compiled and sys.platform == "win32":
+        raise SystemExit(
+            "SQLAlchemy is installed with Cython modules, which Smart App Control blocks: "
+            + ", ".join(compiled)
+            + ". Reinstall it pure-Python first: set DISABLE_SQLALCHEMY_CEXT=1 and run "
+            "`uv pip install --reinstall --no-binary-package sqlalchemy sqlalchemy==<version>`."
+        )
     triple = rust_triple()
     work = BACKEND / "build" / "pyinstaller"
     sep = ";" if sys.platform == "win32" else ":"
@@ -74,8 +100,9 @@ def main() -> None:
         # Phase 6 reports: DejaVu fonts (+ licence) and the rule titles catalogue.
         "--add-data", f"{REPORTS / 'fonts'}{sep}webyuz_backend/reports/fonts",
         "--add-data", f"{REPORTS / 'rule_titles.json'}{sep}webyuz_backend/reports",
-        "--exclude-module", "tkinter",
     ]
+    for m in NEVER_BUNDLE:
+        args += ["--exclude-module", m]
     for h in HIDDEN_IMPORTS:
         args += ["--hidden-import", h]
     for m in COLLECT_SUBMODULES:

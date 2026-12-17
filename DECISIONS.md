@@ -167,6 +167,8 @@ Müşteri profili bir reklam hesabına bağlanabilir (bir hesap tek müşteriye)
 **Karar:** Kurulum dosyası imzasız kalır (Windows SmartScreen uyarısı: Ek bilgi → Yine de çalıştır). Otomatik güncelleme yok; yeni sürüm CI'daki `webyuz-ads-intelligence-windows-unsigned` paketinden elle kurulur. Veriler `%APPDATA%` altında kaldığı için güncelleme verileri etkilemez; şema yükseltmesi öncesi otomatik yedek alınır (ADR-026).
 **Sonuç:** Ücret ve dışa açık yayın yok. SaaS/lisanslama aşamasında (Phase 8) imzalama ve imzalı updater yeniden değerlendirilir.
 
+**Ek (2026-12-17):** İlk gerçek kurulumda Windows Akıllı Uygulama Denetimi, itibarı olmayan imzasız yerel modülleri (SQLAlchemy Cython, mypy) engelledi. Önlem: yerel servis saf Python SQLAlchemy ile derlenir, mypy pakete girmez, derleme betiği Windows'ta derlenmiş SQLAlchemy görürse durur. Kalıcı çözüm kod imzalamadır; yeni bir bağımlılık sürümü yeni engellenen modül getirebilir.
+
 ## ADR-028 — Click Fraud modülü: Google'ın geçersiz tıklama verisi, kişisel veri yok (Kabul)
 **Bağlam:** Phase 8 ana istemi, Google Ads API'den erişilebilen geçersiz tıklama metriklerinin analizini; API'nin IP adresi verdiğinin varsayılmamasını, aynı IP'nin tek başına kanıt sayılmamasını, KVKK ve veri minimizasyonunu ister. Kullanıcının seçimi beklenirken önerilen seçenek olarak başlandı.
 **Karar:**

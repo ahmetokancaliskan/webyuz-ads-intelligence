@@ -11,6 +11,7 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/), sürümleme: S
 - Click Fraud sayfası (ADR-028): geçersiz tıklama, geçerli tıklama, geçersiz oranı ve önceki dönem; tıklama kalitesi sinyalleri (CQ-001 yüksek hesap oranı, CQ-002 artış, CQ-003 ortalamanın üzerindeki kampanya, CQ-004 ortak ağlar açık, CQ-005 günlük sıçrama); kampanya türüne göre IP hariç tutma destek düzeyi; günlük tablo.
 - Senkronizasyonda ayrı `metrics.invalid_clicks` sorgusu (hesap başına 12 → 13 işlem); Google reddederse akış "kullanılamıyor" olarak işaretlenir, senkron başarılı biter. `GET /reports/click-quality`. Migration `0015_invalid_clicks`, `SYNC_DATA_VERSION = 3`.
 ### Düzeltildi
+- Windows Akıllı Uygulama Denetimi (Smart App Control) açık bilgisayarlarda yerel servis açılmıyordu: imzasız SQLAlchemy Cython modülleri (`_collections_cy`, `_row_cy`) engelleniyordu. Kurulum artık saf Python SQLAlchemy ile derlenir; geliştirme aracı mypy pakete girmez.
 - Saat dilimine bağlı test: İstanbul gece yarısını geçip Berlin geçmediğinde EUR hesabının "bugün"ü yanlış hesaplanıyordu (yalnız test).
 ### Güvenlik
 - `httpx` istek günlüğü kapatıldı (adreslerde Meta anahtarı bulunabilir); günlük maskeleme Meta anahtarlarını ve `access_token=` parametresini kapsar.
