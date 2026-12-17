@@ -73,7 +73,7 @@ jobs:
         env: { DISABLE_SQLALCHEMY_CEXT: "1" }
         run: |
           $v = uv run --no-sync python -c "import sqlalchemy; print(sqlalchemy.__version__)"
-          uv pip install --reinstall --no-binary-package sqlalchemy "sqlalchemy==$v"
+          uv pip install --reinstall --no-binary sqlalchemy "sqlalchemy==$v"
       - name: Build sidecar
         working-directory: backend
         run: uv run --no-sync python ../scripts/build_sidecar.py

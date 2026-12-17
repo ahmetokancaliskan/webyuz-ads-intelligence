@@ -84,7 +84,7 @@ def main() -> None:
             "SQLAlchemy is installed with Cython modules, which Smart App Control blocks: "
             + ", ".join(compiled)
             + ". Reinstall it pure-Python first: set DISABLE_SQLALCHEMY_CEXT=1 and run "
-            "`uv pip install --reinstall --no-binary-package sqlalchemy sqlalchemy==<version>`."
+            "`uv pip install --reinstall --no-binary sqlalchemy sqlalchemy==<version>`."
         )
     triple = rust_triple()
     work = BACKEND / "build" / "pyinstaller"
